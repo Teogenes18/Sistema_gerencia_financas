@@ -6,6 +6,23 @@ O sistema permite o gerenciamento completo de transações financeiras, geraçã
 
 ---
 
+## ⚠️ Atualizou o projeto? Leia isto primeiro
+
+Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
+
+1. **Node.js 22.12 ou mais recente é obrigatório.** Versões anteriores não executam os testes. Verifique com `node -v` e, se necessário, instale a versão LTS em [nodejs.org](https://nodejs.org).
+2. **Reinstale as dependências** depois de baixar as alterações (`git pull`). Pacotes não utilizados foram removidos e o Vitest foi adicionado:
+   ```bash
+   npm install
+   ```
+3. **Rode os testes antes de enviar alterações:**
+   ```bash
+   npm test
+   ```
+   O resultado esperado é **56 testes aprovados e 6 falhas esperadas** (veja [Testes](#-testes)).
+
+---
+
 ## 🎯 Principais Funcionalidades
 
 - Cadastro e autenticação de usuários
@@ -42,6 +59,22 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 ### 📦 Build e Empacotamento
 - **Parcel** – Bundler da aplicação
 
+### 🧪 Qualidade
+- **Vitest** – Testes automatizados
+
+---
+
+## 🧪 Testes
+
+Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (usuários, bancos, categorias, transações e importação). Eles usam um banco SQLite temporário em memória, então **não alteram o seu `finance.sqlite`**.
+
+| Comando | O que faz |
+|---|---|
+| `npm test` | Executa todos os testes uma vez |
+| `npm run test:watch` | Executa os testes e repete automaticamente a cada alteração no código |
+
+**Sobre as "falhas esperadas":** alguns bugs conhecidos estão documentados como testes marcados com `it.fails`. Eles falham de propósito e aparecem como *expected fail* no resultado, o que é normal. Quando um desses bugs for corrigido, o teste correspondente vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste.
+
 ---
 
 ## 📚 Documentação
@@ -57,7 +90,7 @@ Consulte esses documentos para instruções detalhadas sobre instalação e util
 
 ## 📌 Requisitos
 
-- Node.js (versão 14 ou superior recomendada)
+- Node.js **22.12 ou superior** (exigido pelo Vitest)
 - npm
 - Git
 
