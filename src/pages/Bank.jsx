@@ -19,9 +19,15 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Chip
+  Chip,
+  IconButton,
+  Tooltip,
+  MenuItem,
+  RadioGroup,
+  Radio,
+  FormControlLabel
 } from '@mui/material';
-import { ArrowBack, Savings, Add } from '@mui/icons-material';
+import { ArrowBack, Savings, Add, Edit, Delete } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { bankService } from '../services/BankService';
 import { transactionService } from '../services/TransactionService';
@@ -37,6 +43,10 @@ export default function Bank() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [apiMessage, setApiMessage] = useState('');
   const [messageSeverity, setMessageSeverity] = useState('success');
+  // Mensagens de ações feitas fora das janelas (ativar, editar, excluir).
+  const [pageMessage, setPageMessage] = useState(null);
+  const [editingBank, setEditingBank] = useState(null);
+  const [deletingBank, setDeletingBank] = useState(null);
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm();
 
@@ -71,23 +81,25 @@ export default function Bank() {
   // Saldo calculado em centavos pelo core compartilhado (src/core/balance.js).
   const getBankCurrentBalance = (bank) => bankBalance(bank, transactions);
 
+  // Antes, a mensagem de ativar/desativar ia para a janela de cadastro, que está fechada.
   const handleToggleStatus = async (id) => {
     try {
       const result = await bankService.setBankStatus(id);
-      if (result.success) {
-        setApiMessage(result.message);
-        setMessageSeverity('success');
-        await loadBanks();
-        setTimeout(() => setApiMessage(''), 2000);
-      } else {
-        setApiMessage(result.message || 'Erro ao alterar status');
-        setMessageSeverity('error');
-      }
+      setPageMessage({ severity: result.success ? 'success' : 'error', text: result.message || 'Erro ao alterar status' });
+      if (result.success) await loadBanks();
     } catch (error) {
       console.error('Erro ao alterar status:', error);
-      setApiMessage('Erro ao alterar status do banco');
-      setMessageSeverity('error');
+      setPageMessage({ severity: 'error', text: 'Erro ao alterar status do banco' });
     }
+  };
+
+  const usageOf = (bank) => transactions.filter((t) => t.bankId === bank.id).length;
+
+  const handleSaved = async (message) => {
+    setEditingBank(null);
+    setDeletingBank(null);
+    setPageMessage({ severity: 'success', text: message });
+    await loadData();
   };
 
   const handleOpenModal = () => {
@@ -157,6 +169,12 @@ export default function Bank() {
         </Button>
       </Stack>
 
+      {pageMessage && (
+        <Alert severity={pageMessage.severity} sx={{ mb: 2 }} onClose={() => setPageMessage(null)}>
+          {pageMessage.text}
+        </Alert>
+      )}
+
       <Paper elevation={2}>
         <List disablePadding>
           {banks.map((bank, index) => {
@@ -169,9 +187,19 @@ export default function Bank() {
                 {index > 0 && <Divider component="li" />}
                 
                 <ListItem
-                  sx={{ py: 2 }}
+                  sx={{ py: 2, pr: 30 }}
                   secondaryAction={
                     <Stack direction="row" alignItems="center" spacing={1}>
+                      <Tooltip title="Editar banco">
+                        <IconButton aria-label={`Editar ${bank.name}`} onClick={() => setEditingBank(bank)}>
+                          <Edit />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Excluir banco">
+                        <IconButton aria-label={`Excluir ${bank.name}`} color="error" onClick={() => setDeletingBank(bank)}>
+                          <Delete />
+                        </IconButton>
+                      </Tooltip>
                       <Typography variant="caption" color="text.secondary">
                         {bank.isActive ? 'Ativa' : 'Inativa'}
                       </Typography>
@@ -230,6 +258,17 @@ export default function Bank() {
         </Button>
       </Box>
 
+      {editingBank && <EditBankDialog bank={editingBank} onClose={() => setEditingBank(null)} onSaved={handleSaved} />}
+      {deletingBank && (
+        <DeleteBankDialog
+          bank={deletingBank}
+          banks={banks}
+          inUse={usageOf(deletingBank)}
+          onClose={() => setDeletingBank(null)}
+          onDeleted={handleSaved}
+        />
+      )}
+
       <Dialog open={isModalOpen} onClose={handleCloseModal} fullWidth maxWidth="sm">
         <DialogTitle>Cadastrar Novo Banco</DialogTitle>
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -275,5 +314,131 @@ export default function Bank() {
         </form>
       </Dialog>
     </Container>
+  );
+}
+
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** Editar nome e saldo inicial. */
+function EditBankDialog({ bank, onClose, onSaved }) {
+  const [nome, setNome] = useState(bank.name);
+  const [saldo, setSaldo] = useState(String(bank.balance));
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const save = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const result = await bankService.updateBank(bank.id, { nome, saldo: parseFloat(saldo) });
+      if (result.success) onSaved(result.message);
+      else setError(result.message || 'Não foi possível salvar.');
+    } catch (err) {
+      console.error(err);
+      setError('Erro ao salvar o banco.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle>Editar Banco</DialogTitle>
+      <form onSubmit={save} noValidate>
+        <DialogContent dividers>
+          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          <TextField label="Nome do Banco" fullWidth margin="normal" value={nome} onChange={(e) => setNome(e.target.value)} />
+          <TextField
+            label="Saldo Inicial"
+            type="number"
+            fullWidth
+            margin="normal"
+            inputProps={{ step: '0.01' }}
+            value={saldo}
+            onChange={(e) => setSaldo(e.target.value)}
+            helperText="O saldo atual é o saldo inicial mais as transações efetuadas neste banco."
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button onClick={onClose} color="inherit">Cancelar</Button>
+          <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Salvando...' : 'Salvar Alterações'}</Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Excluir um banco. Se houver transações nele, a pessoa escolhe se vão para
+ * outro banco ou ficam sem banco; a troca e a exclusão acontecem juntas.
+ */
+function DeleteBankDialog({ bank, banks, inUse, onClose, onDeleted }) {
+  const others = banks.filter((b) => b.id !== bank.id);
+  const [action, setAction] = useState(others.length ? 'move' : 'unlink');
+  const [targetBankId, setTargetBankId] = useState(others[0]?.id || '');
+  const [error, setError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const confirm = async () => {
+    setDeleting(true);
+    try {
+      const options = inUse ? (action === 'move' ? { transactions: 'move', targetBankId } : { transactions: 'unlink' }) : {};
+      const result = await bankService.deleteBank(bank.id, options);
+      if (result.success) onDeleted(result.message);
+      else setError(result.message || 'Não foi possível excluir.');
+    } catch (err) {
+      console.error(err);
+      setError('Erro ao excluir o banco.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle>Excluir "{bank.name}"?</DialogTitle>
+      <DialogContent dividers>
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        {inUse === 0 ? (
+          <Typography>Este banco não tem transações.</Typography>
+        ) : (
+          <>
+            <Typography gutterBottom>
+              Este banco tem <strong>{inUse} transação(ões)</strong>. O que fazer com elas?
+            </Typography>
+            <RadioGroup value={action} onChange={(e) => setAction(e.target.value)}>
+              <FormControlLabel value="move" control={<Radio />} label="Mover para outro banco" disabled={others.length === 0} />
+              {action === 'move' && (
+                <TextField
+                  select
+                  label="Banco de destino"
+                  value={targetBankId}
+                  onChange={(e) => setTargetBankId(e.target.value)}
+                  sx={{ ml: 4, mb: 1 }}
+                >
+                  {others.map((b) => (
+                    <MenuItem key={b.id} value={b.id}>
+                      {b.isActive ? b.name : `${b.name} (inativo)`}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
+              <FormControlLabel value="unlink" control={<Radio />} label="Deixar as transações sem banco" />
+            </RadioGroup>
+          </>
+        )}
+        {bank.isActive && Number(bank.balance) !== 0 && (
+          <Alert severity="info" sx={{ mt: 2 }}>
+            O saldo inicial de {brl.format(bank.balance)} deixa de contar no saldo total.
+          </Alert>
+        )}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button onClick={onClose} color="inherit">Cancelar</Button>
+        <Button onClick={confirm} variant="contained" color="error" disabled={deleting || (inUse > 0 && action === 'move' && !targetBankId)}>
+          {deleting ? 'Excluindo...' : 'Excluir Banco'}
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }

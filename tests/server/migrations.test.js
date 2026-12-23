@@ -92,7 +92,8 @@ describe('banco novo', () => {
       '0002-categorias-padrao',
       '0003-valores-em-centavos',
       '0004-usuarios-e-workspaces',
-      '0005-uuid-e-exclusao-logica'
+      '0005-uuid-e-exclusao-logica',
+      '0006-categorias-por-workspace'
     ]);
     expect(await appliedNames(db)).toEqual(result.applied);
   });
@@ -694,6 +695,55 @@ describe('0005: UUID e exclusão lógica', () => {
     const db = openDatabase();
     await migrate(db);
     const indexes = (await all(db, "SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map((i) => i.name);
-    expect(indexes).toEqual(['banks_workspace', 'transactions_workspace_date']);
+    expect(indexes).toEqual(['banks_workspace', 'categories_workspace', 'transactions_workspace_date']);
+  });
+});
+
+describe('0006: categorias por workspace', () => {
+  const all = async (db, sql) => (await db.query(sql))[0];
+
+  it('as 8 categorias padrão continuam sem dono (comuns a todos)', async () => {
+    const db = openDatabase();
+    await migrate(db);
+    const rows = await all(db, 'SELECT id, workspaceId FROM categories ORDER BY legacyId');
+    expect(rows).toHaveLength(8);
+    expect(rows.every((r) => r.workspaceId === null)).toBe(true);
+    expect(rows.map((r) => r.id)).toEqual(Object.values(CATEGORY));
+  });
+
+  it('preserva categorias e transações de um banco já migrado até a 0005', async () => {
+    const db = openDatabase();
+    await migrate(db, { migrations: upTo('0005-uuid-e-exclusao-logica') });
+    await db.query(`INSERT INTO users (id, email, fullName, passwordHash, createdAt, updatedAt) VALUES ('u1', 'a@b.com', 'A', 'x', ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO workspaces (id, name, createdAt, updatedAt) VALUES ('w1', 'A', ${NOW}, ${NOW})`);
+    await db.query(
+      `INSERT INTO transactions (id, workspaceId, userId, transactionType, amountCents, occurredOn, description, categoryId, status, createdAt, updatedAt)
+       VALUES ('t1', 'w1', 'u1', 'despesa', 1000, '2026-01-10', 'Mercado', '${CATEGORY[3]}', 1, ${NOW}, ${NOW})`
+    );
+
+    await migrate(db);
+    expect(await all(db, 'SELECT id, categoryId FROM transactions')).toEqual([{ id: 't1', categoryId: CATEGORY[3] }]);
+    expect(await count(db, 'categories')).toBe(8);
+  });
+
+  it('excluir o workspace apaga as categorias dele, e só as dele', async () => {
+    const db = openDatabase();
+    await migrate(db);
+    await db.query('PRAGMA foreign_keys = ON');
+    for (const w of ['w1', 'w2']) await db.query(`INSERT INTO workspaces (id, name, createdAt, updatedAt) VALUES ('${w}', '${w}', ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO categories (id, name, workspaceId, createdAt, updatedAt) VALUES ('c1', 'Pets', 'w1', ${NOW}, ${NOW}), ('c2', 'Viagem', 'w2', ${NOW}, ${NOW})`);
+
+    await db.query("DELETE FROM workspaces WHERE id = 'w1'");
+    expect((await all(db, 'SELECT id FROM categories WHERE workspaceId IS NOT NULL')).map((r) => r.id)).toEqual(['c2']);
+    expect(await count(db, 'categories')).toBe(9);
+  });
+
+  it('recusa categoria de um workspace que não existe', async () => {
+    const db = openDatabase();
+    await migrate(db);
+    await db.query('PRAGMA foreign_keys = ON');
+    await expect(
+      db.query(`INSERT INTO categories (id, name, workspaceId, createdAt, updatedAt) VALUES ('c1', 'Pets', 'nao-existe', ${NOW}, ${NOW})`)
+    ).rejects.toThrow(/FOREIGN KEY/);
   });
 });

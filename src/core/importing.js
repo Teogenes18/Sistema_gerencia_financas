@@ -9,13 +9,7 @@ const { toCents, fromCents } = require('./money');
 /** Máximo de linhas por importação, para a tela e o banco não travarem. */
 const IMPORT_MAX_ROWS = 10000;
 
-/** Minúsculas, sem acentos e sem espaços nas pontas: "Saída " → "saida". */
-const simplify = (text) =>
-  String(text === null || text === undefined ? '' : text)
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
+const { simplify } = require('./text');
 
 /**
  * Valor monetário escrito por uma pessoa, um banco ou uma planilha.

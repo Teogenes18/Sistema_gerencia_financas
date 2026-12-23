@@ -138,3 +138,48 @@ describe('toCsv', () => {
     ]);
   });
 });
+
+describe('filterTransactions', () => {
+  const { filterTransactions } = require('../../src/core/statement');
+  const list = [
+    tx({ description: 'Pão de Açúcar', occurredOn: '2026-12-01', categoryId: 'c1', category: { id: 'c1', name: 'Alimentação' }, bankId: 'b1', bank: { id: 'b1', name: 'Nubank' } }),
+    tx({ description: 'Uber', occurredOn: '2026-12-10', categoryId: 'c2', category: { id: 'c2', name: 'Transporte' }, bankId: 'b2', bank: { id: 'b2', name: 'Itaú' }, status: 0 }),
+    tx({ description: 'Salário', occurredOn: '2026-12-20', transactionType: 'receita', categoryId: 'c3', category: { id: 'c3', name: 'Salário' }, bankId: null, bank: null })
+  ];
+  const ids = (filters) => filterTransactions(list, filters).map((t) => t.description);
+
+  it('sem filtros, devolve tudo', () => {
+    expect(ids({})).toEqual(['Pão de Açúcar', 'Uber', 'Salário']);
+    expect(ids({ bankId: null, categoryId: '', status: 'all', search: '  ', start: '', end: undefined })).toHaveLength(3);
+  });
+
+  it('busca na descrição, na categoria e no banco, sem acentos nem maiúsculas', () => {
+    expect(ids({ search: 'acucar' })).toEqual(['Pão de Açúcar']);
+    expect(ids({ search: 'TRANSPORTE' })).toEqual(['Uber']);
+    expect(ids({ search: 'itau' })).toEqual(['Uber']);
+    expect(ids({ search: 'xyz' })).toEqual([]);
+  });
+
+  it('período inclusivo, com início ou fim sozinhos', () => {
+    expect(ids({ start: '2026-12-10', end: '2026-12-20' })).toEqual(['Uber', 'Salário']);
+    expect(ids({ start: '2026-12-11' })).toEqual(['Salário']);
+    expect(ids({ end: '2026-12-01' })).toEqual(['Pão de Açúcar']);
+  });
+
+  it('banco, categoria e status, combinados com a busca', () => {
+    expect(ids({ bankId: 'b1' })).toEqual(['Pão de Açúcar']);
+    expect(ids({ categoryId: 'c3' })).toEqual(['Salário']);
+    expect(ids({ status: '0' })).toEqual(['Uber']);
+    expect(ids({ status: 1, search: 'a' })).toEqual(['Pão de Açúcar', 'Salário']);
+  });
+});
+
+describe('matchesSearch e sameName', () => {
+  const { matchesSearch, sameName } = require('../../src/core/text');
+  it('ignora acentos, maiúsculas e espaços repetidos', () => {
+    expect(matchesSearch('Farmácia  São João', 'sao joao')).toBe(true);
+    expect(matchesSearch('Farmácia', '')).toBe(true);
+    expect(sameName(' Alimentação ', 'alimentacao')).toBe(true);
+    expect(sameName('Lazer', 'Lazeres')).toBe(false);
+  });
+});

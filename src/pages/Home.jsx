@@ -12,7 +12,10 @@ import {
   Edit as EditIcon,
   BarChart as BarChartIcon,
   FileDownload,
-  FileUpload
+  FileUpload,
+  Category as CategoryIcon,
+  Search,
+  Close
 } from '@mui/icons-material';
 import {
   Avatar,
@@ -34,14 +37,15 @@ import {
   Stack,
   TextField,
   Typography,
-  Switch
+  Switch,
+  InputAdornment
 } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
 // No Parcel 2, `import logo from '...png'` não devolve o endereço da imagem (vira um objeto vazio
 // e o logo não aparece). new URL(..., import.meta.url) é a forma padrão e funciona em outros empacotadores.
 const logo = new URL('../../assets/logo.png', import.meta.url).href;
 import { buildStatementCsv, buildStatementPdf, downloadText, statementFileName } from '../export/statementExport';
-import { filterByPeriod, fullPeriod } from '../core/statement';
+import { filterByPeriod, filterTransactions, formatDateBR, fullPeriod } from '../core/statement';
 import React from 'react';
 import ImportModal from '../pages/ImportModal';
 import categoryService from '../services/CategoryService';
@@ -61,6 +65,9 @@ export default function Home() {
   const [filterCategoryId, setFilterCategoryId] = useState(null);
   const [filterBankId, setFilterBankId] = useState(null);
   const [filterStatus, setFilterStatus] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterStartDate, setFilterStartDate] = useState('');
+  const [filterEndDate, setFilterEndDate] = useState('');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const getTodayDate = () => {
@@ -270,21 +277,32 @@ export default function Home() {
     }
   };
 
-const displayedTransactions = transactions.filter((t) => {
-    if (filterBankId != null) {
-      const bId = t.bankId ?? (t.bank && t.bank.id);
-      if (bId !== filterBankId) return false;
-    }
-    if (filterCategoryId != null) {
-      if (!t.category || t.category.id !== filterCategoryId) return false;
-    }
-    
-    if (filterStatus !== 'all') {
-      if (Number(t.status) !== Number(filterStatus)) return false;
-    }
-
-    return true;
+  // Filtros e busca do extrato (src/core/statement.js). Também valem para a exportação.
+  const displayedTransactions = filterTransactions(transactions, {
+    bankId: filterBankId,
+    categoryId: filterCategoryId,
+    status: filterStatus,
+    search: searchTerm,
+    start: filterStartDate,
+    end: filterEndDate
   });
+  const hasDialogFilters = filterBankId != null || filterCategoryId != null || filterStatus !== 'all' || Boolean(filterStartDate || filterEndDate);
+  const isFiltered = hasDialogFilters || Boolean(searchTerm.trim());
+
+  const clearFilters = () => {
+    handleSelectBank(null);
+    setFilterCategoryId(null);
+    setFilterStatus('all');
+    setFilterStartDate('');
+    setFilterEndDate('');
+    setSearchTerm('');
+  };
+
+  const periodLabel = () => {
+    if (filterStartDate && filterEndDate) return `${formatDateBR(filterStartDate)} a ${formatDateBR(filterEndDate)}`;
+    if (filterStartDate) return `A partir de ${formatDateBR(filterStartDate)}`;
+    return `Até ${formatDateBR(filterEndDate)}`;
+  };
 
   const handleToggleStatus = async (id, currentStatus) => {
     try {
@@ -303,6 +321,7 @@ const displayedTransactions = transactions.filter((t) => {
     if (filterBankId != null) filters.push(`Banco: ${banks.find((b) => b.id === filterBankId)?.name || '—'}`);
     if (filterCategoryId != null) filters.push(`Categoria: ${categories.find((c) => c.id === filterCategoryId)?.name || '—'}`);
     if (filterStatus !== 'all') filters.push(Number(filterStatus) === 1 ? 'Somente efetuadas' : 'Somente pendentes');
+    if (searchTerm.trim()) filters.push(`Busca: "${searchTerm.trim()}"`);
     return filters;
   };
 
@@ -391,6 +410,14 @@ const displayedTransactions = transactions.filter((t) => {
         </Button>
         <Button
           variant="contained"
+          startIcon={<CategoryIcon />}
+          onClick={() => navigate('/categories')}
+          sx={{ flexGrow: 1 }}
+        >
+          Categorias
+        </Button>
+        <Button
+          variant="contained"
           color="info"
           startIcon={<BarChartIcon />}
           onClick={() => navigate('/charts')}
@@ -420,9 +447,13 @@ const displayedTransactions = transactions.filter((t) => {
         <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2}>
           <Typography variant="h6">Extrato</Typography>
           <Stack direction="row" spacing={1} alignItems="center">
-            <Chip label={`${transactions.length} item(s)`} color="primary" variant="outlined" />
+            <Chip
+              label={isFiltered ? `${displayedTransactions.length} de ${transactions.length} item(s)` : `${transactions.length} item(s)`}
+              color="primary"
+              variant="outlined"
+            />
             <Button
-              variant={filterBankId || filterCategoryId ? 'contained' : 'outlined'}
+              variant={hasDialogFilters ? 'contained' : 'outlined'}
               startIcon={<FilterList />}
               onClick={() => setIsFilterModalOpen(true)}
             >
@@ -462,8 +493,42 @@ const displayedTransactions = transactions.filter((t) => {
                 color="info"
               />
             )}
+            {(filterStartDate || filterEndDate) && (
+              <Chip
+                label={periodLabel()}
+                onDelete={() => {
+                  setFilterStartDate('');
+                  setFilterEndDate('');
+                }}
+                color="info"
+              />
+            )}
           </Stack>
         </Stack>
+
+        <TextField
+          placeholder="Buscar por descrição, categoria ou banco"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          size="small"
+          fullWidth
+          sx={{ mb: 2 }}
+          inputProps={{ 'aria-label': 'Buscar no extrato' }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search />
+              </InputAdornment>
+            ),
+            endAdornment: searchTerm ? (
+              <InputAdornment position="end">
+                <IconButton size="small" aria-label="Limpar busca" onClick={() => setSearchTerm('')}>
+                  <Close fontSize="small" />
+                </IconButton>
+              </InputAdornment>
+            ) : null
+          }}
+        />
 
         <Dialog open={isFilterModalOpen} onClose={() => setIsFilterModalOpen(false)} fullWidth maxWidth="sm">
           <DialogTitle>Filtrar Transações</DialogTitle>
@@ -520,12 +585,32 @@ const displayedTransactions = transactions.filter((t) => {
                 <MenuItem disabled>Nenhuma categoria</MenuItem>
               )}
             </TextField>
+
+            <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Período</Typography>
+            <Stack direction="row" spacing={2}>
+              <TextField
+                label="De"
+                type="date"
+                fullWidth
+                value={filterStartDate}
+                onChange={(e) => setFilterStartDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+              />
+              <TextField
+                label="Até"
+                type="date"
+                fullWidth
+                value={filterEndDate}
+                onChange={(e) => setFilterEndDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                error={Boolean(filterStartDate && filterEndDate && filterStartDate > filterEndDate)}
+                helperText={filterStartDate && filterEndDate && filterStartDate > filterEndDate ? 'A data final é antes da inicial.' : ''}
+              />
+            </Stack>
           </DialogContent>
           <DialogActions>
             <Button onClick={() => {
-              handleSelectBank(null);
-              setFilterCategoryId(null);
-              setFilterStatus('all');
+              clearFilters();
               setIsFilterModalOpen(false);
             }} color="inherit">
               Limpar Filtros
@@ -575,7 +660,7 @@ const displayedTransactions = transactions.filter((t) => {
               InputLabelProps={{ shrink: true }}
             />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Os filtros aplicados no extrato (banco, categoria e status) também valem para o arquivo.
+              Os filtros e a busca do extrato também valem para o arquivo.
             </Typography>
           </DialogContent>
           <DialogActions>
@@ -589,18 +674,11 @@ const displayedTransactions = transactions.filter((t) => {
         </Dialog>
 
         {displayedTransactions.length === 0 ? (
-          (filterBankId != null && filterCategoryId == null) ? (
-            <Typography color="error.main" sx={{ mt: 2 }}>
-              Nenhuma transação salva com esse banco.
-            </Typography>
-          ) : (filterCategoryId != null && filterBankId == null) ? (
-            <Typography color="error.main" sx={{ mt: 2 }}>
-              Nenhuma transação salva com essa categoria.
-            </Typography>
-          ) : (filterCategoryId != null && filterBankId != null) ? (
-            <Typography color="error.main" sx={{ mt: 2 }}>
-              Nenhuma transação salva com esse filtro.
-            </Typography>
+          isFiltered ? (
+            <Stack spacing={1} alignItems="flex-start" sx={{ mt: 2 }}>
+              <Typography color="error.main">Nenhuma transação encontrada com esses filtros.</Typography>
+              <Button size="small" onClick={clearFilters}>Limpar filtros e busca</Button>
+            </Stack>
           ) : (
             <Typography color="text.secondary">
               Nenhuma transação cadastrada.

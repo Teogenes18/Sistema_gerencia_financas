@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { setupDatabase, resetData, controllers, createBank, createUser } from '../helpers/db.js';
+import { setupDatabase, resetData, controllers, models, createBank, createUser, txPayload } from '../helpers/db.js';
 
 const { bankController } = controllers;
 
@@ -94,5 +94,138 @@ describe('setBankStatus', () => {
     const result = await bankController.setBankStatus(bruno, bank.id);
     expect(result).toEqual({ success: false, message: 'Banco não encontrado.' });
     expect((await bankController.listBanks(ana))[0].isActive).toBe(true);
+  });
+});
+
+describe('nomes repetidos', () => {
+  it('recusa outro banco com o mesmo nome na mesma conta, sem diferenciar acentos e maiúsculas', async () => {
+    await createBank(ana, 'Itaú');
+    const result = await bankController.addBank(ana, { nome: 'itau', saldo: 0 });
+    expect(result).toEqual({ success: false, message: 'Já existe o banco "Itaú".' });
+  });
+
+  it('outra pessoa pode ter um banco com o mesmo nome', async () => {
+    await createBank(ana, 'Nubank');
+    expect((await bankController.addBank(bruno, { nome: 'Nubank', saldo: 0 })).success).toBe(true);
+  });
+});
+
+describe('updateBank', () => {
+  it('muda o nome e o saldo inicial', async () => {
+    const bank = await createBank(ana, 'Nubank', 100);
+    const result = await bankController.updateBank(ana, bank.id, { nome: ' Nu Pagamentos ', saldo: '250.5' });
+    expect(result).toMatchObject({ success: true, bank: { id: bank.id, name: 'Nu Pagamentos', balance: 250.5, isActive: true } });
+  });
+
+  it('muda só o que foi enviado', async () => {
+    const bank = await createBank(ana, 'Nubank', 100);
+    await bankController.updateBank(ana, bank.id, { saldo: 0 });
+    expect((await bankController.listBanks(ana))[0]).toMatchObject({ name: 'Nubank', balance: 0 });
+  });
+
+  it.each([
+    ['nome vazio', { nome: '  ' }],
+    ['saldo inválido', { saldo: 'abc' }],
+    ['nada para atualizar', {}]
+  ])('recusa %s e não altera nada', async (_caso, changes) => {
+    const bank = await createBank(ana, 'Nubank', 100);
+    expect((await bankController.updateBank(ana, bank.id, changes)).success).toBe(false);
+    expect((await bankController.listBanks(ana))[0]).toMatchObject({ name: 'Nubank', balance: 100 });
+  });
+
+  it('recusa nome de outro banco da conta, mas aceita mudar só as maiúsculas do próprio', async () => {
+    await createBank(ana, 'Itaú');
+    const nubank = await createBank(ana, 'Nubank');
+    expect((await bankController.updateBank(ana, nubank.id, { nome: 'ITAU' })).success).toBe(false);
+    expect((await bankController.updateBank(ana, nubank.id, { nome: 'NUBANK' })).success).toBe(true);
+  });
+
+  it('não altera o banco de outra pessoa', async () => {
+    const bank = await createBank(bruno, 'Itaú', 10);
+    expect(await bankController.updateBank(ana, bank.id, { nome: 'Meu' })).toEqual({ success: false, message: 'Banco não encontrado.' });
+    expect((await bankController.listBanks(bruno))[0].name).toBe('Itaú');
+  });
+});
+
+describe('deleteBank', () => {
+  const { transactionController } = controllers;
+
+  it('exclui banco sem transações', async () => {
+    const bank = await createBank(ana, 'Nubank');
+    expect(await bankController.deleteBank(ana, bank.id)).toEqual({ success: true, moved: 0, message: 'Banco excluído.' });
+    expect(await bankController.listBanks(ana)).toEqual([]);
+  });
+
+  it('com transações, pergunta o que fazer e não exclui nada', async () => {
+    const bank = await createBank(ana, 'Nubank');
+    await transactionController.addTransaction(ana, txPayload({ bankId: bank.id }));
+    expect(await bankController.deleteBank(ana, bank.id)).toMatchObject({ success: false, inUse: 1 });
+    expect(await bankController.listBanks(ana)).toHaveLength(1);
+  });
+
+  it('move as transações para outro banco', async () => {
+    const nubank = await createBank(ana, 'Nubank');
+    const itau = await createBank(ana, 'Itaú');
+    await transactionController.addTransaction(ana, txPayload({ bankId: nubank.id }));
+    const result = await bankController.deleteBank(ana, nubank.id, { transactions: 'move', targetBankId: itau.id });
+    expect(result).toMatchObject({ success: true, moved: 1, message: 'Banco excluído. 1 transação(ões) movida(s).' });
+    expect((await transactionController.listTransactions(ana))[0].bankId).toBe(itau.id);
+  });
+
+  it('ou deixa as transações sem banco', async () => {
+    const nubank = await createBank(ana, 'Nubank');
+    await transactionController.addTransaction(ana, txPayload({ bankId: nubank.id }));
+    expect((await bankController.deleteBank(ana, nubank.id, { transactions: 'unlink' })).success).toBe(true);
+    expect((await transactionController.listTransactions(ana))[0].bankId).toBeNull();
+  });
+
+  it.each([
+    ['o próprio banco', (b) => b.id],
+    ['um que não existe', () => '00000000-0000-4000-8000-000000000000']
+  ])('recusa mover para %s', async (_caso, target) => {
+    const nubank = await createBank(ana, 'Nubank');
+    await transactionController.addTransaction(ana, txPayload({ bankId: nubank.id }));
+    expect((await bankController.deleteBank(ana, nubank.id, { transactions: 'move', targetBankId: target(nubank) })).success).toBe(false);
+    expect(await bankController.listBanks(ana)).toHaveLength(1);
+  });
+
+  it('recusa mover para o banco de outra pessoa', async () => {
+    const nubank = await createBank(ana, 'Nubank');
+    const doBruno = await createBank(bruno, 'Itaú');
+    await transactionController.addTransaction(ana, txPayload({ bankId: nubank.id }));
+    expect((await bankController.deleteBank(ana, nubank.id, { transactions: 'move', targetBankId: doBruno.id })).success).toBe(false);
+  });
+
+  it('não exclui o banco de outra pessoa', async () => {
+    const doBruno = await createBank(bruno, 'Itaú');
+    expect((await bankController.deleteBank(ana, doBruno.id)).success).toBe(false);
+    expect(await bankController.listBanks(bruno)).toHaveLength(1);
+  });
+
+  it('se a troca falhar no meio, nada muda (tudo ou nada)', async () => {
+    const { Transaction } = models;
+    const nubank = await createBank(ana, 'Nubank');
+    await transactionController.addTransaction(ana, txPayload({ bankId: nubank.id }));
+    let used;
+    const original = Transaction.update.bind(Transaction);
+    Transaction.update = async (values, options) => {
+      used = options.transaction;
+      await original(values, options);
+      throw new Error('falha simulada');
+    };
+    try {
+      await expect(bankController.deleteBank(ana, nubank.id, { transactions: 'unlink' })).rejects.toThrow('falha simulada');
+    } finally {
+      Transaction.update = original;
+    }
+    expect(used && used.finished).toBe('rollback');
+    expect(await bankController.listBanks(ana)).toHaveLength(1);
+    expect((await transactionController.listTransactions(ana))[0].bankId).toBe(nubank.id);
+  });
+
+  it('o nome de um banco excluído pode ser usado de novo', async () => {
+    const bank = await createBank(ana, 'Nubank');
+    await bankController.deleteBank(ana, bank.id);
+    expect((await bankController.addBank(ana, { nome: 'Nubank', saldo: 0 })).success).toBe(true);
   });
 });

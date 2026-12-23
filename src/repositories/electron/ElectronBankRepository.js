@@ -13,6 +13,14 @@ export class ElectronBankRepository extends BankRepository {
   async setBankStatus(id) {
     return apiClient.setBankStatus(id);
   }
+
+  async updateBank(id, changes) {
+    return apiClient.updateBank(id, changes);
+  }
+
+  async deleteBank(id, options) {
+    return apiClient.deleteBank(id, options);
+  }
 }
 
 export default ElectronBankRepository;

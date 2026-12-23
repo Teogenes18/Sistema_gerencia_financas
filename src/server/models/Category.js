@@ -18,6 +18,11 @@ const Category = sequelize.define('Category', {
   name: {
     type: DataTypes.STRING,
     allowNull: false
+  },
+  // Dono da categoria. NULL = uma das 8 categorias padrão, comum a todos e fixa.
+  workspaceId: {
+    type: DataTypes.STRING(36),
+    allowNull: true
   }
 }, {
   tableName: 'categories',

@@ -16,6 +16,16 @@ export class BankService {
   async setBankStatus(id) {
     return this.repository.setBankStatus(id);
   }
+
+  /** changes: { nome, saldo } (só os campos enviados mudam). */
+  async updateBank(id, changes) {
+    return this.repository.updateBank(id, changes);
+  }
+
+  /** Se houver transações no banco: options = { transactions: 'move', targetBankId } ou { transactions: 'unlink' }. */
+  async deleteBank(id, options) {
+    return this.repository.deleteBank(id, options);
+  }
 }
 
 export const bankService = new BankService();

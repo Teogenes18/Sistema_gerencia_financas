@@ -395,6 +395,110 @@ async function runScenario(scenario, dbPath) {
       r.check(linha2.includes('Categoria: Saúde'), 'Linha conciliada com a categoria escolhida', linha2.slice(0, 80));
     }
 
+    if (scenario === 'dados') {
+      const reais = (text) => Number(text.replace(/[^\d,-]/g, '').replace(',', '.'));
+      const alerta = () => page.getByRole('alert').first();
+
+      // Categorias próprias: criar, recusar nome repetido, renomear.
+      await page.getByRole('button', { name: 'Categorias' }).click();
+      await page.getByRole('heading', { name: 'Categorias', exact: true }).waitFor();
+      await page.getByLabel('Nova categoria').fill('Pets');
+      await page.getByRole('button', { name: 'Adicionar' }).click();
+      await page.getByText('Categoria criada com sucesso.').waitFor();
+      await page.getByLabel('Nova categoria').fill('alimentacao');
+      await page.getByRole('button', { name: 'Adicionar' }).click();
+      await page.getByText('Já existe a categoria "Alimentação".').waitFor();
+      r.ok('Categorias: cria "Pets" e recusa "alimentacao" (igual a uma padrão)');
+      await page.getByLabel('Nova categoria').fill('');
+      await page.getByRole('button', { name: 'Renomear Pets' }).click();
+      await dialog().getByLabel('Nome').fill('Animais');
+      await dialog().getByRole('button', { name: 'Salvar' }).click();
+      await page.getByText('Categoria renomeada com sucesso.').waitFor();
+      r.check(await page.getByRole('button', { name: 'Renomear Animais' }).isVisible(), 'Categorias: renomeia "Pets" para "Animais"');
+      r.check((await page.getByRole('button', { name: /^Renomear (Lazer|Alimentação)/ }).count()) === 0, 'Categorias: as padrão não têm botão de renomear');
+      await shot('12-categorias');
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+
+      // Lançar na categoria nova e depois excluí-la, movendo a transação para Lazer.
+      await page.getByRole('button', { name: 'Adicionar Transação' }).click();
+      await pick(dialog().getByRole('combobox', { name: 'Tipo' }), 'Despesa');
+      await dialog().getByLabel('Valor').fill('10');
+      await dialog().getByLabel('Descrição').fill('Ração E2E');
+      await pick(dialog().getByRole('combobox', { name: 'Categoria' }), 'Animais');
+      await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Nubank');
+      await dialog().getByRole('button', { name: 'Salvar Transação' }).click();
+      await page.getByText('- Ração E2E').waitFor();
+      r.check(norm(await page.locator('li', { hasText: 'Ração E2E' }).innerText()).includes('Categoria: Animais'), 'Transação lançada na categoria própria');
+
+      await page.getByRole('button', { name: 'Categorias' }).click();
+      await page.getByRole('button', { name: 'Excluir Animais' }).click();
+      await dialog().getByText(/1 transação\(ões\)/).waitFor();
+      await pick(dialog().getByRole('combobox', { name: 'Mover transações para' }), 'Lazer');
+      await dialog().getByRole('button', { name: 'Excluir Categoria' }).click();
+      await page.getByText('Categoria excluída. 1 transação(ões) movida(s).').waitFor();
+      r.check(!(await page.getByRole('button', { name: 'Renomear Animais' }).isVisible()), 'Excluir categoria em uso pede o destino e move a transação');
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByText('- Ração E2E').waitFor();
+      r.check(norm(await page.locator('li', { hasText: 'Ração E2E' }).innerText()).includes('Categoria: Lazer'), 'A transação foi para a categoria Lazer');
+
+      // Busca e período no extrato.
+      await page.getByLabel('Buscar no extrato').fill('racao');
+      await page.waitForTimeout(300);
+      r.check(
+        (await page.locator('li', { hasText: 'Ração E2E' }).count()) === 1 && !(await page.getByText('- Supermercado').isVisible()),
+        'Busca sem acento encontra "Ração E2E" e esconde o resto'
+      );
+      r.check(/^1 de \d+ item\(s\)$/.test(norm(await page.getByText(/ de \d+ item\(s\)/).textContent())), 'Contador mostra quantas aparecem com a busca');
+      await page.getByLabel('Limpar busca').click();
+      await page.getByRole('button', { name: 'Filtrar' }).click();
+      const ontem = localDay(-1);
+      await dialog().getByLabel('De').fill(ontem);
+      await dialog().getByLabel('Até').fill(ontem);
+      await dialog().getByRole('button', { name: 'Aplicar' }).click();
+      await page.getByText('Nenhuma transação encontrada com esses filtros.').waitFor();
+      r.ok('Filtro por período sem transações mostra o aviso');
+      await page.getByRole('button', { name: 'Limpar filtros e busca' }).click();
+      await page.getByText('- Supermercado').waitFor();
+      r.ok('"Limpar filtros e busca" volta a mostrar tudo');
+
+      // Bancos: editar, excluir movendo as transações, recusar nome repetido.
+      const totalAntes = reais(await saldoTotal());
+      await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByRole('button', { name: 'Editar Carteira' }).click();
+      await dialog().getByLabel('Nome do Banco').fill('Carteira Física');
+      await dialog().getByLabel('Saldo Inicial').fill('60');
+      await dialog().getByRole('button', { name: 'Salvar Alterações' }).click();
+      await page.getByText('Banco atualizado com sucesso.').waitFor();
+      r.check(
+        norm(await page.locator('li', { hasText: 'Carteira Física' }).innerText()).includes('Saldo Inicial: R$ 60,00'),
+        'Editar banco muda o nome e o saldo inicial'
+      );
+
+      await page.getByRole('button', { name: 'Excluir Itaú' }).click();
+      await dialog().getByText(/transação\(ões\)/).waitFor();
+      await pick(dialog().getByRole('combobox', { name: 'Banco de destino' }), 'Nubank');
+      await shot('13-excluir-banco');
+      await dialog().getByRole('button', { name: 'Excluir Banco' }).click();
+      await page.getByText(/Banco excluído\. \d+ transação\(ões\) movida\(s\)\./).waitFor();
+      r.check((await page.getByRole('button', { name: 'Excluir Itaú' }).count()) === 0, 'Excluir banco com transações, movendo-as para o Nubank');
+      const supermercado = await page.evaluate(async () => (await window.api.listTransactions()).find((t) => t.description === 'Supermercado'));
+      r.check(supermercado && supermercado.bank && supermercado.bank.name === 'Nubank', 'A transação do Itaú agora está no Nubank', supermercado && supermercado.bank && supermercado.bank.name);
+
+      await page.getByRole('button', { name: 'Novo Banco' }).click();
+      await dialog().getByLabel('Nome do Banco').fill('nubank');
+      await dialog().getByLabel('Saldo Inicial').fill('0');
+      await dialog().getByRole('button', { name: 'Salvar Conta' }).click();
+      await dialog().getByText('Já existe o banco "Nubank".').waitFor();
+      r.ok('Banco com nome repetido é recusado');
+      await dialog().getByRole('button', { name: 'Cancelar' }).click();
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.waitForTimeout(500);
+      // O saldo inicial do Itaú (R$ 300,50) deixa de contar; as transações movidas continuam no total.
+      const totalDepois = reais(await saldoTotal());
+      r.check(Math.round((totalAntes - totalDepois) * 100) === 30050, 'Saldo total perde só o saldo inicial do banco excluído', `${totalAntes} → ${totalDepois}`);
+    }
+
     if (scenario === 'novo') {
       // Exportação do extrato. O período padrão vai do dia 1º do mês até hoje.
       // São 47 transações dentro dele (mais do que cabe numa página do PDF) e 2 fora:

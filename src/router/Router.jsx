@@ -4,6 +4,7 @@ import Register from '../pages/Register';
 import Home from '../pages/Home';
 import Bank from '../pages/Bank';
 import Charts from '../pages/Charts';
+import Categories from '../pages/Categories';
 import PlatformUnavailable from '../pages/PlatformUnavailable';
 import { isDesktopPlatform } from '../platform/RepositoryFactory';
 import { AuthProvider, useAuth } from '../context/AuthContext';
@@ -87,6 +88,15 @@ export default function Router() {
             } 
           />
           
+          <Route
+            path="/categories"
+            element={
+              <ProtectedRoute>
+                <Categories />
+              </ProtectedRoute>
+            }
+          />
+
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </AuthProvider>
