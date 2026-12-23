@@ -1,0 +1,119 @@
+const fs = require('fs');
+const path = require('path');
+
+// Tabela que registra quais migrações já foram aplicadas neste banco.
+const MIGRATIONS_TABLE = 'schema_migrations';
+const BACKUP_PREFIX = 'finance-antes-migracao-';
+
+async function ensureMigrationsTable(sequelize) {
+  await sequelize.query(
+    `CREATE TABLE IF NOT EXISTS ${MIGRATIONS_TABLE} (name VARCHAR(255) PRIMARY KEY, appliedAt DATETIME NOT NULL)`
+  );
+}
+
+async function getAppliedMigrations(sequelize) {
+  const [rows] = await sequelize.query(`SELECT name FROM ${MIGRATIONS_TABLE} ORDER BY name`);
+  return rows.map((row) => row.name);
+}
+
+async function hasDataTables(sequelize) {
+  const [rows] = await sequelize.query(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '${MIGRATIONS_TABLE}'`
+  );
+  return rows.length > 0;
+}
+
+function validateMigrations(migrations) {
+  const names = migrations.map((m) => m.name);
+  const sorted = [...names].sort();
+  if (new Set(names).size !== names.length) {
+    throw new Error('Há migrações com nomes repetidos.');
+  }
+  if (names.some((name, i) => name !== sorted[i])) {
+    throw new Error('As migrações devem estar listadas em ordem alfabética (prefixo numérico).');
+  }
+}
+
+function pruneBackups(backupDir, keep) {
+  const backups = fs
+    .readdirSync(backupDir)
+    .filter((file) => file.startsWith(BACKUP_PREFIX) && file.endsWith('.sqlite'))
+    .sort();
+  for (const file of backups.slice(0, Math.max(0, backups.length - keep))) {
+    fs.rmSync(path.join(backupDir, file), { force: true });
+  }
+}
+
+/**
+ * Cópia consistente do banco antes de alterar sua estrutura.
+ * VACUUM INTO grava um snapshot completo, inclusive o que ainda está no arquivo -wal.
+ */
+async function backupDatabase(sequelize, backupDir, keep) {
+  fs.mkdirSync(backupDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupPath = path.join(backupDir, `${BACKUP_PREFIX}${stamp}.sqlite`);
+  await sequelize.query(`VACUUM INTO ${sequelize.escape(backupPath)}`);
+  pruneBackups(backupDir, keep);
+  return backupPath;
+}
+
+/**
+ * Aplica, em ordem, as migrações que ainda não rodaram neste banco.
+ *
+ * - Cada migração roda dentro de uma transação: se falhar, nada dela fica gravado
+ *   e as migrações seguintes não são executadas.
+ * - Se o banco já tem dados e há migrações pendentes, um backup é feito antes.
+ * - Se o banco registra uma migração que este código não conhece, ele foi criado
+ *   por uma versão mais nova do app; nada é alterado e um erro é lançado.
+ *
+ * @param {import('sequelize').Sequelize} sequelize
+ * @param {object} options
+ * @param {Array<{ name: string, up: Function }>} options.migrations
+ * @param {string|null} [options.backupDir] pasta dos backups (null desativa)
+ * @param {number} [options.keepBackups] quantos backups manter
+ * @returns {Promise<{ applied: string[], backupPath: string | null }>}
+ */
+async function runMigrations(sequelize, { migrations, backupDir = null, keepBackups = 5, logger = console }) {
+  validateMigrations(migrations);
+  await ensureMigrationsTable(sequelize);
+
+  const known = new Set(migrations.map((m) => m.name));
+  const applied = await getAppliedMigrations(sequelize);
+  const unknown = applied.filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    throw new Error(
+      `O banco de dados foi atualizado por uma versão mais nova do aplicativo (migração ${unknown.join(', ')}). ` +
+        'Instale a versão mais recente para abri-lo.'
+    );
+  }
+
+  const appliedSet = new Set(applied);
+  const pending = migrations.filter((m) => !appliedSet.has(m.name));
+  if (pending.length === 0) {
+    return { applied: [], backupPath: null };
+  }
+
+  let backupPath = null;
+  if (backupDir && (await hasDataTables(sequelize))) {
+    backupPath = await backupDatabase(sequelize, backupDir, keepBackups);
+  }
+
+  const queryInterface = sequelize.getQueryInterface();
+  for (const migration of pending) {
+    await sequelize.transaction(async (transaction) => {
+      // Toda consulta da migração deve receber { transaction } para fazer parte dela.
+      await migration.up({ queryInterface, sequelize, transaction, logger });
+      await sequelize.query(`INSERT INTO ${MIGRATIONS_TABLE} (name, appliedAt) VALUES (?, ?)`, {
+        replacements: [migration.name, new Date().toISOString()],
+        transaction
+      });
+    });
+  }
+
+  return { applied: pending.map((m) => m.name), backupPath };
+}
+
+module.exports = {
+  MIGRATIONS_TABLE,
+  runMigrations
+};

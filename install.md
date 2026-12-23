@@ -145,7 +145,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **64 testes aprovados e 6 falhas esperadas** (*expected fail*). As falhas esperadas documentam bugs já conhecidos e são normais.
+O resultado esperado é **78 testes aprovados e 6 falhas esperadas** (*expected fail*). As falhas esperadas documentam bugs já conhecidos e são normais.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -179,7 +179,18 @@ Caso seja necessário reiniciar os dados do sistema:
 npm start
 ```
 
-O Sequelize recriará automaticamente todas as tabelas do banco.
+As migrações recriarão automaticamente todas as tabelas e as categorias padrão.
+
+## Restaurando um backup
+
+Antes de atualizar a estrutura de um banco com dados, o aplicativo faz uma cópia em `%APPDATA%\gerencia-financas\data\backups`, com nomes como `finance-antes-migracao-2026-12-23T02-17-41-584Z.sqlite`. Os 5 mais recentes são mantidos.
+
+Para voltar a um backup:
+
+1. Feche o aplicativo.
+2. Na pasta `data`, guarde o `finance.sqlite` atual em outro lugar, caso precise dele, e exclua `finance.sqlite-wal` e `finance.sqlite-shm`, se existirem.
+3. Copie o backup desejado da pasta `backups` para a pasta `data` e renomeie-o para `finance.sqlite`.
+4. Abra o aplicativo. As atualizações de estrutura serão aplicadas novamente sobre o backup.
 
 ## Banco de dados em versões anteriores
 

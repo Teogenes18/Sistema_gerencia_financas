@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **64 testes aprovados e 6 falhas esperadas** (veja [Testes](#-testes)).
+   O resultado esperado é **78 testes aprovados e 6 falhas esperadas** (veja [Testes](#-testes)).
 4. **O banco de dados mudou de lugar.** Ele não fica mais na pasta do projeto, e sim na pasta de dados do usuário:
    ```
    %APPDATA%\gerencia-financas\data\finance.sqlite
@@ -27,6 +27,9 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    (Para abrir a pasta, cole `%APPDATA%\gerencia-financas\data` na barra de endereços do Explorador de Arquivos.)
 
    **Seus dados não se perdem:** na primeira vez que o app abrir, um `finance.sqlite` que esteja na raiz do projeto é **copiado automaticamente** para o novo local. O arquivo antigo não é apagado nem alterado; depois de conferir que seus dados aparecem no app, você pode excluí-lo. Se já existir um banco no novo local, ele nunca é sobrescrito.
+5. **A estrutura do banco agora é atualizada por migrações.** Na primeira vez que o app abrir, ele registra o banco atual no novo sistema e **faz um backup automático antes**, em `%APPDATA%\gerencia-financas\data\backups`. Nenhum dado é apagado.
+
+   **Para quem desenvolve:** acrescentar ou mudar um campo em `src/server/models` **não altera mais o banco sozinho**. É preciso criar uma migração. Veja [Alterando o banco de dados](#-alterando-o-banco-de-dados).
 
 ---
 
@@ -81,6 +84,37 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 | `npm run test:watch` | Executa os testes e repete automaticamente a cada alteração no código |
 
 **Sobre as "falhas esperadas":** alguns bugs conhecidos estão documentados como testes marcados com `it.fails`. Eles falham de propósito e aparecem como *expected fail* no resultado, o que é normal. Quando um desses bugs for corrigido, o teste correspondente vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste.
+
+---
+
+## 💾 Alterando o banco de dados
+
+A estrutura do banco é mantida por **migrações**: arquivos numerados em [`src/server/database/migrations/`](./src/server/database/migrations), aplicados em ordem e **uma única vez** em cada banco. O registro do que já foi aplicado fica na tabela `schema_migrations`.
+
+> ⚠️ **Mudar um modelo em `src/server/models` não altera mais o banco.** O antigo `sequelize.sync({ alter: true })` foi removido, porque podia recriar tabelas e perder dados a cada atualização.
+
+**Para acrescentar ou mudar uma tabela ou coluna:**
+
+1. Crie um arquivo com o próximo número, por exemplo `0003-adiciona-observacao.js`:
+   ```js
+   const { DataTypes } = require('sequelize');
+
+   module.exports = {
+     name: '0003-adiciona-observacao',
+     async up({ queryInterface, transaction }) {
+       await queryInterface.addColumn('transactions', 'notes', { type: DataTypes.STRING }, { transaction });
+     }
+   };
+   ```
+2. Adicione-o **ao final** da lista em [`migrations/index.js`](./src/server/database/migrations/index.js).
+3. Passe **`{ transaction }` em todas as chamadas** ao banco dentro de `up`. Assim, se algo falhar, nada da migração fica gravado.
+4. Atualize o modelo correspondente em `src/server/models`.
+5. Rode `npm test`: um teste compara os modelos com as tabelas criadas pelas migrações e acusa qualquer diferença.
+
+**Regras:**
+- **Nunca altere uma migração já enviada ao repositório.** Bancos que já a aplicaram não vão rodá-la de novo. Crie uma nova.
+- Antes de aplicar migrações num banco com dados, o app faz um backup em `%APPDATA%\gerencia-financas\data\backups` e mantém os 5 mais recentes.
+- Se o banco tiver sido atualizado por uma versão mais nova do app, uma versão antiga se recusa a abri-lo, para não estragá-lo.
 
 ---
 
