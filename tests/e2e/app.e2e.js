@@ -21,9 +21,6 @@ const PROJECT_DIR = path.resolve(__dirname, '../..');
 const OUTPUT_DIR = path.join(__dirname, 'output');
 const ELECTRON = require(path.join(PROJECT_DIR, 'node_modules/electron'));
 
-// Bug conhecido (pré-existente): o logo do cabeçalho tenta carregar "dist/[object Object]".
-const KNOWN_FAILED_REQUESTS = [/\/dist\/\[object%20Object\]$/];
-
 const today = (() => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -104,7 +101,7 @@ async function runScenario(scenario, dbPath) {
 
   const consoleErrors = [];
   const failedRequests = [];
-  page.on('console', (m) => m.type() === 'error' && !/ERR_FILE_NOT_FOUND/.test(m.text()) && consoleErrors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
   page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
   page.on('requestfailed', (req) => failedRequests.push(req.url()));
   page.on('dialog', (d) => d.accept());
@@ -153,15 +150,16 @@ async function runScenario(scenario, dbPath) {
     await page.getByRole('button', { name: 'Entrar' }).click();
     await page.getByText(/Bem-vindo,/).waitFor();
     r.ok('Login', norm(await page.getByText(/Bem-vindo,/).textContent()));
-    // Bug conhecido (pré-existente): Login.jsx agenda navigate('/home') 1 s após o login.
-    // Quem troca de tela nesse intervalo é levado de volta à tela inicial. Espera o
-    // redirecionamento atrasado acontecer antes de seguir.
-    await page.waitForTimeout(1200);
-    await shot('02-inicio');
 
     const banco = scenario === 'dados' ? 'Nubank' : 'Banco Novo';
     if (scenario === 'novo') {
+      // Troca de tela imediatamente após o login: antes, um redirecionamento atrasado em
+      // Login.jsx trazia a pessoa de volta à tela inicial cerca de 1 s depois.
+      // Precisa ser o primeiro passo depois do login para o teste fazer sentido.
       await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByRole('button', { name: 'Novo Banco' }).waitFor();
+      await page.waitForTimeout(1500);
+      r.check(page.url().endsWith('#/bank'), 'Trocar de tela logo após o login não volta à inicial', page.url().split('#')[1]);
       await page.getByRole('button', { name: 'Novo Banco' }).click();
       await page.getByLabel('Nome do Banco').fill(banco);
       await page.getByLabel('Saldo Inicial').fill('1000');
@@ -174,6 +172,13 @@ async function runScenario(scenario, dbPath) {
       await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
       await page.getByText(/Bem-vindo,/).waitFor();
     }
+
+    const logoCarregado = await page
+      .locator('img[alt="Gerenciador de Finanças"]')
+      .evaluate((img) => img.complete && img.naturalWidth > 0, null, { timeout: 3000 })
+      .catch(() => false);
+    r.check(logoCarregado, 'Logo do cabeçalho carrega');
+    await shot('02-inicio');
 
     const saldoInicial = scenario === 'dados' ? 'R$ 4.413,18' : 'R$ 1.000,00';
     await expectSaldo(saldoInicial, 'Saldo Total inicial');
@@ -266,9 +271,7 @@ async function runScenario(scenario, dbPath) {
     r.fail('Roteiro interrompido', error.message.split('\n')[0]);
     await shot('99-erro').catch(() => {});
   } finally {
-    const unknownFailures = failedRequests.filter((url) => !KNOWN_FAILED_REQUESTS.some((re) => re.test(url)));
-    r.check(unknownFailures.length === 0, 'Nenhum arquivo da interface faltando', unknownFailures.join(', '));
-    if (failedRequests.length > unknownFailures.length) r.warn('Bug conhecido: logo do cabeçalho não carrega');
+    r.check(failedRequests.length === 0, 'Nenhum arquivo da interface faltando', failedRequests.join(', '));
     r.check(consoleErrors.length === 0, 'Sem erros no console da interface', consoleErrors.slice(0, 3).join(' | '));
     await app.close();
   }
