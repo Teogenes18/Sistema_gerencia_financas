@@ -14,6 +14,10 @@ export class PlatformAdapter {
   createTransactionRepository() {
     throw new Error('createTransactionRepository must be implemented by the platform adapter.');
   }
+
+  createBackupRepository() {
+    throw new Error('createBackupRepository must be implemented by the platform adapter.');
+  }
 }
 
 export default PlatformAdapter;

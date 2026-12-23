@@ -5,6 +5,7 @@ import Home from '../pages/Home';
 import Bank from '../pages/Bank';
 import Charts from '../pages/Charts';
 import Categories from '../pages/Categories';
+import Backup from '../pages/Backup';
 import PlatformUnavailable from '../pages/PlatformUnavailable';
 import { isDesktopPlatform } from '../platform/RepositoryFactory';
 import { AuthProvider, useAuth } from '../context/AuthContext';
@@ -93,6 +94,15 @@ export default function Router() {
             element={
               <ProtectedRoute>
                 <Categories />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/backup"
+            element={
+              <ProtectedRoute>
+                <Backup />
               </ProtectedRoute>
             }
           />

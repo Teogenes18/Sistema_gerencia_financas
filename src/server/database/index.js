@@ -1,6 +1,6 @@
 const path = require('path');
 const { Sequelize } = require('sequelize');
-const { runMigrations } = require('./migrator');
+const { runMigrations, backupDatabase } = require('./migrator');
 const migrations = require('./migrations');
 
 // O caminho do banco é definido por quem inicia o aplicativo:
@@ -57,7 +57,25 @@ async function initializeDatabase() {
   return result;
 }
 
+/** Pasta das cópias de segurança automáticas (data/backups), ou null no banco em memória dos testes. */
+function getBackupDirectory() {
+  return databasePath === ':memory:' ? null : path.join(path.dirname(databasePath), 'backups');
+}
+
+/**
+ * Cópia completa do banco antes de uma operação que substitui dados (como
+ * restaurar um backup). Mantém as 5 mais recentes deste tipo.
+ * @returns {Promise<string|null>} caminho da cópia, ou null no banco em memória
+ */
+async function createSafetyCopy(prefix) {
+  const backupDir = getBackupDirectory();
+  if (!backupDir) return null;
+  return backupDatabase(sequelize, backupDir, 5, prefix);
+}
+
 module.exports = {
   sequelize,
-  initializeDatabase
+  initializeDatabase,
+  getBackupDirectory,
+  createSafetyCopy
 };

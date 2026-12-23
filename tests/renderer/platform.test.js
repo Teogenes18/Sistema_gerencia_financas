@@ -14,7 +14,8 @@ async function loadRenderer(windowObject) {
     user: (await import('../../src/services/UserService.js')).userService,
     bank: (await import('../../src/services/BankService.js')).bankService,
     category: (await import('../../src/services/CategoryService.js')).categoryService,
-    transaction: (await import('../../src/services/TransactionService.js')).transactionService
+    transaction: (await import('../../src/services/TransactionService.js')).transactionService,
+    backup: (await import('../../src/services/BackupService.js')).backupService
   };
 }
 
@@ -22,7 +23,8 @@ function fakeElectronApi() {
   const names = [
     'registerUser', 'loginUser', 'logoutUser', 'checkUserExists', 'listCategories', 'addCategory', 'renameCategory',
     'deleteCategory', 'listBanks', 'addBank', 'setBankStatus', 'updateBank', 'deleteBank', 'listTransactions', 'addTransaction', 'updateTransaction', 'updateTransactionStatus',
-    'deleteTransaction', 'validateImportFile', 'checkImportDuplicates', 'importTransactions'
+    'deleteTransaction', 'validateImportFile', 'checkImportDuplicates', 'importTransactions',
+    'createBackup', 'chooseBackupToRestore', 'restoreBackup'
   ];
   return Object.fromEntries(names.map((name) => [name, vi.fn(async () => ({ success: true, from: name }))]));
 }
@@ -53,7 +55,9 @@ describe('fora do Electron (navegador)', () => {
       () => r.bank.listBanks(),
       () => r.category.listCategories(),
       () => r.transaction.listTransactions(),
-      () => r.transaction.importTransactions([], null)
+      () => r.transaction.importTransactions([], null),
+      () => r.backup.createBackup(),
+      () => r.backup.restoreBackup('token')
     ];
     for (const call of calls) {
       await expect(call()).rejects.toMatchObject({ name: 'PlatformUnavailableError' });
@@ -97,6 +101,9 @@ describe('no Electron', () => {
     await r.transaction.deleteTransaction('tx-1');
     await r.transaction.importTransactions(rows, 'banco-1', { importDuplicates: true });
     await r.transaction.checkImportDuplicates(rows, 'banco-1');
+    await r.backup.createBackup();
+    await r.backup.chooseBackupToRestore();
+    await r.backup.restoreBackup('token-1');
 
     expect(api.loginUser).toHaveBeenCalledWith({ email: 'a@b.com', senha: 'x' });
     expect(api.logoutUser).toHaveBeenCalledWith();
@@ -115,6 +122,9 @@ describe('no Electron', () => {
     expect(api.deleteTransaction).toHaveBeenCalledWith('tx-1');
     expect(api.importTransactions).toHaveBeenCalledWith(rows, 'banco-1', { importDuplicates: true });
     expect(api.checkImportDuplicates).toHaveBeenCalledWith(rows, 'banco-1');
+    expect(api.createBackup).toHaveBeenCalledWith();
+    expect(api.chooseBackupToRestore).toHaveBeenCalledWith();
+    expect(api.restoreBackup).toHaveBeenCalledWith('token-1');
   });
 
   it('devolve a resposta do processo principal sem alterar', async () => {

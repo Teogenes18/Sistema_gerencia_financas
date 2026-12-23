@@ -34,10 +34,10 @@ function validateMigrations(migrations) {
   }
 }
 
-function pruneBackups(backupDir, keep) {
+function pruneBackups(backupDir, keep, prefix = BACKUP_PREFIX) {
   const backups = fs
     .readdirSync(backupDir)
-    .filter((file) => file.startsWith(BACKUP_PREFIX) && file.endsWith('.sqlite'))
+    .filter((file) => file.startsWith(prefix) && file.endsWith('.sqlite'))
     .sort();
   for (const file of backups.slice(0, Math.max(0, backups.length - keep))) {
     fs.rmSync(path.join(backupDir, file), { force: true });
@@ -45,15 +45,16 @@ function pruneBackups(backupDir, keep) {
 }
 
 /**
- * Cópia consistente do banco antes de alterar sua estrutura.
+ * Cópia consistente do banco (antes de alterar sua estrutura ou de restaurar um backup).
  * VACUUM INTO grava um snapshot completo, inclusive o que ainda está no arquivo -wal.
+ * Mantém só as `keep` cópias mais recentes com o mesmo prefixo.
  */
-async function backupDatabase(sequelize, backupDir, keep) {
+async function backupDatabase(sequelize, backupDir, keep, prefix = BACKUP_PREFIX) {
   fs.mkdirSync(backupDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backupPath = path.join(backupDir, `${BACKUP_PREFIX}${stamp}.sqlite`);
+  const backupPath = path.join(backupDir, `${prefix}${stamp}.sqlite`);
   await sequelize.query(`VACUUM INTO ${sequelize.escape(backupPath)}`);
-  pruneBackups(backupDir, keep);
+  pruneBackups(backupDir, keep, prefix);
   return backupPath;
 }
 
@@ -168,5 +169,6 @@ async function runWithForeignKeysOff(sequelize, migration, logger) {
 
 module.exports = {
   MIGRATIONS_TABLE,
-  runMigrations
+  runMigrations,
+  backupDatabase
 };

@@ -45,6 +45,9 @@ describe('preload.js', () => {
     api.deleteCategory('cat-1', 'cat-2', 'ana@exemplo.com');
     api.updateBank('banco-1', { nome: 'Nu' }, 'ana@exemplo.com');
     api.deleteBank('banco-1', { transactions: 'unlink' }, 'ana@exemplo.com');
+    api.createBackup('C:/qualquer/caminho.json');
+    api.chooseBackupToRestore('C:/qualquer/caminho.json');
+    api.restoreBackup('token-1', 'C:/qualquer/caminho.json');
 
     expect(invoked).toEqual([
       { channel: 'listTransactions', args: [] },
@@ -56,7 +59,11 @@ describe('preload.js', () => {
       { channel: 'renameCategory', args: [{ id: 'cat-1', name: 'Animais' }] },
       { channel: 'deleteCategory', args: [{ id: 'cat-1', replacementId: 'cat-2' }] },
       { channel: 'updateBank', args: [{ id: 'banco-1', changes: { nome: 'Nu' } }] },
-      { channel: 'deleteBank', args: [{ id: 'banco-1', options: { transactions: 'unlink' } }] }
+      { channel: 'deleteBank', args: [{ id: 'banco-1', options: { transactions: 'unlink' } }] },
+      // A tela não consegue mandar caminhos de arquivo: o processo principal abre as janelas.
+      { channel: 'createBackup', args: [] },
+      { channel: 'chooseBackupToRestore', args: [] },
+      { channel: 'restoreBackup', args: ['token-1'] }
     ]);
     expect(JSON.stringify(invoked)).not.toContain('ana@exemplo.com');
   });

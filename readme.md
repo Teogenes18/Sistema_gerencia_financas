@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **396 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **422 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -88,6 +88,12 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - **Extrato:** campo de **busca** (descrição, categoria ou banco, sem diferenciar acentos) e filtro por **período** na janela "Filtrar". O contador mostra quantas transações aparecem ("3 de 12 item(s)"), e a busca e os filtros também valem para a exportação.
 
    **Para quem desenvolve:** a [migração 0006](./src/server/database/migrations/0006-categorias-por-workspace.js) acrescenta `categories.workspaceId` (`NULL` = categoria padrão). `listCategories` agora exige a sessão e devolve `isDefault`. Transações e importação só aceitam categorias padrão ou do próprio workspace. Exclusões que movem transações (`deleteCategory` com `replacementId`; `deleteBank` com `{ transactions: 'move', targetBankId }` ou `{ transactions: 'unlink' }`) acontecem numa única transação do banco de dados. O filtro do extrato está em `filterTransactions` ([`src/core/statement.js`](./src/core/statement.js)).
+15. **Backup e restauração pela tela.** O botão "Backup", ao lado de "Sair", abre a tela para:
+   - **Fazer backup:** salva num arquivo `.json` as transações, os bancos e as categorias próprias de quem está conectado. A senha não vai no arquivo. Os dados de outras pessoas do mesmo computador também não.
+   - **Restaurar backup:** mostra o que o arquivo contém e o que a conta tem hoje, e pede confirmação. Então **substitui** os dados da conta pelos do backup, tudo ou nada. Antes, guarda automaticamente uma cópia completa do banco em `%APPDATA%\gerencia-financas\data\backups` (`finance-antes-restaurar-*.sqlite`, as 5 mais recentes). Um arquivo inválido ou alterado é recusado sem mudar nada.
+   - O arquivo de backup **não é criptografado**: guarde-o num lugar seguro. A proteção dos dados com senha é a próxima etapa do plano.
+
+   **Para quem desenvolve:** as regras estão em [`src/server/controllers/backupController.js`](./src/server/controllers/backupController.js) (formato `gerenciador-financas-backup`, versão 1, valores em centavos), e a leitura e gravação do arquivo em [`src/server/backupFile.js`](./src/server/backupFile.js). As janelas de escolha de arquivo são abertas pelo processo principal (`createBackup`, `chooseBackupToRestore`, `restoreBackup(token)`): as telas nunca informam caminhos. Na restauração, os registros ganham identificadores novos, mantendo os vínculos, para que o backup de uma conta possa ser restaurado em outra sem colisão.
 
 ---
 
@@ -102,6 +108,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 - Geração de gráficos financeiros interativos
 - Importação de dados via CSV
 - Exportação de relatórios em PDF e CSV
+- Backup e restauração dos dados pela tela
 - Armazenamento local seguro (offline)
 
 ---
@@ -149,11 +156,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`101 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`109 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---

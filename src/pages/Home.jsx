@@ -15,7 +15,8 @@ import {
   FileUpload,
   Category as CategoryIcon,
   Search,
-  Close
+  Close,
+  Backup as BackupIcon
 } from '@mui/icons-material';
 import {
   Avatar,
@@ -374,14 +375,19 @@ export default function Home() {
               </Typography>
             </Box>
           </Stack>
-          <Button
-            variant="outlined"
-            color="error"
-            startIcon={<Logout />}
-            onClick={handleLogout}
-          >
-            Sair
-          </Button>
+          <Stack direction="row" spacing={1}>
+            <Button variant="outlined" startIcon={<BackupIcon />} onClick={() => navigate('/backup')}>
+              Backup
+            </Button>
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={<Logout />}
+              onClick={handleLogout}
+            >
+              Sair
+            </Button>
+          </Stack>
         </Stack>
       </Paper>
 

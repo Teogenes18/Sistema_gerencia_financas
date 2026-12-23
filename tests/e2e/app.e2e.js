@@ -499,6 +499,78 @@ async function runScenario(scenario, dbPath) {
       r.check(Math.round((totalAntes - totalDepois) * 100) === 30050, 'Saldo total perde só o saldo inicial do banco excluído', `${totalAntes} → ${totalDepois}`);
     }
 
+    if (scenario === 'dados') {
+      // Backup e restauração. As janelas nativas de arquivo não podem ser clicadas pelo
+      // Playwright, então o teste as troca, no processo principal, por versões que já
+      // devolvem o arquivo escolhido.
+      const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-backup-'));
+      const backupFile = path.join(backupDir, 'meu-backup.json');
+      const chooseFile = (file) =>
+        app.evaluate(({ dialog }, chosen) => {
+          dialog.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
+          dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
+        }, file);
+      const listaAtual = async () => (await page.evaluate(async () => (await window.api.listTransactions()).map((t) => t.description))).sort();
+
+      await chooseFile(backupFile);
+      const saldoNoBackup = await saldoTotal();
+      const transacoesNoBackup = await listaAtual();
+      await page.getByRole('button', { name: 'Backup' }).click();
+      await page.getByRole('heading', { name: 'Backup e restauração' }).waitFor();
+      await page.getByRole('button', { name: 'Fazer backup' }).click();
+      await page.getByText(/^Backup salvo em/).waitFor();
+      const conteudo = fs.readFileSync(backupFile, 'utf8');
+      const salvo = JSON.parse(conteudo);
+      r.check(
+        salvo.format === 'gerenciador-financas-backup' && salvo.data.transactions.length === transacoesNoBackup.length && !/passwordHash|senha1234/.test(conteudo),
+        'Backup salvo no arquivo escolhido, com todas as transações e sem senha',
+        `${salvo.data.transactions.length} transação(ões)`
+      );
+
+      // Mudanças depois do backup.
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByText('- Ração E2E').waitFor();
+      await page.evaluate(async () => {
+        const list = await window.api.listTransactions();
+        await window.api.deleteTransaction(list.find((t) => t.description === 'Ração E2E').id);
+        const cats = await window.api.listCategories();
+        await window.api.addTransaction({ transactionType: 'despesa', amount: 999, occurredOn: '2026-01-02', description: 'Depois do backup', categoryId: cats[0].id, status: 1 });
+      });
+      r.check((await listaAtual()).includes('Depois do backup'), 'Dados mudaram depois do backup');
+
+      // Restaurar.
+      await page.getByRole('button', { name: 'Backup' }).click();
+      await page.getByRole('button', { name: 'Escolher arquivo de backup' }).click();
+      await dialog().getByText('Restaurar este backup?').waitFor();
+      await page.waitForTimeout(400); // fim da animação de abertura, para a captura
+      await shot('14-restaurar-backup');
+      // Só o arquivo escolhido na janela pode ser restaurado: um código inventado é recusado.
+      const falso = await page.evaluate(() => window.api.restoreBackup('codigo-inventado'));
+      r.check(falso && falso.success === false && /Escolha o arquivo de backup de novo/.test(falso.message), 'Restaurar com um código inventado é recusado pelo processo principal', falso && falso.message);
+      await dialog().getByRole('button', { name: 'Restaurar e substituir' }).click();
+      await page.getByText(/^Backup restaurado:/).waitFor();
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.waitForTimeout(500);
+      r.check(JSON.stringify(await listaAtual()) === JSON.stringify(transacoesNoBackup), 'Restaurar devolve exatamente as transações do backup');
+      await expectSaldo(saldoNoBackup, 'Restaurar devolve o saldo da data do backup');
+      const copias = fs.readdirSync(path.join(path.dirname(dbPath), 'backups')).filter((n) => n.startsWith('finance-antes-restaurar-'));
+      r.check(copias.length === 1, 'Antes de restaurar, uma cópia de segurança completa é guardada', copias.join(', '));
+
+      // Arquivo que não é backup: nada muda.
+      const invalido = path.join(backupDir, 'nao-e-backup.json');
+      fs.writeFileSync(invalido, JSON.stringify({ qualquer: 'coisa' }));
+      await chooseFile(invalido);
+      await page.getByRole('button', { name: 'Backup' }).click();
+      await page.getByRole('button', { name: 'Escolher arquivo de backup' }).click();
+      await page.getByText('Este arquivo não é um backup do Gerenciador de Finanças.').waitFor();
+      r.check(!(await dialog().isVisible()), 'Arquivo que não é backup é recusado, sem pedir confirmação');
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByText(/Bem-vindo,/).waitFor();
+      await expectSaldo(saldoNoBackup, 'Arquivo inválido não altera os dados');
+      fs.rmSync(backupDir, { recursive: true, force: true });
+    }
+
     if (scenario === 'novo') {
       // Exportação do extrato. O período padrão vai do dia 1º do mês até hoje.
       // São 47 transações dentro dele (mais do que cabe numa página do PDF) e 2 fora:
