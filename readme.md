@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **470 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **485 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -112,6 +112,16 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - No app compilado, **as ferramentas de desenvolvimento (DevTools) e o menu padrão ficam desligados**. Para depurar, use `npm run dev`, que continua com DevTools e recarga automática.
    - A CSP é gravada no `dist/index.html` ao final do `npm run build` por [`scripts/csp.mjs`](./scripts/csp.mjs), com o hash do único script embutido que o Parcel gera. Não acrescente scripts embutidos, `eval` nem endereços externos às telas: eles serão bloqueados (e aparecem como erro no console). Estilos embutidos continuam permitidos, porque o MUI depende deles.
    - As proteções estão em [`src/desktop/security.js`](./src/desktop/security.js). Todo canal novo de IPC deve ser registrado com `handle(...)` no `main.js`, e não com `ipcMain.handle`: é o que confere a origem do pedido. Um teste acusa se isso não for seguido.
+18. **O app agora tem instalador para Windows e atualização automática.** ⚠️ **Rode `npm install` de novo**: entrou o `electron-updater`, e as bibliotecas das telas passaram para `devDependencies` (elas vão compiladas no `dist`). Veja [Gerando o instalador](#-gerando-o-instalador-e-publicando-uma-versão).
+   - `npm run dist` gera `release/Gerenciador-de-Financas-Setup-<versão>.exe`. O instalador **não é assinado** por enquanto (decisão de 2026-12-23): o Windows mostra o aviso do SmartScreen ("Mais informações" → "Executar assim mesmo").
+   - O app instalado procura versões novas nos **Releases do GitHub**, baixa em segundo plano, confere o SHA-512 e pergunta se quer reiniciar. Em desenvolvimento e nos testes, não procura.
+   - Os dados ficam em `%APPDATA%\gerencia-financas` e **não são apagados** ao desinstalar ou atualizar.
+   - `npm run build` agora **apaga a pasta `dist`** antes de compilar (antes ela acumulava os arquivos de todos os builds) e não gera mais mapas de código (`.map`).
+
+   **Para quem desenvolve:**
+   - **Não mude** o `appId` do [`electron-builder.yml`](./electron-builder.yml) nem a pasta `USER_DATA_FOLDER` do `main.js`: o primeiro identifica o app para o Windows e para a atualização; a segunda guarda a proteção da chave do banco (com outro nome, os dados não abrem mais).
+   - Só o que o processo principal usa fica em `dependencies` (`sequelize`, `bcryptjs`, `better-sqlite3-multiple-ciphers`, `electron-updater`). Biblioteca nova das **telas** vai em `devDependencies`; um teste confere.
+   - O **electron-builder não fica instalado no projeto**: `npm run dist` e `npm run release` o executam pelo `npx`, com versão fixa (`electron-builder@26.18.1`), baixada na primeira vez. Motivo: ele traz o pacote `node-gyp` de verdade, cujo comando toma o lugar do `scripts/node-gyp-prebuilt` e faria o `npm install` voltar a falhar no Windows (item 16). Para atualizar a versão, troque-a nos dois scripts. Um teste acusa se o `node-gyp` de `node_modules/.bin` deixar de ser o do projeto.
 
 ---
 
@@ -180,6 +190,30 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
 - O resultado esperado termina com **`123 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
+
+### Teste do app empacotado (`npm run test:pacote`)
+
+Gera o pacote (`npm run dist`) e abre o executável de `release/win-unpacked`, **sem instalar nada**, com um banco temporário: confere cadastro, login, banco e saldo pela tela, a CSP, o banco criptografado e os Electron Fuses. Use antes de publicar uma versão. O resultado esperado termina com **`9 verificações ok, 0 falha(s)`**.
+
+---
+
+## 📦 Gerando o instalador e publicando uma versão
+
+| Comando | O que faz |
+|---|---|
+| `npm run dist` | Gera o instalador em `release/` (`Gerenciador-de-Financas-Setup-<versão>.exe`, `latest.yml` e `.blockmap`). **Não publica nada.** |
+| `npm run test:pacote` | Gera o pacote e testa o app empacotado, sem instalar. |
+| `npm run release` | Gera e envia para um **Release em rascunho** no GitHub. Exige a variável `GH_TOKEN` com um token do GitHub com permissão de escrita no repositório. |
+
+**Para publicar uma versão nova:**
+
+1. Atualize a versão: `npm version patch` (ou `minor`/`major`). Isso muda o `package.json` e cria o commit e a tag.
+2. Rode `npm test`, `npm run test:e2e` e `npm run test:pacote`.
+3. Com o `GH_TOKEN` definido, rode `npm run release`. O Release é criado como **rascunho**: nada fica disponível ainda.
+4. No GitHub, confira o rascunho (o `.exe`, o `latest.yml` e o `.blockmap` precisam estar lá), escreva as novidades e clique em **Publish release**.
+5. A partir daí, o app de quem já instalou encontra a versão nova sozinho. Envie também a tag: `git push --follow-tags`.
+
+**Como o pacote é montado** ([`electron-builder.yml`](./electron-builder.yml)): só entram o `main.js`, o `preload.js`, o `dist/`, o back-end (`src/server`, `src/core`, `src/desktop`) e as `dependencies`. O binário do banco vai fora do `app.asar`, e nada é recompilado (`npmRebuild: false`). Os **Electron Fuses** desligam no executável o modo Node (`ELECTRON_RUN_AS_NODE`), o `NODE_OPTIONS` e o `--inspect`, e ligam a verificação de integridade do `app.asar`: um app instalado com arquivos alterados não abre.
 
 ---
 

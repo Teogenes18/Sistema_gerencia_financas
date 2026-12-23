@@ -1,0 +1,94 @@
+# Empacotamento e instalador (electron-builder). Gera o instalador com:
+#   npm run dist      → release/Gerenciador-de-Financas-Setup-<versão>.exe (não publica nada)
+#   npm run release   → também envia para um Release em RASCUNHO no GitHub (exige GH_TOKEN)
+# Documentação: https://www.electron.build/configuration
+
+# Identidade do app no Windows (atalhos, desinstalação e atualização).
+# NÃO MUDE depois de publicar: com outro appId, o Windows trata como outro programa
+# e a atualização automática deixa de funcionar para quem já instalou.
+appId: io.github.teogenes18.gerenciadorfinancas
+productName: Gerenciador de Finanças
+executableName: gerenciador-financas
+copyright: Copyright © 2026 Equipe Gerenciador de Finanças
+
+directories:
+  output: release
+  buildResources: assets
+
+# Só o que o app precisa para rodar. As telas já vão compiladas em dist/ (Parcel);
+# as bibliotecas delas são devDependencies e não entram no pacote.
+files:
+  - main.js
+  - preload.js
+  - package.json
+  - dist/**/*
+  - assets/icon.ico
+  - assets/icon.png
+  - src/server/**/*
+  - src/core/**/*
+  - src/desktop/**/*
+  - "!**/*.map"
+  # better-sqlite3-multiple-ciphers: só o binário pronto do Windows x64.
+  # Os fontes em C (deps/, src/) e os binários de outros sistemas não são necessários.
+  - "!node_modules/better-sqlite3-multiple-ciphers/deps/**"
+  - "!node_modules/better-sqlite3-multiple-ciphers/src/**"
+  - "!node_modules/better-sqlite3-multiple-ciphers/binding.gyp"
+  - "!node_modules/better-sqlite3-multiple-ciphers/prebuilds/**"
+  - node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node
+
+asar: true
+# Binário nativo precisa ficar fora do app.asar para o Windows conseguir carregá-lo.
+asarUnpack:
+  - node_modules/better-sqlite3-multiple-ciphers/prebuilds/**
+
+# O better-sqlite3-multiple-ciphers já traz o binário pronto (N-API). Recompilar exigiria
+# Visual Studio e não é necessário.
+npmRebuild: false
+buildDependenciesFromSource: false
+
+# Electron Fuses: desliga, no executável, recursos que permitiriam burlar as proteções
+# (rodar o app como Node, injetar código por variável de ambiente ou depurador, trocar
+# arquivos do app.asar). https://www.electronjs.org/docs/latest/tutorial/fuses
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: false
+  grantFileProtocolExtraPrivileges: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: assets/icon.ico
+  # Sem assinatura digital por enquanto (decisão de 2026-12-23): o Windows mostra o aviso do
+  # SmartScreen na instalação. Para assinar no futuro, configure o certificado aqui
+  # (https://www.electron.build/code-signing-win), sem mudar o código do app.
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Gerenciador de Finanças
+  artifactName: Gerenciador-de-Financas-Setup-${version}.${ext}
+  installerLanguages:
+    - pt_BR
+  language: "1046"
+  # Os dados ficam em %APPDATA%\gerencia-financas e NÃO são apagados ao desinstalar.
+  deleteAppDataOnUninstall: false
+  # Ícones do instalador e do desinstalador.
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+
+# Atualização automática: os Releases do repositório (público) no GitHub.
+publish:
+  provider: github
+  owner: Teogenes18
+  repo: Sistema_gerencia_financas
+  releaseType: draft

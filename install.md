@@ -57,6 +57,8 @@ Este comando instala todas as dependências declaradas no arquivo `package.json`
 ### Build e Empacotamento
 - **Parcel** – Bundler da aplicação  
 - **parcel-reporter-static-files-copy** – Plugin para arquivos estáticos  
+- **electron-builder** – Gera o instalador do Windows (executado pelo `npx`, não fica instalado no projeto)  
+- **electron-updater** – Atualização automática do app instalado (Releases do GitHub)  
 
 ### Qualidade
 - **Vitest** – Testes automatizados  
@@ -145,7 +147,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **470 testes aprovados**.
+O resultado esperado é **485 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -162,6 +164,16 @@ npm run test:e2e
 ```
 
 Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`123 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+
+## 6.5 Gerar o Instalador
+
+```bash
+npm run dist
+```
+
+Gera `release/Gerenciador-de-Financas-Setup-<versão>.exe`. Não é preciso Visual Studio nem nenhuma ferramenta extra: na primeira vez, o `npx` baixa o `electron-builder` (versão fixa no `package.json`), e ele baixa o que precisa: no total, algumas centenas de MB, no cache do npm e em `%LOCALAPPDATA%\electron-builder` e `%LOCALAPPDATA%\electron`. Para testar o app empacotado sem instalar: `npm run test:pacote`. Para publicar uma versão, veja a seção "Gerando o instalador e publicando uma versão" do README.
+
+O instalador não é assinado: ao abri-lo, o Windows mostra o aviso do SmartScreen. Clique em **Mais informações** e em **Executar assim mesmo**.
 
 ---
 
