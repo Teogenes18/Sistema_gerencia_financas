@@ -206,11 +206,13 @@ export default function Home() {
   const openEditModal = (transaction) => {
     setEditingTransaction(transaction);
     editReset({
+      tipo: transaction.transactionType,
+      status: transaction.status,
       descricao: transaction.description,
       valor: transaction.amount,
       data: transaction.occurredOn,
       categoryId: transaction.categoryId,
-      bankId: transaction.bankId
+      bankId: transaction.bankId ?? ''
     });
     setIsEditModalOpen(true);
   };
@@ -223,7 +225,10 @@ export default function Home() {
 
   const onEditSubmit = async (data) => {
     try {
+      // Tipo, status e "sem banco" agora também podem ser alterados na edição.
       const result = await transactionService.updateTransaction(editingTransaction.id, {
+        transactionType: data.tipo,
+        status: Number(data.status),
         description: data.descricao.trim(),
         amount: parseFloat(data.valor),
         occurredOn: data.data,
@@ -843,6 +848,27 @@ const displayedTransactions = transactions.filter((t) => {
         <Box component="form" onSubmit={editHandleSubmit(onEditSubmit)}>
           <DialogTitle>Editar Transação</DialogTitle>
           <DialogContent dividers>
+            <Controller
+              name="tipo"
+              control={editControl}
+              defaultValue="despesa"
+              rules={{ required: 'Selecione o tipo de transação' }}
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  select
+                  label="Tipo"
+                  fullWidth
+                  margin="normal"
+                  error={Boolean(fieldState.error)}
+                  helperText={fieldState.error?.message}
+                >
+                  <MenuItem value="receita">Receita</MenuItem>
+                  <MenuItem value="despesa">Despesa</MenuItem>
+                </TextField>
+              )}
+            />
+
             <TextField
               label="Descrição"
               fullWidth
@@ -929,18 +955,32 @@ const displayedTransactions = transactions.filter((t) => {
                   margin="normal"
                   error={Boolean(fieldState.error)}
                   helperText={fieldState.error?.message}
+                  // Mostra "Nenhum (sem banco)" quando o valor é vazio, em vez de um campo em branco.
+                  SelectProps={{ displayEmpty: true }}
+                  InputLabelProps={{ shrink: true }}
                 >
-                  {banks && banks.length > 0 ? (
-                    banks
-                    .filter(b => b.isActive)
+                  {/* Antes não havia como tirar o banco de uma transação. */}
+                  <MenuItem value="">Nenhum (sem banco)</MenuItem>
+                  {(banks || [])
+                    // Bancos inativos não aparecem para escolha, exceto o atual desta transação.
+                    .filter((b) => b.isActive || b.id === editingTransaction?.bankId)
                     .map((b) => (
                       <MenuItem key={b.id} value={b.id}>
-                        {b.name}
+                        {b.isActive ? b.name : `${b.name} (inativo)`}
                       </MenuItem>
-                    ))
-                  ) : (
-                    <MenuItem disabled>Nenhum Banco cadastrado</MenuItem>
-                  )}
+                    ))}
+                </TextField>
+              )}
+            />
+
+            <Controller
+              name="status"
+              control={editControl}
+              defaultValue={1}
+              render={({ field }) => (
+                <TextField {...field} select label="Status" fullWidth margin="normal">
+                  <MenuItem value={1}>Efetuada</MenuItem>
+                  <MenuItem value={0}>Pendente</MenuItem>
                 </TextField>
               )}
             />

@@ -14,6 +14,12 @@ beforeEach(async () => {
 });
 
 describe('addTransaction', () => {
+  it('recusa categoria que não existe, com mensagem clara (antes: erro de chave estrangeira)', async () => {
+    const result = await transactionController.addTransaction(ana, txPayload({ categoryId: '00000000-0000-4000-8000-000000000000' }));
+    expect(result).toMatchObject({ success: false, message: 'Categoria não encontrada.' });
+    expect(await transactionController.listTransactions(ana)).toHaveLength(0);
+  });
+
   it('cria a transação no workspace da sessão, com o autor', async () => {
     const result = await transactionController.addTransaction(ana, txPayload());
 
@@ -188,6 +194,13 @@ describe('updateTransactionStatus', () => {
     expect(result).toEqual({ success: false });
     expect((await transactionController.listTransactions(ana))[0].status).toBe(1);
   });
+
+  it.each([5, '1', null])('recusa o status inválido %s', async (status) => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload({ status: 1 }));
+    const result = await transactionController.updateTransactionStatus(ana, transaction.id, status);
+    expect(result.success).toBe(false);
+    expect((await transactionController.listTransactions(ana))[0].status).toBe(1);
+  });
 });
 
 describe('updateTransaction', () => {
@@ -252,13 +265,78 @@ describe('updateTransaction', () => {
     expect((await transactionController.listTransactions(ana))[0].bankId).toBeNull();
   });
 
-  // BUG conhecido (auditoria): `bankId || undefined` ignora o null, então não dá para desvincular o banco.
-  it.fails('permite remover o banco da transação', async () => {
+  // Era um bug conhecido (it.fails): `bankId || undefined` transformava o null em "não mexer".
+  it.each([
+    ['null', null],
+    ['texto vazio (como a tela envia "Nenhum")', '']
+  ])('permite remover o banco da transação com %s', async (_caso, value) => {
     const bank = await createBank(ana, 'Inter');
     const { transaction } = await transactionController.addTransaction(ana, txPayload({ bankId: bank.id }));
 
-    await transactionController.updateTransaction(ana, transaction.id, { bankId: null });
+    const result = await transactionController.updateTransaction(ana, transaction.id, { bankId: value });
+    expect(result.success).toBe(true);
     const [tx] = await transactionController.listTransactions(ana);
     expect(tx.bankId).toBeNull();
+  });
+
+  it('remover o banco tira o valor do saldo daquele banco', async () => {
+    const { bankBalance } = await import('../../src/core/balance.js');
+    const bank = await createBank(ana, 'Inter', 100);
+    const { transaction } = await transactionController.addTransaction(ana, txPayload({ bankId: bank.id, amount: 30 }));
+    const before = await transactionController.listTransactions(ana);
+    expect(bankBalance(bank, before)).toBe(70);
+
+    await transactionController.updateTransaction(ana, transaction.id, { bankId: null });
+    expect(bankBalance(bank, await transactionController.listTransactions(ana))).toBe(100);
+  });
+
+  it('muda o tipo da transação (despesa → receita)', async () => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload({ transactionType: 'despesa' }));
+    const result = await transactionController.updateTransaction(ana, transaction.id, { transactionType: 'receita' });
+    expect(result.success).toBe(true);
+    expect((await transactionController.listTransactions(ana))[0]).toMatchObject({ transactionType: 'receita', amount: 50 });
+  });
+
+  it('muda o status junto com os outros campos', async () => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload({ status: 1 }));
+    await transactionController.updateTransaction(ana, transaction.id, { status: 0, description: 'Agendada' });
+    expect((await transactionController.listTransactions(ana))[0]).toMatchObject({ status: 0, description: 'Agendada' });
+  });
+
+  it.each([
+    ['tipo inválido', { transactionType: 'transferência' }, 'transactionType'],
+    ['status inválido', { status: 5 }, 'status'],
+    ['descrição vazia', { description: '' }, 'description'],
+    ['categoria vazia', { categoryId: '' }, 'categoryId']
+  ])('recusa %s e não altera nada', async (_caso, updates, field) => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
+    const result = await transactionController.updateTransaction(ana, transaction.id, updates);
+    expect(result.success).toBe(false);
+    expect(result.errors).toHaveProperty(field);
+    expect((await transactionController.listTransactions(ana))[0]).toMatchObject({ transactionType: 'despesa', status: 1, description: 'Mercado', categoryId: CATEGORY[3] });
+  });
+
+  it('recusa categoria que não existe, com mensagem clara (antes: erro de chave estrangeira)', async () => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
+    const result = await transactionController.updateTransaction(ana, transaction.id, { categoryId: '00000000-0000-4000-8000-000000000000' });
+    expect(result).toMatchObject({ success: false, message: 'Categoria não encontrada.' });
+  });
+
+  it('sem nenhum campo, avisa que não há nada para atualizar', async () => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
+    expect(await transactionController.updateTransaction(ana, transaction.id, {})).toEqual({ success: false, message: 'Nada para atualizar.' });
+  });
+
+  it('ignora campos que as telas não podem alterar (workspace, autor, id)', async () => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
+    await transactionController.updateTransaction(ana, transaction.id, {
+      description: 'Editada',
+      workspaceId: bruno.workspaceId,
+      userId: bruno.userId,
+      id: '00000000-0000-4000-8000-000000000000'
+    });
+    const [tx] = await transactionController.listTransactions(ana);
+    expect(tx).toMatchObject({ id: transaction.id, description: 'Editada', workspaceId: ana.workspaceId, userId: ana.userId });
+    expect(await transactionController.listTransactions(bruno)).toHaveLength(0);
   });
 });
