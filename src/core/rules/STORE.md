@@ -8,6 +8,7 @@ As regras do app (`src/core/rules`) não sabem onde os dados ficam. Elas recebem
 | Desktop (Electron) | SQLite pelo Sequelize: `src/server/store/sequelizeStore.js` |
 | Web | (Fase 2) |
 | Celular | (Fase 2) |
+| Testes (aparelhos simulados) | em memória: `tests/helpers/memoryStore.js` |
 
 Um armazenamento novo só está pronto quando passa no **teste de contrato**
 (`tests/helpers/storeContract.js`). Veja como o desktop o usa em
@@ -107,6 +108,20 @@ padrão nunca ficam pendentes.
   `categories`, `banks` ou `transactions`.
 - `getCursor(workspaceId)` / `setCursor(workspaceId, cursor)` → até onde este
   aparelho já recebeu as mudanças da nuvem (inteiro; 0 = nada ainda).
+- `applyRemote(workspaceId, table, remote, options?)` → grava um registro como está
+  na nuvem (`remote` no formato do aparelho, com `version`), **sem nunca passar por
+  cima de uma alteração local ainda não enviada**:
+  - sem `options` (veio do recebimento): grava só se o registro do aparelho não
+    estiver pendente e tiver versão menor;
+  - com `{ expectedLocalRevision }` (a nuvem recusou um envio): grava só se o
+    registro não mudou aqui depois de enviado.
+
+  O registro gravado fica sem pendência, com os horários da nuvem. Transações vindas
+  da nuvem ficam sem autor local (`userId` `null`). Devolve `'inserted'`,
+  `'applied'`, `'unchanged'` ou `'kept-local'`. Recusa registro de outro workspace.
+- `markAllForResend(workspaceId)` → "reenviar tudo para a nuvem": todos os registros
+  do workspace ficam pendentes como se nunca tivessem sido enviados (`version` 0),
+  e o cursor volta a 0.
 
 ### `schemaName()`
 Versão do esquema de dados, gravada nos arquivos de backup.

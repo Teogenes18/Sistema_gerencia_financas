@@ -4,6 +4,8 @@ const { newId } = require('../ids');
 const { assertSession, byName } = require('./shared');
 
 const NOT_FOUND = { success: false, message: 'Banco não encontrado.' };
+// O mesmo limite da nuvem (supabase/migrations): um nome maior nunca sincronizaria.
+const NAME_MAX_LENGTH = 255;
 
 // Formato devolvido às telas: saldo em reais.
 function toPublicBank(bank) {
@@ -27,6 +29,9 @@ function createBankRules(store) {
   async function checkName(session, rawName, exceptId) {
     const name = typeof rawName === 'string' ? rawName.trim().replace(/\s+/g, ' ') : '';
     if (!name) return { error: { success: false, message: 'O nome do banco é obrigatório.' } };
+    if (name.length > NAME_MAX_LENGTH) {
+      return { error: { success: false, message: `O nome do banco deve ter no máximo ${NAME_MAX_LENGTH} caracteres.` } };
+    }
     const banks = await store.banks.list(session.workspaceId);
     const clash = banks.find((b) => b.id !== exceptId && sameName(b.name, name));
     if (clash) return { error: { success: false, message: `Já existe o banco "${clash.name}".` } };
@@ -143,7 +148,7 @@ function createBankRules(store) {
     }
   }
 
-  return { addBank, listBanks, setBankStatus, updateBank, deleteBank, countBankUsage, findOwnBank };
+  return { addBank, listBanks, setBankStatus, updateBank, deleteBank, countBankUsage, findOwnBank, NAME_MAX_LENGTH };
 }
 
-module.exports = { createBankRules };
+module.exports = { createBankRules, NAME_MAX_LENGTH };

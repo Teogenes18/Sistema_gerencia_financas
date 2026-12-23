@@ -97,6 +97,40 @@ de cada vez (uma trava que dura até o fim da transação). Assim, um número me
 aparece depois de um maior já entregue. Os testes rodam numa conexão só e não exercitam
 gravações simultâneas: essa garantia vem do desenho da trava, não de um teste.
 
+## Como o aparelho sincroniza
+
+O motor fica em [`src/core/sync/engine.js`](../src/core/sync/engine.js) e vale para
+qualquer aparelho (desktop, celular, web). A cada sincronização:
+
+1. garante que o workspace existe na nuvem (`create_workspace`);
+2. **envia** as pendências em lotes. Aceitas: marcadas como enviadas. Recusadas: o
+   aparelho fica com a versão da nuvem, a menos que a pessoa tenha mexido no registro
+   durante o envio (aí a alteração nova vai no próximo envio). `forbidden` e
+   `invalid` continuam pendentes e voltam no relatório (`failed`);
+3. **recebe** todas as páginas desde o cursor e grava na ordem categorias → bancos →
+   transações. Um registro com alteração local ainda não enviada nunca é sobrescrito.
+   O cursor só é guardado no fim: se algo falhar no meio, a próxima sincronização
+   recebe tudo de novo (gravar duas vezes não muda nada).
+
+**"Reenviar tudo para a nuvem"** (`resendAll`) marca todos os dados do aparelho para
+envio e recebe tudo desde o começo. Recupera a nuvem se ela tiver perdido dados; com
+a nuvem intacta, nada muda.
+
+**Situações entre aparelhos** (cobertas por `tests/sync/`):
+
+| Situação | Resultado |
+|---|---|
+| A mesma transação alterada em dois aparelhos | vale a alteração feita por último |
+| Excluída num aparelho, editada no outro | fica excluída nos dois |
+| Categoria excluída num aparelho enquanto o outro lançava nela | a transação fica, "Sem categoria" |
+| Banco excluído num aparelho enquanto o outro lançava nele | a transação fica, sem banco |
+| A mesma categoria criada nos dois sem internet | fica duplicada (os lançamentos dos dois são preservados) |
+| Quem só lê (`viewer`) altera algo no aparelho | a nuvem recusa e nada sobe; a tela do viewer não deve permitir alterações (plano Família) |
+
+O teste de convergência (`tests/sync/convergence.test.js`) faz três aparelhos
+executarem centenas de operações aleatórias, com sementes fixas, e confere que no fim
+todos mostram exatamente a mesma coisa que a nuvem.
+
 ## Como testar
 
 ```bash

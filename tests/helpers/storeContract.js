@@ -402,6 +402,119 @@ export function describeStoreContract(name, { store: getStore, setup, reset }) {
       });
     });
 
+    describe('sync (gravar o que veio da nuvem)', () => {
+      const at = (iso) => new Date(iso);
+      /** Registro no formato do aparelho, como o motor monta a partir da nuvem. */
+      const remoteBank = (overrides = {}) => ({
+        id: id(), name: 'Da nuvem', balanceCents: 777, isActive: false,
+        createdAt: at('2026-01-01T10:00:00Z'), updatedAt: at('2026-01-02T10:00:00Z'), deletedAt: null, version: 3, ...overrides
+      });
+      const pendingOf = async (ws, table) => (await store.sync.listPending(ws.workspaceId))[table];
+
+      it('registro novo é gravado sem pendência, com os horários e a versão da nuvem', async () => {
+        const remote = remoteBank();
+        expect(await store.sync.applyRemote(ana.workspaceId, 'banks', remote)).toBe('inserted');
+        const stored = await store.banks.find(ana.workspaceId, remote.id);
+        expect(stored).toMatchObject({ name: 'Da nuvem', balanceCents: 777, isActive: false });
+        expect(new Date(stored.updatedAt).toISOString()).toBe('2026-01-02T10:00:00.000Z');
+        expect(new Date(stored.createdAt).toISOString()).toBe('2026-01-01T10:00:00.000Z');
+        expect(await pendingOf(ana, 'banks')).toEqual([]);
+        expect(await store.banks.list(bruno.workspaceId)).toEqual([]);
+      });
+
+      it('transação vinda da nuvem fica sem autor local', async () => {
+        const remote = { ...txRow(ana, defaultCategory.id), userId: 'autor-de-outro-aparelho', createdAt: at('2026-01-01T10:00:00Z'), updatedAt: at('2026-01-01T10:00:00Z'), deletedAt: null, version: 1 };
+        await store.sync.applyRemote(ana.workspaceId, 'transactions', remote);
+        const [stored] = await store.transactions.list(ana.workspaceId);
+        expect(stored).toMatchObject({ id: remote.id, amountCents: 4590, userId: null });
+      });
+
+      it('versão mais nova da nuvem substitui um registro sem pendência, sem deixá-lo pendente', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        await store.sync.markSynced(ana.workspaceId, 'banks', bank.id, { localRevision: 1, version: 1 });
+        expect(await store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ id: bank.id, name: 'Renomeado no celular', version: 2 }))).toBe('applied');
+        expect((await store.banks.find(ana.workspaceId, bank.id)).name).toBe('Renomeado no celular');
+        expect(await pendingOf(ana, 'banks')).toEqual([]);
+      });
+
+      it('versão igual ou mais velha da nuvem não muda nada', async () => {
+        const bank = await store.banks.insert(bankRow(ana, { name: 'Atual' }));
+        await store.sync.markSynced(ana.workspaceId, 'banks', bank.id, { localRevision: 1, version: 4 });
+        expect(await store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ id: bank.id, version: 4 }))).toBe('unchanged');
+        expect(await store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ id: bank.id, version: 2 }))).toBe('unchanged');
+        expect((await store.banks.find(ana.workspaceId, bank.id)).name).toBe('Atual');
+      });
+
+      it('nunca passa por cima de uma alteração local ainda não enviada', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        await store.sync.markSynced(ana.workspaceId, 'banks', bank.id, { localRevision: 1, version: 1 });
+        await store.banks.update(ana.workspaceId, bank.id, { name: 'Editado aqui' });
+        expect(await store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ id: bank.id, version: 2 }))).toBe('kept-local');
+        expect((await store.banks.find(ana.workspaceId, bank.id)).name).toBe('Editado aqui');
+        expect((await pendingOf(ana, 'banks')).map((b) => b.version)).toEqual([1]);
+      });
+
+      it('exclusão vinda da nuvem tira o registro das leituras', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        await store.sync.markSynced(ana.workspaceId, 'banks', bank.id, { localRevision: 1, version: 1 });
+        await store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ id: bank.id, version: 2, deletedAt: at('2026-01-03T10:00:00Z') }));
+        expect(await store.banks.find(ana.workspaceId, bank.id)).toBeNull();
+        expect(await pendingOf(ana, 'banks')).toEqual([]);
+      });
+
+      it('envio recusado: grava a versão da nuvem se o registro não mudou desde o envio', async () => {
+        const bank = await store.banks.insert(bankRow(ana, { name: 'Enviado' }));
+        const [sent] = await pendingOf(ana, 'banks');
+        const result = await store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ id: bank.id, name: 'Venceu na nuvem' }), { expectedLocalRevision: sent.localRevision });
+        expect(result).toBe('applied');
+        expect((await store.banks.find(ana.workspaceId, bank.id)).name).toBe('Venceu na nuvem');
+        expect(await pendingOf(ana, 'banks')).toEqual([]);
+      });
+
+      it('envio recusado: mantém a alteração feita depois do envio', async () => {
+        const bank = await store.banks.insert(bankRow(ana, { name: 'Enviado' }));
+        const [sent] = await pendingOf(ana, 'banks');
+        await store.banks.update(ana.workspaceId, bank.id, { name: 'Editado durante o envio' });
+        const result = await store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ id: bank.id }), { expectedLocalRevision: sent.localRevision });
+        expect(result).toBe('kept-local');
+        expect((await store.banks.find(ana.workspaceId, bank.id)).name).toBe('Editado durante o envio');
+        expect(await pendingOf(ana, 'banks')).toHaveLength(1);
+      });
+
+      it('recusa registro de outro workspace e registro sem versão', async () => {
+        const bank = await store.banks.insert(bankRow(bruno));
+        await expect(store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ id: bank.id }))).rejects.toThrow();
+        await expect(store.sync.applyRemote(ana.workspaceId, 'banks', remoteBank({ version: undefined }))).rejects.toThrow();
+        await expect(store.sync.applyRemote(ana.workspaceId, 'users', remoteBank())).rejects.toThrow();
+      });
+
+      it('markAllForResend deixa tudo do workspace pendente (version 0) e zera o cursor', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        const tx = await store.transactions.insert(txRow(ana, defaultCategory.id));
+        await store.transactions.remove(ana.workspaceId, tx.id);
+        const remote = remoteBank();
+        await store.sync.applyRemote(ana.workspaceId, 'banks', remote);
+        for (const [table, rows] of Object.entries(await store.sync.listPending(ana.workspaceId))) {
+          for (const row of rows) await store.sync.markSynced(ana.workspaceId, table, row.id, { localRevision: row.localRevision, version: 5 });
+        }
+        const brunoBank = await store.banks.insert(bankRow(bruno));
+        await store.sync.markSynced(bruno.workspaceId, 'banks', brunoBank.id, { localRevision: 1, version: 1 });
+        await store.sync.setCursor(ana.workspaceId, 99);
+        await store.sync.setCursor(bruno.workspaceId, 7);
+
+        await store.sync.markAllForResend(ana.workspaceId);
+        const pending = await store.sync.listPending(ana.workspaceId);
+        expect(pending.banks.map((b) => b.id).sort()).toEqual([bank.id, remote.id].sort());
+        expect(pending.transactions.map((t) => [t.id, t.deletedAt !== null])).toEqual([[tx.id, true]]);
+        expect([...pending.banks, ...pending.transactions].every((r) => r.version === 0)).toBe(true);
+        expect(await store.sync.getCursor(ana.workspaceId)).toBe(0);
+        // O outro workspace não é tocado; as categorias padrão nunca vão para a nuvem.
+        expect(await store.sync.listPending(bruno.workspaceId)).toEqual({ categories: [], banks: [], transactions: [] });
+        expect(await store.sync.getCursor(bruno.workspaceId)).toBe(7);
+        expect(pending.categories).toEqual([]);
+      });
+    });
+
     it('schemaName devolve a versão do esquema', () => {
       expect(typeof store.schemaName()).toBe('string');
       expect(store.schemaName()).not.toBe('');

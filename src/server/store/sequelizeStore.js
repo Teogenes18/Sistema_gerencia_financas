@@ -1,4 +1,4 @@
-const { Op, fn, col, where } = require('sequelize');
+const { Op, fn, col, where, literal } = require('sequelize');
 const { sequelize, createSafetyCopy } = require('../database');
 const migrations = require('../database/migrations');
 const { User, Workspace, WorkspaceMember, Category, Bank, Transaction } = require('../models');
@@ -242,14 +242,93 @@ const sync = {
     return rows.length ? Number(rows[0].cursor) : 0;
   },
 
-  async setCursor(workspaceId, cursor) {
+  async setCursor(workspaceId, cursor, options = {}) {
     if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error('O cursor precisa ser um inteiro positivo.');
     await sequelize.query(
       `INSERT INTO \`sync_state\` (\`workspaceId\`, \`cursor\`, \`lastSyncedAt\`) VALUES (?, ?, ?)
        ON CONFLICT (\`workspaceId\`) DO UPDATE SET \`cursor\` = excluded.\`cursor\`, \`lastSyncedAt\` = excluded.\`lastSyncedAt\``,
-      { replacements: [workspaceId, cursor, new Date().toISOString()] }
+      { replacements: [workspaceId, cursor, new Date().toISOString()], transaction: options.transaction }
     );
+  },
+
+  /**
+   * Grava um registro como está na nuvem (`remote`, no formato do aparelho, com
+   * `version`). Nunca passa por cima de uma alteração local ainda não enviada:
+   * - sem options: o registro veio do recebimento. Só é gravado se o do aparelho não
+   *   estiver pendente e tiver versão menor;
+   * - com options.expectedLocalRevision: a nuvem recusou um envio e mandou a versão
+   *   dela. Só é gravado se o registro não mudou aqui depois de enviado.
+   * O registro gravado fica sem pendência. Transações vindas da nuvem ficam sem autor
+   * local (userId null).
+   * @returns {Promise<'inserted'|'applied'|'unchanged'|'kept-local'>}
+   */
+  async applyRemote(workspaceId, table, remote, options = {}) {
+    const model = syncModel(table);
+    if (!remote || !remote.id || !Number.isSafeInteger(remote.version)) {
+      throw new Error('applyRemote precisa do registro com id e version inteira.');
+    }
+    const values = {
+      ...Object.fromEntries(REMOTE_FIELDS[table].map((field) => [field, remote[field]])),
+      updatedAt: new Date(remote.updatedAt),
+      deletedAt: remote.deletedAt ? new Date(remote.deletedAt) : null,
+      version: remote.version
+    };
+
+    const local = await model.findOne({ where: { id: remote.id }, paranoid: false });
+    if (!local) {
+      await model.create(
+        {
+          id: remote.id,
+          workspaceId,
+          ...values,
+          createdAt: new Date(remote.createdAt),
+          localRevision: 0,
+          syncedRevision: 0,
+          ...(table === 'transactions' ? { userId: null } : {})
+        },
+        { silent: true }
+      );
+      return 'inserted';
+    }
+    if (local.workspaceId !== workspaceId) throw new Error('O registro recebido é de outro workspace.');
+
+    if (options.expectedLocalRevision !== undefined) {
+      if (local.localRevision !== options.expectedLocalRevision) return 'kept-local';
+    } else {
+      if (local.localRevision > local.syncedRevision) return 'kept-local';
+      if (local.version >= remote.version) return 'unchanged';
+    }
+    // Muda version e/ou syncedRevision: o gatilho não conta isto como alteração local.
+    await model.update(
+      { ...values, syncedRevision: local.localRevision },
+      { where: { id: remote.id, workspaceId }, paranoid: false, silent: true }
+    );
+    return 'applied';
+  },
+
+  /**
+   * "Reenviar tudo para a nuvem": deixa todos os registros do workspace pendentes,
+   * como se nunca tivessem sido enviados (version 0), e recomeça o recebimento do
+   * zero. Serve para recuperar a nuvem a partir do aparelho.
+   */
+  async markAllForResend(workspaceId) {
+    await sequelize.transaction(async (transaction) => {
+      for (const model of Object.values(SYNC_MODELS)) {
+        await model.update(
+          { version: 0, syncedRevision: literal('`localRevision` - 1') },
+          { where: { workspaceId }, paranoid: false, silent: true, transaction }
+        );
+      }
+      await sync.setCursor(workspaceId, 0, { transaction });
+    });
   }
+};
+
+/** Campos de cada tabela que vêm da nuvem (além de id, horários e version). */
+const REMOTE_FIELDS = {
+  categories: ['name'],
+  banks: ['name', 'balanceCents', 'isActive'],
+  transactions: ['transactionType', 'amountCents', 'occurredOn', 'description', 'categoryId', 'bankId', 'status']
 };
 
 /** Nome da última migração: vai no backup para dizer de que versão do banco ele veio. */
