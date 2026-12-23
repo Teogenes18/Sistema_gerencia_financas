@@ -81,41 +81,15 @@ O arquivo `.npmrc` e a pasta `scripts/node-gyp-prebuilt` fazem parte da instala�
 
 ---
 
-# 5. Instalação Manual de Dependências (Caso Necessário)
+# 5. Dependências
 
-Caso alguma biblioteca não seja instalada corretamente, utilize os comandos abaixo.
+**Não instale pacotes avulsos para "consertar" a instalação**: o `npm install` instala tudo o que está no `package.json`, nas versões do `package-lock.json`. Se algo der errado, apague a pasta `node_modules` e rode `npm install` de novo.
 
-## React e Roteamento
+Para **acrescentar** uma biblioteca ao projeto:
 
-```bash
-npm install react react-dom
-npm install react-router-dom
-```
-
-## Parcel (Build)
-
-```bash
-npm install --save-dev parcel
-npm install --save-dev parcel-reporter-static-files-copy
-```
-
-## Interface e Ícones (Material UI)
-
-```bash
-npm install @mui/material @mui/icons-material @emotion/react @emotion/styled
-```
-
-## Gráficos e Exportação de PDF
-
-```bash
-npm install recharts jspdf jspdf-autotable html2canvas
-```
-
-## Importação de CSV
-
-```bash
-npm install papaparse
-```
+- **Usada pelas telas** (React, MUI, gráficos, PDF, CSV...): `npm install --save-dev <pacote>`. Ela vai compilada no `dist` pelo Parcel e não precisa ir no instalador.
+- **Usada pelo processo principal** (`main.js`, `src/server`, `src/desktop`): `npm install <pacote>`. Ela vai no instalador. Hoje são só quatro: `sequelize`, `bcryptjs`, `better-sqlite3-multiple-ciphers` e `electron-updater`.
+- **Não instale o `electron-builder` no projeto** (ele roda pelo `npx`; veja a seção 6.5) nem outro pacote que traga o `node-gyp`: isso faria o `npm install` voltar a falhar no Windows. Um teste acusa.
 
 ---
 
@@ -147,7 +121,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **485 testes aprovados**.
+O resultado esperado é **492 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -163,7 +137,7 @@ npm run test:watch
 npm run test:e2e
 ```
 
-Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`123 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`129 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
 
 ## 6.5 Gerar o Instalador
 
@@ -260,6 +234,7 @@ Se o erro aparecer mesmo assim, confira se o `package.json` está atualizado: os
 
 # 9. Observações Finais
 
-- Certifique-se de que o arquivo `package.json` esteja atualizado antes de executar `npm install`.
-- Sempre execute o build (`npm run build`) antes de iniciar o Electron.
-- Recomenda-se utilizar a versão LTS do Node.js para maior estabilidade.
+- Antes de `npm install`, confira se o `package.json` e o `package-lock.json` estão atualizados (`git pull`).
+- `npm start` já compila as telas (`npm run build`) antes de abrir o aplicativo.
+- Use a versão LTS do Node.js (22.12 ou mais recente).
+- O modo de uso do aplicativo está no [Manual de Uso](./usage.md).

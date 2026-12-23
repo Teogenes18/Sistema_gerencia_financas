@@ -42,6 +42,21 @@ function expensesByCategory(transactions, { start, end }) {
   return [...totals].map(([name, total]) => ({ name, value: fromCents(total) }));
 }
 
+/**
+ * Fatias do gráfico de pizza: da maior para a menor. Com mais de `max` itens, os
+ * menores se juntam em "Outros" (as primeiras `max - 1` continuam separadas), para
+ * que cada fatia tenha uma cor própria da paleta. Somas em centavos.
+ * @returns {{ name: string, value: number, isOther?: true }[]}
+ */
+function pieSlices(items, max = 8) {
+  const sorted = [...items].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'pt-BR'));
+  if (sorted.length <= max) return sorted;
+  const kept = sorted.slice(0, max - 1);
+  const rest = sorted.slice(max - 1);
+  const otherCents = rest.reduce((total, item) => total + (toCents(item.value) || 0), 0);
+  return [...kept, { name: 'Outros', value: fromCents(otherCents), isOther: true }];
+}
+
 /** Soma dos valores de uma lista como a de expensesByCategory, em reais. */
 function sumValues(items) {
   return fromCents(items.reduce((total, item) => total + (toCents(item.value) || 0), 0));
@@ -103,4 +118,4 @@ function cumulativeTotals(transactions, { start, end }) {
   return series;
 }
 
-module.exports = { expensesByCategory, sumValues, dailyTotals, cumulativeTotals, nextDay };
+module.exports = { expensesByCategory, pieSlices, sumValues, dailyTotals, cumulativeTotals, nextDay };

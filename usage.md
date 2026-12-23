@@ -1,108 +1,138 @@
 # Manual de Uso do Sistema 📖
 
-Bem-vindo ao manual de uso do **Sistema de Gerenciamento de Finanças**.  
-Este documento apresenta as principais funcionalidades do sistema e orienta o usuário sobre como utilizá-las corretamente.
+Bem-vindo ao manual de uso do **Gerenciador de Finanças**. Aqui está como usar cada parte do aplicativo.
 
 ---
 
-# 1. Cadastro e Login
+# 1. Instalação e atualizações
 
-Ao iniciar o sistema, será exibida a tela de **Login**.
+1. Baixe o instalador `Gerenciador-de-Financas-Setup-<versão>.exe` e abra-o.
+2. O Windows pode mostrar o aviso azul do **SmartScreen** ("O Windows protegeu o computador"). Isso é normal para programas novos, ainda sem assinatura digital. Clique em **Mais informações** e depois em **Executar assim mesmo**.
+3. Escolha a pasta de instalação (ou deixe a sugerida) e conclua. O atalho aparece na área de trabalho e no menu Iniciar.
 
-- Caso já possua cadastro, informe suas credenciais e clique em **Entrar**.
-- Caso seja seu primeiro acesso, clique em **Cadastrar-se** para criar uma conta.
+**Atualizações:** quando há uma versão nova, o aplicativo a baixa sozinho e pergunta se você quer reiniciar agora. Se escolher **Depois**, ela é instalada quando você fechar o aplicativo. Seus dados não são afetados.
 
-Após o login bem-sucedido, o usuário será direcionado para o **Dashboard (Tela Inicial)**.
-
----
-
-# 2. Tela Inicial e Navegação
-
-O menu principal permite acessar as seguintes áreas:
-
-- **Dashboard / Início:** Visão geral das finanças do usuário.
-- **Adicionar Transação:** Registro de receitas e despesas.
-- **Meus Bancos:** Gerenciamento de contas bancárias.
-- **Gráficos:** Visualização gráfica dos dados financeiros.
-- **Extrato:** Listagem detalhada das transações com opções de filtragem e edição.
-- **Exportar Dados:** Exportação de relatórios em PDF ou CSV.
-- **Importar Dados:** Importação de arquivos CSV.
+**Desinstalar** o aplicativo não apaga os seus dados.
 
 ---
 
-# 3. Registrando uma Nova Transação
+# 2. Cadastro e login
 
-Para adicionar uma receita ou despesa:
-
-1. No **Dashboard**, clique em **Adicionar Transação**.
-2. Preencha os campos obrigatórios:
-   - **Tipo:** Receita (entrada) ou Despesa (saída).
-   - **Valor:** Valor monetário da transação.
-   - **Data:** Data da ocorrência.
-   - **Descrição:** Exemplo: Salário, Conta de Luz, Aluguel.
-   - **Status:** Efetuada ou Pendente.
-   - **Categoria:** Exemplo: Lazer, Transporte, Moradia, Salário.
-   - **Banco:** Conta bancária associada.
-3. Clique em **Salvar**.
-
-A transação será registrada automaticamente no banco de dados local.
+- No primeiro acesso, clique em **Cadastre-se**, informe nome, e-mail e senha e clique em **Cadastrar**.
+- Depois, informe o e-mail e a senha e clique em **Entrar** (ou tecle Enter).
+- Várias pessoas podem usar o aplicativo no mesmo computador, cada uma com a própria conta: ninguém vê os dados de outra pessoa.
+- Para sair, clique em **Sair**, no canto superior direito.
 
 ---
 
-# 4. Adicionando e Gerenciando Bancos
+# 3. Tela inicial
 
-Para cadastrar um novo banco:
+No topo ficam os atalhos: **Adicionar Transação**, **Meus Bancos**, **Categorias**, **Gráficos**, **Backup** e **Sair**, além do **Saldo Total**.
 
-1. Acesse **Meus Bancos** pelo menu.
-2. Clique em **Novo Banco**.
-3. Preencha:
-   - **Nome do Banco**
-   - **Saldo Inicial**
-4. Clique em **Salvar**.
-
-É possível também marcar bancos como **ativos** ou **inativos**.
+O **Saldo Total** soma o saldo inicial dos bancos ativos e as transações **efetuadas** (as pendentes não entram).
 
 ---
 
-# 5. Visualizando Gráficos
+# 4. Transações
 
-Acesse a seção **Gráficos** pelo menu principal.
+## Adicionar
 
-O sistema gera automaticamente representações visuais do fluxo financeiro, permitindo:
+1. Clique em **Adicionar Transação**.
+2. Preencha **Tipo** (receita ou despesa), **Valor**, **Data**, **Descrição**, **Categoria**, **Banco** (opcional) e **Status** (efetuada ou pendente).
+3. Clique em **Salvar Transação**.
 
-- Análise mensal
-- Alteração de período
-- Alteração do tipo de gráfico
+## Editar, marcar como pendente e excluir
 
-Os dados são atualizados automaticamente ao inserir ou modificar transações.
+Cada transação do extrato tem, à direita:
 
----
-
-# 6. Importando Arquivos CSV
-
-Para importar dados financeiros em lote:
-
-1. Acesse **Importar Dados**.
-2. Clique em **Selecionar Arquivo**.
-3. Escolha um arquivo no formato `.csv`.
-4. Confirme a importação.
-
-O sistema processará o arquivo e salvará os registros automaticamente.
+- o **lápis**, para editar qualquer campo, inclusive o tipo, o status e o banco (escolha **Nenhum (sem banco)** para tirar o banco);
+- o **interruptor**, para alternar entre efetuada e pendente;
+- a **lixeira**, para excluir (o aplicativo pede confirmação).
 
 ---
 
-# 7. Exportando Relatórios (PDF e CSV)
+# 5. Extrato: busca, filtros e período
 
-Para exportar seus dados financeiros:
-
-1. Acesse **Dashboard** na área de **Extrato**.
-2. Clique em **Exportar**.
-3. Escolha o formato desejado (PDF ou CSV).
-
-O arquivo será gerado e salvo no seu computador.
+- **Busca:** digite no campo acima da lista para procurar pela descrição, pela categoria ou pelo banco (acentos e maiúsculas não importam).
+- **Filtrar:** escolha status, banco, categoria e um período (**De** e **Até**; pode usar só um dos dois).
+- O contador mostra quantas transações aparecem, por exemplo "3 de 12 item(s)". **Limpar filtros e busca** volta a mostrar tudo.
 
 ---
 
-# Observações Finais
+# 6. Bancos
 
-- Todas as informações são armazenadas localmente.
+Em **Meus Bancos**:
+
+- **Novo Banco:** informe o nome e o saldo inicial.
+- **Lápis:** muda o nome e o saldo inicial.
+- **Interruptor:** ativa ou desativa o banco. Um banco inativo não entra no saldo total.
+- **Lixeira:** exclui o banco. Se ele tiver transações, você escolhe se elas vão para outro banco ou ficam sem banco.
+
+Cada banco mostra o **Saldo Atual**: o saldo inicial mais as transações efetuadas nele.
+
+---
+
+# 7. Categorias
+
+Em **Categorias**, crie categorias próprias (por exemplo, Pets ou Viagem), além das 8 padrão. As próprias podem ser **renomeadas** e **excluídas**; se uma categoria em uso for excluída, você escolhe para qual categoria as transações vão. As categorias padrão não podem ser alteradas.
+
+---
+
+# 8. Gráficos
+
+Em **Gráficos**, escolha o **tipo** (barras, linha ou pizza) e o **período**:
+
+- **Barras:** receitas e despesas de cada dia.
+- **Linha:** receitas e despesas acumuladas no período.
+- **Pizza:** despesas por categoria, com a porcentagem e o valor de cada uma. Com mais de 8 categorias, as menores aparecem juntas em **Outros**.
+
+Só as transações efetuadas entram nos gráficos. **Exportar PDF** salva o gráfico com o período analisado.
+
+---
+
+# 9. Importar um arquivo CSV
+
+1. No extrato, clique em **Importar** e escolha o arquivo `.csv` (pode ser o extrato do seu banco ou uma planilha salva como CSV).
+2. **Revisar dados:** confira as transações encontradas. Linhas com valor ou data que não puderam ser lidos aparecem numa lista, com o número da linha.
+3. **Conciliação:** complete o que faltar (descrição, tipo ou categoria).
+4. **Banco:** escolha o banco das transações (opcional).
+5. **Confirmar:** o aplicativo avisa se alguma transação **já existe** (mesma data, valor, tipo, banco e descrição); ela é ignorada, a menos que você marque **Importar mesmo assim**.
+
+O arquivo é aceito em português ou inglês, com valores como `1.234,56` ou `-50,00` (valor negativo é despesa) e datas como `15/02/2026`. A categoria pode vir pelo nome. Se alguma linha tiver problema, **nada é gravado** até você corrigir.
+
+---
+
+# 10. Exportar o extrato (PDF ou CSV)
+
+1. No extrato, clique em **Exportar**.
+2. Escolha o **formato** e o **período** (o botão **Todo o período** vai da transação mais antiga à mais recente).
+3. Clique em **Exportar**.
+
+A busca e os filtros do extrato também valem para o arquivo. O CSV abre direto no Excel e no LibreOffice em português, e pode ser importado de volta no aplicativo.
+
+---
+
+# 11. Backup e restauração
+
+Em **Backup**:
+
+- **Fazer backup:** salva num arquivo as suas transações, bancos e categorias próprias. Guarde-o num lugar seguro (um pen drive ou uma nuvem): quem tiver o arquivo consegue ver os seus dados.
+- **Restaurar backup:** escolha o arquivo; o aplicativo mostra o que ele contém e pede confirmação antes de **substituir** os seus dados atuais. Antes de restaurar, ele guarda sozinho uma cópia de segurança.
+
+O backup também é o jeito de levar os seus dados para outro computador.
+
+---
+
+# 12. Segurança e privacidade
+
+- Os dados ficam **só no seu computador**, em `%APPDATA%\gerencia-financas\data`, e funcionam sem internet.
+- O arquivo dos dados é **criptografado**. A chave fica protegida pela sua conta do Windows: sem ela, o arquivo não abre.
+- ⚠️ Se a conta do Windows for recriada ou você trocar de computador, a chave não vem junto. Por isso, **faça backups com frequência** (seção 11).
+
+---
+
+# 13. Acessibilidade
+
+- Todas as telas podem ser usadas pelo **teclado**: Tab avança, Shift+Tab volta, Enter confirma e Esc fecha as janelas.
+- Botões e interruptores têm nomes descritivos para **leitores de tela** (por exemplo, "Excluir Mercado").
+- Nos gráficos, as cores foram escolhidas para quem tem daltonismo, e a identificação não depende só da cor: há legenda com nomes e valores, linha tracejada e barras com hachura nas despesas.

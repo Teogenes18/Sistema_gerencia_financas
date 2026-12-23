@@ -14,7 +14,6 @@ import {
   ListItem,
   ListItemText,
   Switch,
-  Divider,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -151,7 +150,7 @@ export default function Bank() {
         <Box>
           <Stack direction="row" spacing={1} alignItems="center">
             <Savings color="primary" fontSize="large" />
-            <Typography variant="h4" fontWeight={600}>
+            <Typography variant="h4" component="h1" fontWeight={600}>
               Meus Bancos
             </Typography>
           </Stack>
@@ -184,9 +183,8 @@ export default function Bank() {
             return (
               <React.Fragment key={bank.id}>
                 
-                {index > 0 && <Divider component="li" />}
-                
                 <ListItem
+                  divider={index < banks.length - 1}
                   sx={{ py: 2, pr: 30 }}
                   secondaryAction={
                     <Stack direction="row" alignItems="center" spacing={1}>
@@ -208,19 +206,20 @@ export default function Bank() {
                         onChange={() => handleToggleStatus(bank.id)}
                         checked={Boolean(bank.isActive)}
                         color="success"
+                        slotProps={{ input: { role: 'switch', 'aria-label': `Banco ativo: ${bank.name}` } }}
                       />
                     </Stack>
                   }
                 >
                   <ListItemText
                     primary={
-                      <Typography variant="h6" sx={{ opacity: bank.isActive ? 1 : 0.5 }}>
+                      <Typography variant="h6" component="p" color={bank.isActive ? 'text.primary' : 'text.secondary'}>
                         {bank.name}
                       </Typography>
                     }
                     secondaryTypographyProps={{ component: 'div' }}
                     secondary={
-                      <Stack direction="column" spacing={0.5} mt={0.5} sx={{ opacity: bank.isActive ? 1 : 0.5 }}>
+                      <Stack direction="column" spacing={0.5} mt={0.5} sx={{ color: bank.isActive ? 'text.primary' : 'text.secondary' }}>
                         <Typography variant="body2" component="span">
                           Saldo Inicial: {currencyFormatter.format(bank.balance)}
                         </Typography>
@@ -242,14 +241,14 @@ export default function Bank() {
               </React.Fragment>
             );
           })}
-          {banks.length === 0 && (
-            <Box p={4} textAlign="center">
-              <Typography color="text.secondary">
-                Nenhum banco encontrado. Clique em "Novo Banco" para começar.
-              </Typography>
-            </Box>
-          )}
         </List>
+        {banks.length === 0 && (
+          <Box p={4} textAlign="center">
+            <Typography color="text.secondary">
+              Nenhum banco encontrado. Clique em "Novo Banco" para começar.
+            </Typography>
+          </Box>
+        )}
       </Paper>
 
       <Box mt={3}>

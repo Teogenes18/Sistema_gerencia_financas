@@ -49,7 +49,7 @@ export default function Register() {
       <Paper elevation={3} sx={{ p: 4 }}>
         <Stack spacing={3}>
           <Box>
-            <Typography variant="h4" gutterBottom>
+            <Typography variant="h4" component="h1" gutterBottom>
               Cadastro de Usuário
             </Typography>
             <Typography variant="body2" color="text.secondary">
@@ -131,7 +131,7 @@ export default function Register() {
 
           <Typography variant="body2" textAlign="center">
             Já possui uma conta?{' '}
-            <Link component={RouterLink} to="/login" underline="hover">
+            <Link component={RouterLink} to="/login" underline="always">
               Faça login
             </Link>
           </Typography>

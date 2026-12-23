@@ -28,7 +28,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   IconButton,
   List,
   ListItem,
@@ -369,7 +368,7 @@ export default function Home() {
           <Stack direction="row" spacing={2} alignItems="center">
             <Avatar src={logo} alt="Gerenciador de Finanças" sx={{ width: 56, height: 56 }} />
             <Box>
-              <Typography variant="h6">Gerenciador de Finanças</Typography>
+              <Typography variant="h6" component="h1">Gerenciador de Finanças</Typography>
               <Typography variant="body2" color="text.secondary">
                 Bem-vindo, {user?.nome || 'usuário'}
               </Typography>
@@ -432,10 +431,10 @@ export default function Home() {
           Gráficos
         </Button>
         <Paper elevation={1} sx={{ px: 3, py: 2 }}>
-          <Typography variant="subtitle2" color="text.secondary">
+          <Typography variant="subtitle2" component="p" color="text.secondary">
             Saldo Total
           </Typography>
-          <Typography variant="h4" sx={{ color: balanceColor, fontWeight: 600 }}>
+          <Typography variant="h4" component="p" sx={{ color: balanceColor, fontWeight: 600 }}>
             {currencyFormatter.format(balance)}
           </Typography>
         </Paper>
@@ -451,7 +450,7 @@ export default function Home() {
         }}
       >
         <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2}>
-          <Typography variant="h6">Extrato</Typography>
+          <Typography variant="h6" component="h2">Extrato</Typography>
           <Stack direction="row" spacing={1} alignItems="center">
             <Chip
               label={isFiltered ? `${displayedTransactions.length} de ${transactions.length} item(s)` : `${transactions.length} item(s)`}
@@ -539,9 +538,9 @@ export default function Home() {
         <Dialog open={isFilterModalOpen} onClose={() => setIsFilterModalOpen(false)} fullWidth maxWidth="sm">
           <DialogTitle>Filtrar Transações</DialogTitle>
           <DialogContent>
-            <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Status</Typography>
             <TextField
               select
+              label="Status"
               fullWidth
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
@@ -552,13 +551,15 @@ export default function Home() {
               <MenuItem value="0">Pendentes</MenuItem>
             </TextField>
 
-            <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Banco</Typography>
             <TextField
               select
+              label="Banco"
               fullWidth
               value={filterBankId || ''}
               onChange={(e) => handleSelectBank(e.target.value || null)}
               margin="normal"
+              SelectProps={{ displayEmpty: true }}
+              InputLabelProps={{ shrink: true }}
             >
               <MenuItem value="">Todos</MenuItem>
               {banks && banks.length > 0 ? (
@@ -572,13 +573,15 @@ export default function Home() {
               )}
             </TextField>
 
-            <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Categoria</Typography>
             <TextField
               select
+              label="Categoria"
               fullWidth
               value={filterCategoryId || ''}
               onChange={(e) => handleSelectCategory(e.target.value || null)}
               margin="normal"
+              SelectProps={{ displayEmpty: true }}
+              InputLabelProps={{ shrink: true }}
             >
               <MenuItem value="">Todas</MenuItem>
               {categories && categories.length > 0 ? (
@@ -592,7 +595,7 @@ export default function Home() {
               )}
             </TextField>
 
-            <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Período</Typography>
+            <Typography variant="subtitle1" component="h3" sx={{ mt: 2, mb: 1 }}>Período</Typography>
             <Stack direction="row" spacing={2}>
               <TextField
                 label="De"
@@ -630,9 +633,9 @@ export default function Home() {
         <Dialog open={isExportModalOpen} onClose={() => setIsExportModalOpen(false)} fullWidth maxWidth="sm">
           <DialogTitle>Exportar Transações</DialogTitle>
           <DialogContent>
-            <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Formato</Typography>
             <TextField
               select
+              label="Formato"
               fullWidth
               value={exportFormat}
               onChange={(e) => setExportFormat(e.target.value)}
@@ -642,7 +645,7 @@ export default function Home() {
               <MenuItem value="pdf">PDF</MenuItem>
             </TextField>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 2 }}>
-              <Typography variant="subtitle1">Período</Typography>
+              <Typography variant="subtitle1" component="h3">Período</Typography>
               <Button size="small" onClick={applyFullPeriod} disabled={!exportFullPeriod}>
                 Todo o período
               </Button>
@@ -709,10 +712,12 @@ export default function Home() {
               return (
                 <React.Fragment key={t.id || index}>
                   
-                  {index !== 0 && <Divider component="li" sx={{ my: 1 }} />}
-                  
+                  {/* A linha entre os itens é a borda do próprio item (divider): um <Divider> dentro
+                      da lista vira um <li role="separator">, que não é item de lista. */}
                   <ListItem
                     disableGutters
+                    divider={index < displayedTransactions.length - 1}
+                    sx={{ py: 1 }}
                     secondaryAction={
                       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
                         <IconButton 
@@ -720,6 +725,7 @@ export default function Home() {
                           color="primary" 
                           onClick={() => openEditModal(t)}
                           title="Editar transação"
+                          aria-label={`Editar ${description}`}
                           size="small"
                         >
                           <EditIcon fontSize="small" />
@@ -730,11 +736,15 @@ export default function Home() {
                           onChange={() => handleToggleStatus(t.id, t.status)}
                           color="primary"
                           title={t.status === 1 ? "Marcar como pendente" : "Marcar como efetuada"}
+                          /* slotProps.input substitui as propriedades internas do <input>: o role precisa vir junto. */
+                          slotProps={{ input: { role: 'switch', 'aria-label': `Transação efetuada: ${description}` } }}
                         />
                         <IconButton 
                           edge="end" 
                           color="error" 
                           onClick={() => handleDelete(t.id)}
+                          title="Excluir transação"
+                          aria-label={`Excluir ${description}`}
                           size="small"
                         >
                           <DeleteOutline fontSize="small" />
@@ -766,7 +776,7 @@ export default function Home() {
                         </>
                       }
                     />
-                    <Typography variant="subtitle1" sx={{ color: amountColor, fontWeight: 600, mr: 4 }}>
+                    <Typography variant="subtitle1" component="p" sx={{ color: amountColor, fontWeight: 600, mr: 4 }}>
                       {`${prefix} ${formattedAmount}`}
                     </Typography>
                   </ListItem>

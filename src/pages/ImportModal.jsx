@@ -272,7 +272,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
 
         {step === 0 && (
           <Box sx={{ textAlign: 'center', py: 4 }}>
-            <Typography variant="h6" sx={{ mb: 2 }}>
+            <Typography variant="h6" component="h3" sx={{ mb: 2 }}>
               📄 Selecione um arquivo CSV
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
@@ -303,7 +303,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
 
         {step === 1 && rows.length > 0 && (
           <Box>
-            <Typography variant="subtitle2" sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" component="p" sx={{ mb: 2 }}>
               ✓ Primeiras transações encontradas:
             </Typography>
             <TableContainer component={Paper} variant="outlined">
@@ -338,7 +338,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
 
         {step === 2 && (
           <Box>
-            <Typography variant="subtitle2" sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" component="p" sx={{ mb: 2 }}>
               🧩 Conciliação de pendências
             </Typography>
             {pending.length === 0 ? (
@@ -421,7 +421,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
 
         {step === 3 && (
           <Box>
-            <Typography variant="subtitle2" sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" component="p" sx={{ mb: 2 }}>
               🏦 Selecione um banco para vincular as transações:
             </Typography>
             <TextField
@@ -447,7 +447,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
 
         {step === 4 && (
           <Box>
-            <Typography variant="subtitle2" sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" component="p" sx={{ mb: 2 }}>
               ✓ Resumo da importação:
             </Typography>
             <Stack spacing={2}>

@@ -253,3 +253,28 @@ describe('equivalência com os cálculos antigos das telas', () => {
     }
   });
 });
+
+describe('pieSlices', () => {
+  const { pieSlices } = require('../../src/core/reports');
+  const items = (n) => Array.from({ length: n }, (_, i) => ({ name: `Cat ${String(i + 1).padStart(2, '0')}`, value: (n - i) * 10 + 0.1 }));
+
+  it('ordena da maior para a menor e mantém até 8 fatias como estão', () => {
+    const slices = pieSlices([{ name: 'B', value: 5 }, { name: 'A', value: 50 }, { name: 'C', value: 5 }]);
+    expect(slices.map((s) => s.name)).toEqual(['A', 'B', 'C']);
+    expect(pieSlices(items(8))).toHaveLength(8);
+    expect(pieSlices(items(8)).some((s) => s.isOther)).toBe(false);
+  });
+
+  it('com mais de 8, junta as menores em "Outros" (7 + Outros), somando em centavos', () => {
+    const slices = pieSlices(items(12));
+    expect(slices).toHaveLength(8);
+    expect(slices.slice(0, 7).map((s) => s.name)).toEqual(['Cat 01', 'Cat 02', 'Cat 03', 'Cat 04', 'Cat 05', 'Cat 06', 'Cat 07']);
+    // 50,1 + 40,1 + 30,1 + 20,1 + 10,1 = 150,5 (sem erro de ponto flutuante)
+    expect(slices[7]).toEqual({ name: 'Outros', value: 150.5, isOther: true });
+  });
+
+  it('o total continua o mesmo depois de agrupar', () => {
+    const { sumValues } = require('../../src/core/reports');
+    expect(sumValues(pieSlices(items(12)))).toBe(sumValues(items(12)));
+  });
+});

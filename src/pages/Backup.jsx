@@ -111,7 +111,7 @@ export default function Backup() {
 
       <Stack spacing={3}>
         <Paper elevation={2} sx={{ p: 3 }}>
-          <Typography variant="h6" gutterBottom>
+          <Typography variant="h6" component="h2" gutterBottom>
             Fazer backup
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
@@ -126,7 +126,7 @@ export default function Backup() {
         </Paper>
 
         <Paper elevation={2} sx={{ p: 3 }}>
-          <Typography variant="h6" gutterBottom>
+          <Typography variant="h6" component="h2" gutterBottom>
             Restaurar backup
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
@@ -155,7 +155,7 @@ export default function Backup() {
             <Table size="small" sx={{ my: 2 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell />
+                  <TableCell>Dados</TableCell>
                   <TableCell align="right">Hoje</TableCell>
                   <TableCell align="right">No backup</TableCell>
                 </TableRow>
