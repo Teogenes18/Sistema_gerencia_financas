@@ -239,7 +239,7 @@ describe('updateTransaction', () => {
     const { transaction } = await transactionController.addTransaction(ana, txPayload());
 
     const result = await transactionController.updateTransaction(bruno, transaction.id, { description: 'invasão' });
-    expect(result.success).toBe(false);
+    expect(result).toEqual({ success: false, message: 'Transação não encontrada.' });
     expect((await transactionController.listTransactions(ana))[0].description).toBe('Mercado');
   });
 

@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **188 testes aprovados e 3 falhas esperadas** (veja [Testes](#-testes)).
+   O resultado esperado é **200 testes aprovados e 3 falhas esperadas** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -45,7 +45,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    **Para quem desenvolve:**
    - Usuários são identificados por um **UUID** (`users.id`), não mais pelo e-mail. Bancos e transações pertencem a um **workspace** (`workspaceId`); a transação também guarda o autor (`userId`). Hoje cada usuário tem um workspace pessoal; é a base do futuro plano Família.
    - **A sessão fica no processo principal** ([`src/server/session.js`](./src/server/session.js)): é registrada no login e apagada no "Sair". Todo controller de bancos, transações e importação recebe a sessão como **primeiro parâmetro** e filtra pelo workspace dela.
-   - **O processo principal ignora qualquer identificador de usuário enviado pelas telas** (o antigo `userEmail` que as telas ainda passam). Não confie em dados de identidade vindos das telas.
+   - **As telas não enviam o usuário** (o antigo `userEmail` saiu de telas, serviços e preload), e o processo principal ignora qualquer identificador de usuário que chegue nos argumentos. Não confie em dados de identidade vindos das telas.
 8. **Bancos, transações e categorias agora são identificados por UUID, e excluir passa a marcar em vez de apagar.** Na primeira abertura, os registros existentes ganham novos identificadores (com backup antes), mantendo todos os vínculos. Nada muda na tela. Arquivos CSV com as categorias numeradas de 1 a 8 continuam sendo importados normalmente.
 
    **Para quem desenvolve:**
@@ -61,6 +61,9 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - [`reports.js`](./src/core/reports.js): dados dos gráficos (despesas por categoria, totais diários e acumulados).
    - [`money.js`](./src/core/money.js): `toCents`/`fromCents` (`src/server/money.js` continua funcionando).
    - **Regra:** nada em `src/core/` pode depender de Node (`fs`, `path`...), do Electron, do Sequelize ou do navegador. Some dinheiro sempre em centavos, convertendo para reais só no fim.
+10. **Aberto fora do aplicativo (no navegador), o app agora explica o que fazer.** Antes a tela ficava em branco. A versão para navegador ainda não existe; ela vem com o servidor, numa fase seguinte. Para usar ou desenvolver, abra sempre pelo aplicativo: `npm start` ou `npm run dev`.
+
+   **Para quem desenvolve:** as telas falam com o back-end **somente pelos serviços** de [`src/services/`](./src/services) (`userService`, `bankService`, `categoryService`, `transactionService`). **Não use `window.api` nas telas**; um teste acusa se isso acontecer. O caminho é: serviço → repositório da plataforma ([`src/platform/`](./src/platform)) → ponte com o Electron ([`src/api/index.js`](./src/api/index.js)) → [`preload.js`](./preload.js) → processo principal. O antigo "modo de teste" com `localStorage` foi removido: ele nunca chegava a rodar (entrava em recursão infinita) e não seguia as regras do back-end.
 
 ---
 
@@ -107,7 +110,7 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 
 ## 🧪 Testes
 
-Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (usuários, bancos, categorias, transações, importação e migrações do banco) e do core compartilhado (validação, saldos e gráficos). Eles usam um banco SQLite temporário em memória, então **não alteram o seu `finance.sqlite`**.
+Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (usuários, bancos, categorias, transações, importação e migrações do banco), do core compartilhado (validação, saldos e gráficos) e da ligação das telas com o back-end (serviços e `preload.js`). Eles usam um banco SQLite temporário em memória, então **não alteram o seu `finance.sqlite`**.
 
 | Comando | O que faz |
 |---|---|
@@ -121,11 +124,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, e após o "Sair" o processo principal recusa responder. Por fim, cadastra um usuário e um banco a partir de um banco de dados vazio.
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`54 verificações ok, 0 falha(s)`**.
+- O resultado esperado termina com **`60 verificações ok, 0 falha(s)`**.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---

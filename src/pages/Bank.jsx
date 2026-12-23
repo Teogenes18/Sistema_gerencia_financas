@@ -24,6 +24,7 @@ import {
 import { ArrowBack, Savings, Add } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { bankService } from '../services/BankService';
+import { transactionService } from '../services/TransactionService';
 import { bankBalance } from '../core/balance';
 import React from 'react';
 
@@ -60,7 +61,7 @@ export default function Bank() {
 
   const loadTransactions = async () => {
     try {
-      const data = await window.api.listTransactions(user.id);
+      const data = await transactionService.listTransactions();
       setTransactions(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Erro ao carregar transações", error);

@@ -11,6 +11,8 @@
  *  - "dados": banco com usuária, bancos e transações criados pelos controllers;
  *    confere saldos, CRUD de transação, filtro, bancos e gráficos.
  *  - "novo": banco vazio; cadastro de usuário e de banco pela interface.
+ *  - "navegador": as mesmas telas abertas sem o Electron (sem preload); devem
+ *    mostrar a tela "Abra pelo aplicativo", sem erros.
  */
 const fs = require('fs');
 const os = require('os');
@@ -82,6 +84,17 @@ async function seedDatabase(dbPath) {
   );
   await c.bankController.setBankStatus(session, id('Carteira'));
   await sequelize.close();
+}
+
+function readTransaction(dbPath, description) {
+  const sqlite3 = require('sqlite3');
+  return new Promise((resolve, reject) => {
+    const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY);
+    db.get('SELECT id, description, status, amountCents, deletedAt FROM transactions WHERE description = ?', [description], (err, row) => {
+      db.close();
+      err ? reject(err) : resolve(row);
+    });
+  });
 }
 
 function readAmountCents(dbPath, description) {
@@ -364,6 +377,26 @@ async function runScenario(scenario, dbPath) {
       const pedidoMalicioso = await page.evaluate(() => window.api.listTransactions('ana.teste@exemplo.com'));
       r.check(Array.isArray(pedidoMalicioso) && pedidoMalicioso.length === 0, 'Pedir dados de outro e-mail pela API não devolve nada', `${pedidoMalicioso.length} transação(ões)`);
 
+      // Mesmo sabendo o ID de uma transação da Ana, a Carla não consegue alterá-la nem excluí-la:
+      // o processo principal confere o dono pela sessão.
+      const salarioAna = await readTransaction(dbPath, 'Salário');
+      const tentativas = await page.evaluate(async (id) => ({
+        editar: await window.api.updateTransaction(id, { description: 'Invadido', amount: 1 }),
+        status: await window.api.updateTransactionStatus(id, 0),
+        excluir: await window.api.deleteTransaction(id)
+      }), salarioAna.id);
+      r.check(
+        !tentativas.editar.success && !tentativas.status.success && !tentativas.excluir.success,
+        'Outra pessoa não edita, não muda o status nem exclui transação alheia pelo ID',
+        JSON.stringify(tentativas).slice(0, 120)
+      );
+      const salarioDepois = await readTransaction(dbPath, 'Salário');
+      r.check(
+        salarioDepois && salarioDepois.status === 1 && salarioDepois.deletedAt === null && salarioDepois.amountCents === 420000,
+        'A transação da Ana continua intacta no banco de dados',
+        JSON.stringify(salarioDepois)
+      );
+
       await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
       await page.getByRole('button', { name: 'Sair' }).click();
       await page.getByRole('button', { name: 'Entrar' }).waitFor();
@@ -386,6 +419,33 @@ async function runScenario(scenario, dbPath) {
   return r.results;
 }
 
+// As telas abertas fora do Electron (sem preload, como num navegador).
+async function runBrowserScenario() {
+  const r = createReporter('navegador');
+  const app = await _electron.launch({ executablePath: ELECTRON, args: [path.join(__dirname, 'web-main.js')], cwd: PROJECT_DIR });
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(15000);
+  const consoleErrors = [];
+  page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+  page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
+
+  try {
+    await page.getByRole('heading', { name: 'Abra pelo aplicativo' }).waitFor();
+    r.ok('Fora do Electron, mostra a tela "Abra pelo aplicativo" (antes: tela em branco)');
+    r.check(await page.getByText('npm start').isVisible(), 'Explica como abrir o aplicativo');
+    const semApi = await page.evaluate(() => typeof window.api);
+    r.check(semApi === 'undefined', 'Nenhuma API falsa é criada no navegador', semApi);
+    await page.screenshot({ path: path.join(OUTPUT_DIR, 'navegador-01-abra-pelo-aplicativo.png') });
+  } catch (error) {
+    r.fail('Roteiro interrompido', error.message.split('\n')[0]);
+    await page.screenshot({ path: path.join(OUTPUT_DIR, 'navegador-99-erro.png') }).catch(() => {});
+  } finally {
+    r.check(consoleErrors.length === 0, 'Sem erros no console (antes: erro do adaptador web e recursão)', consoleErrors.slice(0, 3).join(' | '));
+    await app.close();
+  }
+  return r.results;
+}
+
 (async () => {
   fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
@@ -397,6 +457,7 @@ async function runScenario(scenario, dbPath) {
     await seedDatabase(dadosDb);
     results.push(...(await runScenario('dados', dadosDb)));
     results.push(...(await runScenario('novo', path.join(tmp, 'novo.sqlite'))));
+    results.push(...(await runBrowserScenario()));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

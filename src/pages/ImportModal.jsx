@@ -26,8 +26,9 @@ import {
 import { FileUpload } from '@mui/icons-material';
 import Papa from 'papaparse';
 import categoryService from '../services/CategoryService';
+import transactionService from '../services/TransactionService';
 
-export default function ImportModal({ open, onClose, banks, userEmail, onImportSuccess }) {
+export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
   const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
   const [selectedBankId, setSelectedBankId] = useState('');
@@ -241,11 +242,7 @@ export default function ImportModal({ open, onClose, banks, userEmail, onImportS
 
     setIsLoading(true);
     try {
-      const result = await window.api.importTransactions(
-        userEmail,
-        rowsToImport,
-        selectedBankId || null
-      );
+      const result = await transactionService.importTransactions(rowsToImport, selectedBankId || null);
 
       setImportResults(result.results);
       setMessage(result.message);

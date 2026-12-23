@@ -1,10 +1,11 @@
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
 import Home from '../pages/Home';
 import Bank from '../pages/Bank';
 import Charts from '../pages/Charts';
+import PlatformUnavailable from '../pages/PlatformUnavailable';
+import { isDesktopPlatform } from '../platform/RepositoryFactory';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function ProtectedRoute({ children }) {
@@ -30,6 +31,11 @@ function RegistrationRoute({ children }) {
 }
 
 export default function Router() {
+  // Fora do Electron não há onde guardar os dados: explica em vez de quebrar.
+  if (!isDesktopPlatform()) {
+    return <PlatformUnavailable />;
+  }
+
   return (
     <HashRouter>
       <AuthProvider>

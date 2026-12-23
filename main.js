@@ -68,9 +68,9 @@ function createWindow() {
  * Canais de IPC entre as telas e o back-end.
  *
  * De quem são os dados é decidido AQUI, pela sessão registrada no login
- * (src/server/session.js). Identificadores de usuário enviados pelas telas
- * (o antigo `userEmail`) são ignorados de propósito: uma tela não pode pedir
- * os dados de outra pessoa.
+ * (src/server/session.js). As telas não enviam o usuário, e qualquer
+ * identificador de usuário que chegue nos argumentos é ignorado de propósito:
+ * uma tela não pode pedir os dados de outra pessoa.
  */
 function registerIpcHandlers() {
   const current = () => session.requireSession();
