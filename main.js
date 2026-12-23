@@ -1,7 +1,31 @@
-const { app, BrowserWindow, ipcMain, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, session: electronSession, Menu } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const { getDataDirectory, prepareDatabaseFile } = require('./src/server/database/location');
+const { createTrustedUrls, isTrustedSender, hardenWebContents, denyAllPermissions } = require('./src/desktop/security');
+
+const isDev = process.env.NODE_ENV === 'development';
+const DEV_SERVER_URL = 'http://localhost:1234';
+const INDEX_FILE = path.join(__dirname, 'dist', 'index.html');
+// Só as telas do app são confiáveis: dist/index.html ou, em desenvolvimento, o servidor do Parcel.
+const isTrustedUrl = createTrustedUrls({ indexFile: INDEX_FILE, devServerUrl: isDev ? DEV_SERVER_URL : null });
+
+// Todas as telas rodam isoladas do sistema (sandbox), sem acesso a Node.
+app.enableSandbox();
+
+// Uma instância por vez: duas janelas do app gravando no mesmo banco poderiam se atrapalhar.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  process.exit(0);
+}
+app.on('second-instance', () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+});
+
+// Cada página criada (inclusive a das ferramentas de desenvolvimento) recebe as proteções.
+app.on('web-contents-created', (event, contents) => hardenWebContents(contents, isTrustedUrl));
 
 // O banco fica na pasta de dados do usuário (no Windows, %APPDATA%\gerencia-financas\data),
 // e não na pasta do aplicativo, que é somente leitura depois de instalado e é
@@ -51,6 +75,9 @@ let mainWindow;
  */
 async function openDatabase() {
   await app.whenReady();
+  denyAllPermissions(electronSession.defaultSession);
+  // Sem o menu padrão no app compilado (ele traz "Recarregar" e "Ferramentas de desenvolvimento").
+  if (!isDev && process.platform !== 'darwin') Menu.setApplicationMenu(null);
   const { key, created } = loadOrCreateKey({
     dataDir: path.dirname(process.env.FINANCE_DB_STORAGE),
     protector: safeStorage
@@ -70,18 +97,22 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      // Ferramentas de desenvolvimento só em desenvolvimento.
+      devTools: isDev
     }
   });
 
-  const isDev = process.env.NODE_ENV === 'development';
   const devtoolsDisabled = process.env.DISABLE_DEVTOOLS === 'true';
 
   if (isDev) {
-    mainWindow.loadURL('http://localhost:1234');
+    mainWindow.loadURL(DEV_SERVER_URL);
     if (!devtoolsDisabled) mainWindow.webContents.openDevTools({ mode: 'detach' });
   } else {
-    mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
+    mainWindow.loadFile(INDEX_FILE);
   }
 }
 /**
@@ -98,12 +129,23 @@ let pendingRestore = null;
 function registerIpcHandlers() {
   const current = () => session.requireSession();
 
+  // Todo canal confere quem pediu: só as telas do app (e não outra página ou um iframe)
+  // falam com o processo principal.
+  const handle = (channel, listener) =>
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!isTrustedSender(event, isTrustedUrl)) {
+        console.warn(`Pedido de IPC recusado (${channel}) vindo de ${event.senderFrame ? event.senderFrame.url : 'origem desconhecida'}`);
+        throw new Error('Pedido recusado: origem não confiável.');
+      }
+      return listener(event, ...args);
+    });
+
   // Conta e sessão
-  ipcMain.handle('registerUser', async (event, user) => {
+  handle('registerUser', async (event, user) => {
     return userController.registerUser(user);
   });
 
-  ipcMain.handle('loginUser', async (event, credentials) => {
+  handle('loginUser', async (event, credentials) => {
     const result = await userController.loginUser(credentials);
     if (!result.success) {
       session.clearSession();
@@ -116,68 +158,68 @@ function registerIpcHandlers() {
     return forRenderer;
   });
 
-  ipcMain.handle('logoutUser', async () => {
+  handle('logoutUser', async () => {
     session.clearSession();
     pendingRestore = null;
     return { success: true };
   });
 
-  ipcMain.handle('checkUserExists', async () => {
+  handle('checkUserExists', async () => {
     return userController.checkUserExists();
   });
 
   // Categorias: as 8 padrão (comuns a todos) e as próprias do workspace
-  ipcMain.handle('listCategories', async () => {
+  handle('listCategories', async () => {
     return categoryController.listCategories(current());
   });
 
-  ipcMain.handle('addCategory', async (event, category) => {
+  handle('addCategory', async (event, category) => {
     return categoryController.addCategory(current(), category);
   });
 
-  ipcMain.handle('renameCategory', async (event, { id, name }) => {
+  handle('renameCategory', async (event, { id, name }) => {
     return categoryController.renameCategory(current(), id, { name });
   });
 
-  ipcMain.handle('deleteCategory', async (event, { id, replacementId }) => {
+  handle('deleteCategory', async (event, { id, replacementId }) => {
     return categoryController.deleteCategory(current(), id, { replacementId });
   });
 
   // Bancos
-  ipcMain.handle('addBank', async (event, bank) => {
+  handle('addBank', async (event, bank) => {
     return bankController.addBank(current(), bank);
   });
 
-  ipcMain.handle('listBanks', async () => {
+  handle('listBanks', async () => {
     return bankController.listBanks(current());
   });
 
-  ipcMain.handle('setBankStatus', async (event, id) => {
+  handle('setBankStatus', async (event, id) => {
     return bankController.setBankStatus(current(), id);
   });
 
-  ipcMain.handle('updateBank', async (event, { id, changes }) => {
+  handle('updateBank', async (event, { id, changes }) => {
     return bankController.updateBank(current(), id, changes);
   });
 
-  ipcMain.handle('deleteBank', async (event, { id, options }) => {
+  handle('deleteBank', async (event, { id, options }) => {
     return bankController.deleteBank(current(), id, options);
   });
 
   // Transações
-  ipcMain.handle('addTransaction', async (event, tx) => {
+  handle('addTransaction', async (event, tx) => {
     return transactionController.addTransaction(current(), tx);
   });
 
-  ipcMain.handle('listTransactions', async () => {
+  handle('listTransactions', async () => {
     return transactionController.listTransactions(current());
   });
 
-  ipcMain.handle('delete-transaction', async (event, { id }) => {
+  handle('delete-transaction', async (event, { id }) => {
     return transactionController.deleteTransaction(current(), id);
   });
 
-  ipcMain.handle('updateTransactionStatus', async (event, { id, status }) => {
+  handle('updateTransactionStatus', async (event, { id, status }) => {
     try {
       return await transactionController.updateTransactionStatus(current(), id, status);
     } catch (error) {
@@ -186,7 +228,7 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('updateTransaction', async (event, { id, updates }) => {
+  handle('updateTransaction', async (event, { id, updates }) => {
     try {
       return await transactionController.updateTransaction(current(), id, updates);
     } catch (error) {
@@ -197,7 +239,7 @@ function registerIpcHandlers() {
 
   // Backup e restauração (da conta conectada; ver src/server/controllers/backupController.js).
   // As janelas de arquivo são abertas aqui: as telas nunca informam caminhos de arquivo.
-  ipcMain.handle('createBackup', async () => {
+  handle('createBackup', async () => {
     const owner = current();
     const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
       title: 'Salvar backup',
@@ -222,7 +264,7 @@ function registerIpcHandlers() {
 
   // 1º passo da restauração: escolher e conferir o arquivo, sem alterar nada.
   // O conteúdo fica guardado aqui; a tela recebe só um código para confirmar.
-  ipcMain.handle('chooseBackupToRestore', async () => {
+  handle('chooseBackupToRestore', async () => {
     const owner = current();
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       title: 'Escolher backup para restaurar',
@@ -246,7 +288,7 @@ function registerIpcHandlers() {
   });
 
   // 2º passo: a pessoa confirmou na tela.
-  ipcMain.handle('restoreBackup', async (event, token) => {
+  handle('restoreBackup', async (event, token) => {
     const owner = current();
     const pending = pendingRestore;
     if (!pending || pending.token !== token || pending.userId !== owner.userId) {
@@ -262,7 +304,7 @@ function registerIpcHandlers() {
   });
 
   // Importação
-  ipcMain.handle('validateImportFile', async (event, transactions) => {
+  handle('validateImportFile', async (event, transactions) => {
     try {
       return await importController.validateImportFile(transactions);
     } catch (error) {
@@ -271,7 +313,7 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('checkImportDuplicates', async (event, { transactions, bankId }) => {
+  handle('checkImportDuplicates', async (event, { transactions, bankId }) => {
     try {
       return await importController.checkImportDuplicates(current(), transactions, bankId);
     } catch (error) {
@@ -280,7 +322,7 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('importTransactions', async (event, { transactions, bankId, options }) => {
+  handle('importTransactions', async (event, { transactions, bankId, options }) => {
     try {
       return await importController.importTransactions(current(), transactions, bankId, {
         importDuplicates: Boolean(options && options.importDuplicates)

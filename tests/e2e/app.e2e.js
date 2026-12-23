@@ -261,6 +261,98 @@ async function runScenario(scenario, dbPath) {
     r.check(logoCarregado, 'Logo do cabeçalho carrega');
     await shot('02-inicio');
 
+    if (scenario === 'novo') {
+      // Proteções do Electron (etapa 1.16).
+      const janelas = () => app.windows().length;
+
+      await page.evaluate(() => window.open('https://example.com', '_blank'));
+      await page.evaluate(() => {
+        const link = document.createElement('a');
+        link.href = 'https://example.com';
+        link.target = '_blank';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      });
+      await page.waitForTimeout(800);
+      r.check(janelas() === 1, 'Janelas novas (window.open, link _blank) são bloqueadas', `${janelas()} janela(s)`);
+
+      const semNode = await page.evaluate(() => [typeof require, typeof process, typeof module, typeof window.api.listBanks]);
+      r.check(JSON.stringify(semNode) === JSON.stringify(['undefined', 'undefined', 'undefined', 'function']), 'As telas não têm acesso a Node (só à API do preload)', semNode.join(', '));
+
+      // CSP: código injetado não roda. Cada bloqueio gera um aviso no console, que aqui é esperado.
+      const errosAntes = consoleErrors.length;
+      const falhasAntes = failedRequests.length;
+      const csp = await page.evaluate(async () => {
+        const violacoes = [];
+        document.addEventListener('securitypolicyviolation', (e) => violacoes.push(e.violatedDirective));
+        // Texto passado ao setTimeout é compilado pela página, como eval: a CSP o bloqueia.
+        // (Um eval direto aqui não serviria: o código do teste roda fora da CSP.)
+        setTimeout('window.__evalPorTexto = true', 0);
+        const script = document.createElement('script');
+        script.textContent = 'window.__injetado = true';
+        document.body.appendChild(script);
+        const img = document.createElement('img');
+        img.setAttribute('onerror', 'window.__imgInjetada = true');
+        img.src = 'nao-existe.png';
+        document.body.appendChild(img);
+        const externo = document.createElement('script');
+        externo.src = 'https://example.com/ataque.js';
+        document.body.appendChild(externo);
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        script.remove();
+        img.remove();
+        externo.remove();
+        return { evalBloqueado: window.__evalPorTexto !== true, injetado: window.__injetado === true, imgInjetada: window.__imgInjetada === true, violacoes };
+      });
+      const avisosCsp = consoleErrors.splice(errosAntes).filter((m) => !/Content Security Policy|nao-existe\.png|ERR_FILE_NOT_FOUND/.test(m));
+      consoleErrors.push(...avisosCsp);
+      // Os endereços inventados pelo teste não contam como arquivos faltando.
+      failedRequests.push(...failedRequests.splice(falhasAntes).filter((u) => !/example\.com|nao-existe\.png/.test(u)));
+      r.check(
+        csp.evalBloqueado && !csp.injetado && !csp.imgInjetada && csp.violacoes.length >= 3,
+        'CSP bloqueia eval, script embutido, atributo onerror e script externo',
+        JSON.stringify({ ...csp, violacoes: csp.violacoes.length })
+      );
+
+      const permissao = await page.evaluate(async () => [Notification.permission, await Notification.requestPermission()]);
+      r.check(permissao.every((p) => p === 'denied'), 'Permissões do navegador (ex.: notificações) são negadas', permissao.join(', '));
+
+      const janelaPrincipal = await app.evaluate(async ({ BrowserWindow, Menu }) => {
+        const w = BrowserWindow.getAllWindows()[0];
+        w.webContents.openDevTools({ mode: 'detach' });
+        // As ferramentas abrem de forma assíncrona: espera antes de conferir.
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const prefs = w.webContents.getLastWebPreferences();
+        return {
+          devTools: w.webContents.isDevToolsOpened(),
+          menu: Menu.getApplicationMenu() === null,
+          sandbox: prefs.sandbox,
+          contextIsolation: prefs.contextIsolation,
+          nodeIntegration: prefs.nodeIntegration
+        };
+      });
+      r.check(
+        !janelaPrincipal.devTools && janelaPrincipal.menu && janelaPrincipal.sandbox && janelaPrincipal.contextIsolation && !janelaPrincipal.nodeIntegration,
+        'App compilado: sem DevTools nem menu padrão; sandbox e isolamento ligados',
+        JSON.stringify(janelaPrincipal)
+      );
+
+      // Uma segunda instância do app fecha sozinha e a primeira continua aberta.
+      const segunda = require('child_process').spawn(ELECTRON, [PROJECT_DIR], { cwd: PROJECT_DIR, env, stdio: 'ignore' });
+      const saida = await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          segunda.kill();
+          resolve('não fechou');
+        }, 15000);
+        segunda.on('exit', (code) => {
+          clearTimeout(timer);
+          resolve(code);
+        });
+      });
+      r.check(saida === 0 && janelas() === 1 && (await page.getByText(/Bem-vindo,/).isVisible()), 'Uma segunda instância do app fecha sozinha', `saída: ${saida}`);
+    }
+
     const saldoInicial = scenario === 'dados' ? 'R$ 4.413,18' : 'R$ 1.000,00';
     await expectSaldo(saldoInicial, 'Saldo Total inicial');
 
@@ -760,6 +852,20 @@ async function runScenario(scenario, dbPath) {
     await page.getByRole('button', { name: 'Entrar' }).waitFor();
     r.ok('Sair volta para o login');
 
+    if (scenario === 'novo') {
+      // Navegar para fora do app é bloqueado pelo processo principal. Fica por último porque o
+      // Playwright passa a esperar essa navegação, que nunca termina; o reload no fim o libera.
+      const antes = page.url();
+      await page.evaluate(() => {
+        window.location.href = 'https://example.com';
+      });
+      await page.waitForTimeout(1500);
+      const depois = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getURL());
+      r.check(depois === antes, 'Navegar para fora do app é bloqueado', depois.slice(0, 70));
+      await page.reload();
+      await page.getByRole('button', { name: 'Entrar' }).waitFor();
+    }
+
     if (scenario === 'dados') {
       // Isolamento: outra pessoa no mesmo computador não vê nada da Ana.
       // (O link "Cadastre-se" some quando já há usuários; a rota continua acessível.)
@@ -822,6 +928,7 @@ async function runScenario(scenario, dbPath) {
     }
   } catch (error) {
     r.fail('Roteiro interrompido', error.message.split('\n')[0]);
+    if (process.env.E2E_DEBUG) console.log(error.message.split('\n').slice(0, 12).join('\n'));
     await shot('99-erro').catch(() => {});
   } finally {
     r.check(failedRequests.length === 0, 'Nenhum arquivo da interface faltando', failedRequests.join(', '));

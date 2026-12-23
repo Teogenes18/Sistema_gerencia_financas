@@ -19,7 +19,7 @@ function loadPreload() {
 }
 
 const mainChannels = () =>
-  [...readFileSync(join(root, 'main.js'), 'utf8').matchAll(/ipcMain\.handle\('([^']+)'/g)].map((m) => m[1]);
+  [...readFileSync(join(root, 'main.js'), 'utf8').matchAll(/(?:ipcMain\.)?\bhandle\('([^']+)'/g)].map((m) => m[1]);
 
 describe('preload.js', () => {
   it('marca o ambiente como Electron', () => {

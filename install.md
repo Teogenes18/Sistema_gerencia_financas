@@ -125,7 +125,7 @@ npm install papaparse
 npm run build
 ```
 
-Compila a aplicação React utilizando o Parcel.
+Compila a aplicação React utilizando o Parcel e grava a política de segurança de conteúdo (CSP) no `dist/index.html`.
 
 ## 6.2 Iniciar o Sistema
 
@@ -133,7 +133,9 @@ Compila a aplicação React utilizando o Parcel.
 npm start
 ```
 
-Este comando inicia o Electron e abre a aplicação desktop.
+Este comando compila e abre a aplicação desktop, como ela vai para quem usa: **sem as ferramentas de desenvolvimento (DevTools) nem o menu padrão**.
+
+Para desenvolver, use `npm run dev`: abre o app com recarga automática e com as DevTools.
 
 ## 6.3 Executar os Testes
 
@@ -143,7 +145,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **448 testes aprovados**.
+O resultado esperado é **470 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -159,7 +161,7 @@ npm run test:watch
 npm run test:e2e
 ```
 
-Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`116 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`123 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
 
 ---
 
