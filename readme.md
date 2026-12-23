@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **339 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **396 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -67,6 +67,8 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 11. **A exportação do extrato foi corrigida.** O PDF agora respeita o período escolhido e traz **todas** as transações, em quantas páginas forem precisas. Antes, só cabia o que coubesse na primeira página, e o período era ignorado. O período passou a valer também para o CSV (o padrão é do dia 1º do mês até hoje; o botão **"Todo o período"** vai da transação mais antiga à mais recente), e os filtros da tela (banco, categoria e status) valem para os dois formatos. O PDF mostra ainda o período, os filtros e os totais (receitas, despesas e resultado, só com as transações efetuadas).
 
    **O CSV mudou de formato** para abrir direto no Excel e no LibreOffice em português: separador `;`, valores com vírgula decimal (`1234,56`) e datas DD/MM/AAAA. Aspas no texto não quebram mais as colunas, e textos que começam com `=`, `+`, `-` ou `@` ganham um apóstrofo na frente, para a planilha não executá-los como fórmula. Esse CSV pode ser importado de volta no app (item 12).
+
+   **Para quem desenvolve:** as regras do extrato estão em [`src/core/statement.js`](./src/core/statement.js) (período, ordem, totais e CSV), e a montagem dos arquivos em [`src/export/statementExport.js`](./src/export/statementExport.js). No `jspdf-autotable` 5, use `autoTable(doc, {...})`: só importar o pacote não cria mais `doc.autoTable`.
 12. **A importação de CSV agora entende o formato brasileiro e não duplica transações.**
    - **Valores** como `1.234,56`, `R$ 1.234,56`, `1234.56`, `-50,00` e `(50,00)`. Antes, `1.234,56` era gravado como R$ 1,23, sem aviso. Valores ambíguos, como `10,555`, são recusados em vez de adivinhados.
    - **Datas** DD/MM/AAAA (também com `-` ou `.`, e ano com 2 dígitos), além de AAAA-MM-DD.
@@ -80,8 +82,12 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 13. **A edição de transações ficou completa.** Na janela "Editar Transação" agora dá para mudar o **tipo** (receita ou despesa) e o **status** (efetuada ou pendente), e para **tirar o banco** da transação, com a opção "Nenhum (sem banco)". Antes, escolher nenhum banco era ignorado sem aviso. Um banco inativo continua aparecendo na edição da transação que já está nele.
 
    **Para quem desenvolve:** `updateTransaction` altera **cada campo enviado** (diferente de `undefined`): `bankId: null` ou `''` tira o banco, e um campo obrigatório enviado vazio é recusado em vez de ignorado. Só os campos de uma lista fixa podem ser alterados (tipo, valor, data, descrição, categoria, banco e status); `workspaceId`, `userId` e `id` são ignorados. Categoria inexistente passa a ser recusada com "Categoria não encontrada." na criação e na edição, em vez de estourar como erro de chave estrangeira. O status também é validado quando é alterado sozinho.
+14. **Categorias próprias, edição e exclusão de bancos, e busca no extrato.** Na primeira abertura, o banco de dados é atualizado (com backup antes); nada muda nos dados existentes.
+   - **Categorias:** o botão "Categorias" abre a tela para criar, renomear e excluir categorias próprias. As 8 padrão continuam iguais para todos e não podem ser alteradas. Nomes não se repetem na mesma conta (sem diferenciar acentos nem maiúsculas). Para excluir uma categoria em uso, escolhe-se para qual categoria as transações vão.
+   - **Bancos:** em "Meus Bancos", cada banco ganhou os botões de **editar** (nome e saldo inicial) e **excluir**. Se o banco tiver transações, escolhe-se se elas vão para outro banco ou ficam sem banco. Nomes de banco também não se repetem.
+   - **Extrato:** campo de **busca** (descrição, categoria ou banco, sem diferenciar acentos) e filtro por **período** na janela "Filtrar". O contador mostra quantas transações aparecem ("3 de 12 item(s)"), e a busca e os filtros também valem para a exportação.
 
-   **Para quem desenvolve:** as regras do extrato estão em [`src/core/statement.js`](./src/core/statement.js) (período, ordem, totais e CSV), e a montagem dos arquivos em [`src/export/statementExport.js`](./src/export/statementExport.js). No `jspdf-autotable` 5, use `autoTable(doc, {...})`: só importar o pacote não cria mais `doc.autoTable`.
+   **Para quem desenvolve:** a [migração 0006](./src/server/database/migrations/0006-categorias-por-workspace.js) acrescenta `categories.workspaceId` (`NULL` = categoria padrão). `listCategories` agora exige a sessão e devolve `isDefault`. Transações e importação só aceitam categorias padrão ou do próprio workspace. Exclusões que movem transações (`deleteCategory` com `replacementId`; `deleteBank` com `{ transactions: 'move', targetBankId }` ou `{ transactions: 'unlink' }`) acontecem numa única transação do banco de dados. O filtro do extrato está em `filterTransactions` ([`src/core/statement.js`](./src/core/statement.js)).
 
 ---
 
@@ -89,8 +95,9 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 
 - Cadastro e autenticação de usuários
 - Registro de receitas e despesas
-- Gerenciamento de bancos/contas
-- Visualização de extrato com filtros
+- Gerenciamento de bancos/contas (criar, editar, desativar e excluir)
+- Categorias padrão e categorias próprias
+- Visualização de extrato com filtros, período e busca
 - Edição de transações
 - Geração de gráficos financeiros interativos
 - Importação de dados via CSV
@@ -142,11 +149,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`86 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`101 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---

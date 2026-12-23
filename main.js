@@ -101,9 +101,21 @@ function registerIpcHandlers() {
     return userController.checkUserExists();
   });
 
-  // Categorias (padrão, comuns a todos)
+  // Categorias: as 8 padrão (comuns a todos) e as próprias do workspace
   ipcMain.handle('listCategories', async () => {
-    return categoryController.listCategories();
+    return categoryController.listCategories(current());
+  });
+
+  ipcMain.handle('addCategory', async (event, category) => {
+    return categoryController.addCategory(current(), category);
+  });
+
+  ipcMain.handle('renameCategory', async (event, { id, name }) => {
+    return categoryController.renameCategory(current(), id, { name });
+  });
+
+  ipcMain.handle('deleteCategory', async (event, { id, replacementId }) => {
+    return categoryController.deleteCategory(current(), id, { replacementId });
   });
 
   // Bancos
@@ -117,6 +129,14 @@ function registerIpcHandlers() {
 
   ipcMain.handle('setBankStatus', async (event, id) => {
     return bankController.setBankStatus(current(), id);
+  });
+
+  ipcMain.handle('updateBank', async (event, { id, changes }) => {
+    return bankController.updateBank(current(), id, changes);
+  });
+
+  ipcMain.handle('deleteBank', async (event, { id, options }) => {
+    return bankController.deleteBank(current(), id, options);
   });
 
   // Transações

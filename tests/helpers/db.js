@@ -22,10 +22,14 @@ export async function setupDatabase() {
 }
 
 // Apaga de verdade (force: true, ignorando a exclusão lógica) os dados criados
-// pelos testes, mantendo as categorias padrão.
+// pelos testes, mantendo as categorias padrão (as que não têm workspace).
 export async function resetData() {
-  const { Transaction, Bank, WorkspaceMember, Workspace, User } = models;
-  for (const model of [Transaction, Bank, WorkspaceMember, Workspace, User]) {
+  const { Transaction, Bank, Category, WorkspaceMember, Workspace, User } = models;
+  const { Op } = require('sequelize');
+  await Transaction.destroy({ where: {}, truncate: true, force: true });
+  await Bank.destroy({ where: {}, truncate: true, force: true });
+  await Category.destroy({ where: { workspaceId: { [Op.ne]: null } }, force: true });
+  for (const model of [WorkspaceMember, Workspace, User]) {
     await model.destroy({ where: {}, truncate: true, force: true });
   }
 }

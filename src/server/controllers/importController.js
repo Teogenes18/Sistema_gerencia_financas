@@ -1,9 +1,10 @@
 const { Op } = require('sequelize');
 const { sequelize } = require('../database');
-const { Transaction, Bank, Category } = require('../models');
+const { Transaction, Bank } = require('../models');
 const { toCents, fromCents } = require('../money');
 const { assertSession } = require('../session');
 const { IMPORT_MAX_ROWS, normalizeImportRow, findDuplicates } = require('../../core/importing');
+const { listCategories } = require('./categoryController');
 
 async function validateImportFile(transactions) {
   if (!Array.isArray(transactions) || transactions.length === 0) {
@@ -50,7 +51,8 @@ async function prepareImport(session, transactions, selectedBankId) {
     if (!bank) return { error: { success: false, message: '❌ Banco selecionado não encontrado.' } };
   }
 
-  const categories = await Category.findAll({ attributes: ['id', 'legacyId', 'name'], raw: true });
+  // Só as categorias padrão e as do próprio workspace (pelo nome, as próprias também valem).
+  const categories = await listCategories(session);
   const rows = [];
   const positions = [];
   const errors = [];

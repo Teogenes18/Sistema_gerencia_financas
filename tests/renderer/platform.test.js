@@ -20,8 +20,8 @@ async function loadRenderer(windowObject) {
 
 function fakeElectronApi() {
   const names = [
-    'registerUser', 'loginUser', 'logoutUser', 'checkUserExists', 'listCategories', 'listBanks', 'addBank',
-    'setBankStatus', 'listTransactions', 'addTransaction', 'updateTransaction', 'updateTransactionStatus',
+    'registerUser', 'loginUser', 'logoutUser', 'checkUserExists', 'listCategories', 'addCategory', 'renameCategory',
+    'deleteCategory', 'listBanks', 'addBank', 'setBankStatus', 'updateBank', 'deleteBank', 'listTransactions', 'addTransaction', 'updateTransaction', 'updateTransactionStatus',
     'deleteTransaction', 'validateImportFile', 'checkImportDuplicates', 'importTransactions'
   ];
   return Object.fromEntries(names.map((name) => [name, vi.fn(async () => ({ success: true, from: name }))]));
@@ -84,6 +84,11 @@ describe('no Electron', () => {
     await r.user.logoutUser();
     await r.bank.addBank({ nome: 'Nubank', saldo: 10 });
     await r.bank.setBankStatus('banco-1');
+    await r.bank.updateBank('banco-1', { nome: 'Nu' });
+    await r.bank.deleteBank('banco-1', { transactions: 'unlink' });
+    await r.category.addCategory({ name: 'Pets' });
+    await r.category.renameCategory('cat-1', 'Animais');
+    await r.category.deleteCategory('cat-1', 'cat-2');
     await r.category.listCategories();
     await r.transaction.listTransactions();
     await r.transaction.addTransaction({ amount: 10 });
@@ -97,6 +102,11 @@ describe('no Electron', () => {
     expect(api.logoutUser).toHaveBeenCalledWith();
     expect(api.addBank).toHaveBeenCalledWith({ nome: 'Nubank', saldo: 10 });
     expect(api.setBankStatus).toHaveBeenCalledWith('banco-1');
+    expect(api.updateBank).toHaveBeenCalledWith('banco-1', { nome: 'Nu' });
+    expect(api.deleteBank).toHaveBeenCalledWith('banco-1', { transactions: 'unlink' });
+    expect(api.addCategory).toHaveBeenCalledWith({ name: 'Pets' });
+    expect(api.renameCategory).toHaveBeenCalledWith('cat-1', 'Animais');
+    expect(api.deleteCategory).toHaveBeenCalledWith('cat-1', 'cat-2');
     expect(api.listCategories).toHaveBeenCalledWith();
     expect(api.listTransactions).toHaveBeenCalledWith();
     expect(api.addTransaction).toHaveBeenCalledWith({ amount: 10 });

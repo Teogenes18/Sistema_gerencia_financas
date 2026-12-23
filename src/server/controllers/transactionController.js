@@ -3,6 +3,7 @@ const { toCents, fromCents } = require('../money');
 const { validateTransaction } = require('../../core/validation');
 const { assertSession } = require('../session');
 const { findOwnBank } = require('./bankController');
+const { findAvailableCategory } = require('./categoryController');
 
 // Formato devolvido às telas: valor em reais (no banco fica em centavos).
 function toPublicTransaction(record) {
@@ -13,9 +14,9 @@ function toPublicTransaction(record) {
 const BANK_NOT_FOUND = { success: false, message: 'Banco não encontrado.' };
 const CATEGORY_NOT_FOUND = { success: false, message: 'Categoria não encontrada.', errors: { categoryId: 'Categoria não encontrada.' } };
 
-// Antes, uma categoria inexistente só falhava na chave estrangeira do banco de dados,
-// e a tela recebia um erro genérico.
-const categoryExists = async (id) => Boolean(await Category.findByPk(id, { attributes: ['id'] }));
+// Só as categorias padrão e as do próprio workspace. Antes, uma categoria inexistente só
+// falhava na chave estrangeira do banco de dados, e a tela recebia um erro genérico.
+const categoryExists = async (session, id) => Boolean(await findAvailableCategory(session, id));
 
 // Campos que a edição pode alterar. workspaceId, userId e id nunca vêm das telas.
 const EDITABLE = ['transactionType', 'amount', 'occurredOn', 'description', 'categoryId', 'bankId', 'status'];
@@ -45,7 +46,7 @@ async function addTransaction(session, tx) {
     return { success: false, message: validation.message, errors: validation.errors };
   }
 
-  if (!(await categoryExists(tx.categoryId))) return CATEGORY_NOT_FOUND;
+  if (!(await categoryExists(session, tx.categoryId))) return CATEGORY_NOT_FOUND;
 
   const bankId = tx.bankId === undefined || tx.bankId === '' ? null : tx.bankId;
   if (bankId !== null && !(await findOwnBank(session, bankId))) {
@@ -150,7 +151,7 @@ async function updateTransaction(session, id, updates) {
   }
 
   try {
-    if ('categoryId' in changes && !(await categoryExists(changes.categoryId))) return CATEGORY_NOT_FOUND;
+    if ('categoryId' in changes && !(await categoryExists(session, changes.categoryId))) return CATEGORY_NOT_FOUND;
     if (changes.bankId && !(await findOwnBank(session, changes.bankId))) return BANK_NOT_FOUND;
 
     const { amount, ...rest } = changes;

@@ -18,5 +18,6 @@ module.exports = [
   require('./0002-categorias-padrao'),
   require('./0003-valores-em-centavos'),
   require('./0004-usuarios-e-workspaces'),
-  require('./0005-uuid-e-exclusao-logica')
+  require('./0005-uuid-e-exclusao-logica'),
+  require('./0006-categorias-por-workspace')
 ];

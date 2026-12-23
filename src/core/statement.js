@@ -10,6 +10,29 @@
  */
 const { toCents, fromCents } = require('./money');
 const { isValidDate } = require('./validation');
+const { matchesSearch } = require('./text');
+
+/**
+ * Filtros do extrato. Cada critério vazio (null, undefined, '' ou 'all') não filtra.
+ * - search: procura na descrição, na categoria e no banco, sem diferenciar acentos
+ *   nem maiúsculas.
+ * - start/end: período inclusivo (AAAA-MM-DD); pode vir só um dos dois.
+ */
+function filterTransactions(transactions, { bankId, categoryId, status, search, start, end } = {}) {
+  const blank = (v) => v === null || v === undefined || v === '' || v === 'all';
+  return transactions.filter((tx) => {
+    if (!blank(bankId) && (tx.bankId ?? (tx.bank && tx.bank.id)) !== bankId) return false;
+    if (!blank(categoryId) && (tx.categoryId ?? (tx.category && tx.category.id)) !== categoryId) return false;
+    if (!blank(status) && Number(tx.status) !== Number(status)) return false;
+    if (!blank(start) && !(tx.occurredOn >= start)) return false;
+    if (!blank(end) && !(tx.occurredOn <= end)) return false;
+    if (!blank(search)) {
+      const text = [tx.description, tx.category && tx.category.name, tx.bank && tx.bank.name].filter(Boolean).join(' ');
+      if (!matchesSearch(text, search)) return false;
+    }
+    return true;
+  });
+}
 
 /** Transações entre start e end, inclusive. Período inválido devolve lista vazia. */
 function filterByPeriod(transactions, { start, end }) {
@@ -105,6 +128,7 @@ function toCsv(transactions) {
 }
 
 module.exports = {
+  filterTransactions,
   filterByPeriod,
   fullPeriod,
   sortChronologically,

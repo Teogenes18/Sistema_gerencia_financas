@@ -41,6 +41,10 @@ describe('preload.js', () => {
     api.updateTransactionStatus('tx-1', 0, 'ana@exemplo.com');
     api.importTransactions([{ x: 1 }], 'banco-1', { importDuplicates: true }, 'ana@exemplo.com');
     api.checkImportDuplicates([{ x: 1 }], 'banco-1', 'ana@exemplo.com');
+    api.renameCategory('cat-1', 'Animais', 'ana@exemplo.com');
+    api.deleteCategory('cat-1', 'cat-2', 'ana@exemplo.com');
+    api.updateBank('banco-1', { nome: 'Nu' }, 'ana@exemplo.com');
+    api.deleteBank('banco-1', { transactions: 'unlink' }, 'ana@exemplo.com');
 
     expect(invoked).toEqual([
       { channel: 'listTransactions', args: [] },
@@ -48,7 +52,11 @@ describe('preload.js', () => {
       { channel: 'updateTransaction', args: [{ id: 'tx-1', updates: { amount: 5 } }] },
       { channel: 'updateTransactionStatus', args: [{ id: 'tx-1', status: 0 }] },
       { channel: 'importTransactions', args: [{ transactions: [{ x: 1 }], bankId: 'banco-1', options: { importDuplicates: true } }] },
-      { channel: 'checkImportDuplicates', args: [{ transactions: [{ x: 1 }], bankId: 'banco-1' }] }
+      { channel: 'checkImportDuplicates', args: [{ transactions: [{ x: 1 }], bankId: 'banco-1' }] },
+      { channel: 'renameCategory', args: [{ id: 'cat-1', name: 'Animais' }] },
+      { channel: 'deleteCategory', args: [{ id: 'cat-1', replacementId: 'cat-2' }] },
+      { channel: 'updateBank', args: [{ id: 'banco-1', changes: { nome: 'Nu' } }] },
+      { channel: 'deleteBank', args: [{ id: 'banco-1', options: { transactions: 'unlink' } }] }
     ]);
     expect(JSON.stringify(invoked)).not.toContain('ana@exemplo.com');
   });
