@@ -100,9 +100,8 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`39 verificações ok, 0 falha(s)`**.
+- O resultado esperado termina com **`40 verificações ok, 0 falha(s)`**.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
-- O aviso `⚠️ Bug conhecido: logo do cabeçalho não carrega` é esperado até esse bug ser corrigido.
 
 ---
 

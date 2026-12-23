@@ -37,7 +37,9 @@ import {
   Switch
 } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
-import logo from '../../assets/logo.png';
+// No Parcel 2, `import logo from '...png'` não devolve o endereço da imagem (vira um objeto vazio
+// e o logo não aparece). new URL(..., import.meta.url) é a forma padrão e funciona em outros empacotadores.
+const logo = new URL('../../assets/logo.png', import.meta.url).href;
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import React from 'react';

@@ -25,12 +25,16 @@ export default function Login() {
     try {
       setApiMessage('');
       const result = await login(data);
-      setApiMessage(result.message);
-      setMessageSeverity(result.success ? 'success' : 'error');
-      
+
       if (result.success) {
-        setTimeout(() => navigate('/home'), 1000);
+        // Navega na hora. Antes, um setTimeout de 1 s repetia esta navegação depois que a
+        // tela inicial já estava aberta, e quem trocava de tela nesse intervalo voltava para ela.
+        navigate('/home', { replace: true });
+        return;
       }
+
+      setApiMessage(result.message);
+      setMessageSeverity('error');
     } catch (error) {
       console.error('Erro ao fazer login:', error);
       setMessageSeverity('error');

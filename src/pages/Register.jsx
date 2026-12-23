@@ -1,5 +1,5 @@
 import { useForm } from 'react-hook-form';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
@@ -20,6 +20,11 @@ export default function Register() {
   const [messageSeverity, setMessageSeverity] = useState('info');
   const { register: registerUser } = useAuth();
   const navigate = useNavigate();
+  const redirectTimer = useRef(null);
+
+  // Se a pessoa sair desta tela antes do redirecionamento (ex.: clicando em "Faça login"),
+  // o redirecionamento agendado é cancelado, para não tirá-la da tela em que estiver.
+  useEffect(() => () => clearTimeout(redirectTimer.current), []);
 
   const onSubmit = async (data) => {
     try {
@@ -27,9 +32,10 @@ export default function Register() {
       const result = await registerUser(data);
       setApiMessage(result.message);
       setMessageSeverity(result.success ? 'success' : 'error');
-      
+
       if (result.success) {
-        setTimeout(() => navigate('/login'), 1500);
+        // Espera um pouco para a mensagem de sucesso ser lida antes de ir para o login.
+        redirectTimer.current = setTimeout(() => navigate('/login'), 1500);
       }
     } catch (error) {
       console.error('Erro ao cadastrar:', error);
