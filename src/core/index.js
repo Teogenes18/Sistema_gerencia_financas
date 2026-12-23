@@ -10,5 +10,6 @@ module.exports = {
   ...require('./money'),
   ...require('./validation'),
   ...require('./balance'),
-  ...require('./reports')
+  ...require('./reports'),
+  ...require('./statement')
 };

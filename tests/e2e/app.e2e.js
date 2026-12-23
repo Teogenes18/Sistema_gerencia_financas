@@ -10,7 +10,8 @@
  * Cenários:
  *  - "dados": banco com usuária, bancos e transações criados pelos controllers;
  *    confere saldos, CRUD de transação, filtro, bancos e gráficos.
- *  - "novo": banco vazio; cadastro de usuário e de banco pela interface.
+ *  - "novo": banco vazio; cadastro de usuário e de banco pela interface;
+ *    exportação do extrato em PDF e CSV (período, várias páginas, aspas).
  *  - "navegador": as mesmas telas abertas sem o Electron (sem preload); devem
  *    mostrar a tela "Abra pelo aplicativo", sem erros.
  */
@@ -27,6 +28,27 @@ const today = (() => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 })();
+
+// Dia em AAAA-MM-DD somando dias ao calendário local.
+const localDay = (offsetDays, base = new Date()) => {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// Espera um arquivo com a extensão aparecer na pasta (o download termina de forma assíncrona).
+async function waitForFile(dir, extension, timeout = 15000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const found = fs.readdirSync(dir).find((f) => f.endsWith(extension));
+    if (found) {
+      const file = path.join(dir, found);
+      await new Promise((r) => setTimeout(r, 500));
+      return file;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`Nenhum arquivo ${extension} baixado em ${timeout / 1000} s`);
+}
 
 const norm = (s) => (s || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -342,6 +364,86 @@ async function runScenario(scenario, dbPath) {
         linha1.slice(0, 80)
       );
       r.check(linha2.includes('Categoria: Saúde'), 'Linha conciliada com a categoria escolhida', linha2.slice(0, 80));
+    }
+
+    if (scenario === 'novo') {
+      // Exportação do extrato. O período padrão vai do dia 1º do mês até hoje.
+      // São 47 transações dentro dele (mais do que cabe numa página do PDF) e 2 fora:
+      // antes, o PDF ignorava o período e perdia as linhas que não cabiam na 1ª página.
+      const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-download-'));
+      await app.evaluate(({ session }, { dir, sep }) => {
+        session.defaultSession.on('will-download', (event, item) => item.setSavePath(dir + sep + item.getFilename()));
+      }, { dir: downloads, sep: path.sep });
+
+      const firstOfMonth = today.slice(0, 8) + '01';
+      const seeded = await page.evaluate(async ({ day, before, after }) => {
+        const [bank] = await window.api.listBanks();
+        const lazer = (await window.api.listCategories()).find((c) => c.legacyId === 6).id;
+        const add = (tx) =>
+          window.api.addTransaction({ transactionType: 'despesa', amount: 1, status: 1, bankId: bank.id, categoryId: lazer, occurredOn: day, ...tx });
+        const results = [];
+        for (let i = 1; i <= 45; i += 1) results.push(await add({ description: `Compra ${String(i).padStart(2, '0')}` }));
+        results.push(await add({ description: 'Presente "surpresa"; com ponto e vírgula' }));
+        results.push(await add({ description: '=1+1' }));
+        results.push(await add({ description: 'Antiga', occurredOn: before }));
+        results.push(await add({ description: 'Futura', occurredOn: after }));
+        return results.filter((x) => x.success).length;
+      }, { day: today, before: localDay(-1, new Date(`${firstOfMonth}T12:00:00`)), after: localDay(1) });
+      r.check(seeded === 49, 'Exportação: 49 transações de teste criadas', String(seeded));
+
+      // Recarrega o extrato.
+      await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByText('Compra 45').waitFor();
+
+      const exportAs = async (format, extension, { fullPeriod = false } = {}) => {
+        for (const old of fs.readdirSync(downloads)) fs.rmSync(path.join(downloads, old));
+        await page.getByRole('button', { name: 'Exportar' }).click();
+        await pick(dialog().getByRole('combobox'), format);
+        if (fullPeriod) {
+          await dialog().getByRole('button', { name: 'Todo o período' }).click();
+          await shot('09-exportar-todo-o-periodo');
+        } else {
+          r.check(
+            (await dialog().getByLabel('Data de Início').inputValue()) === firstOfMonth && (await dialog().getByLabel('Data de Fim').inputValue()) === today,
+            `Exportar ${format}: período padrão do dia 1º até hoje`
+          );
+        }
+        await dialog().getByRole('button', { name: 'Exportar' }).click();
+        await dialog().waitFor({ state: 'detached' });
+        const file = await waitForFile(downloads, extension);
+        fs.copyFileSync(file, path.join(OUTPUT_DIR, `${scenario}-extrato${extension}`));
+        return file;
+      };
+
+      const inPeriod = [...Array.from({ length: 45 }, (_, i) => `Compra ${String(i + 1).padStart(2, '0')}`), '=1+1'];
+
+      // O jsPDF grava o texto sem compressão, com os acentos em Latin-1.
+      const pdf = fs.readFileSync(await exportAs('PDF', '.pdf'), 'latin1');
+      const pages = (pdf.match(/\/Type \/Page[^s]/g) || []).length;
+      const missing = inPeriod.filter((d) => !pdf.includes(`(${d})`));
+      r.check(missing.length === 0 && pdf.includes('Presente "surpresa"; com ponto e vírgula'), 'PDF: todas as 47 transações do período estão no arquivo', missing.slice(0, 3).join(', '));
+      r.check(pages >= 2 && pdf.includes(`(Página ${pages} de ${pages})`), 'PDF: o extrato continua nas páginas seguintes', `${pages} página(s)`);
+      r.check(!pdf.includes('(Antiga)') && !pdf.includes('(Futura)'), 'PDF: transações fora do período ficam de fora');
+      const [y, m, d] = today.split('-');
+      r.check(pdf.includes(`01/${m}/${y} a ${d}/${m}/${y}`), 'PDF: mostra o período escolhido');
+
+      const csv = fs.readFileSync(await exportAs('CSV', '.csv'), 'utf8');
+      const lines = csv.replace(/^\ufeff/, '').split('\r\n');
+      r.check(csv.startsWith('\ufeff') && lines[0] === '"Data";"Tipo";"Valor";"Descrição";"Categoria";"Banco";"Status"', 'CSV: padrão das planilhas em português (BOM, ";")', lines[0]);
+      r.check(lines.length === 48 && !csv.includes('Antiga') && !csv.includes('Futura'), 'CSV: só as 47 transações do período', `${lines.length - 1} linha(s)`);
+      r.check(csv.includes('"Presente ""surpresa""; com ponto e vírgula"') && csv.includes('"\'=1+1"'), 'CSV: aspas dobradas e fórmula neutralizada');
+      r.check(lines.includes(`"${d}/${m}/${y}";"Despesa";"1,00";"Compra 01";"Lazer";"Banco Novo";"Efetuada"`), 'CSV: data, valor e nomes no formato brasileiro', lines[1]);
+
+      // "Todo o período" vai da transação mais antiga à mais recente: entram também a antiga e a futura.
+      const csvTudo = fs.readFileSync(await exportAs('CSV', '.csv', { fullPeriod: true }), 'utf8');
+      const linhasTudo = csvTudo.replace(/^\ufeff/, '').split('\r\n');
+      r.check(
+        linhasTudo.length === 50 && csvTudo.includes('"Antiga"') && csvTudo.includes('"Futura"'),
+        'Exportar com "Todo o período": inclui todas as 49 transações',
+        `${linhasTudo.length - 1} linha(s)`
+      );
+      fs.rmSync(downloads, { recursive: true, force: true });
     }
 
     await page.getByRole('button', { name: 'Sair' }).click();

@@ -40,8 +40,8 @@ import { useAuth } from '../context/AuthContext';
 // No Parcel 2, `import logo from '...png'` não devolve o endereço da imagem (vira um objeto vazio
 // e o logo não aparece). new URL(..., import.meta.url) é a forma padrão e funciona em outros empacotadores.
 const logo = new URL('../../assets/logo.png', import.meta.url).href;
-import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import { buildStatementCsv, buildStatementPdf, downloadText, statementFileName } from '../export/statementExport';
+import { filterByPeriod, fullPeriod } from '../core/statement';
 import React from 'react';
 import ImportModal from '../pages/ImportModal';
 import categoryService from '../services/CategoryService';
@@ -78,8 +78,8 @@ export default function Home() {
     return `${year}-${month}-01`;
   };
 
-  const [pdfStartDate, setPdfStartDate] = useState(getFirstDayOfMonth());
-  const [pdfEndDate, setPdfEndDate] = useState(getTodayDate());
+  const [exportStartDate, setExportStartDate] = useState(getFirstDayOfMonth());
+  const [exportEndDate, setExportEndDate] = useState(getTodayDate());
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState('csv');
@@ -292,92 +292,48 @@ const displayedTransactions = transactions.filter((t) => {
     }
   };
 
-  const exportToCSV = () => {
-    const headers = ['Data', 'Tipo', 'Valor', 'Descrição', 'Categoria', 'Banco', 'Status'];
-    const rows = displayedTransactions.map(t => {
-      const data = t.occurredOn.split('-').reverse().join('/');
-      const tipo = t.transactionType === 'receita' ? 'Receita' : 'Despesa';
-      const valor = t.amount;
-      const descricao = t.description || '';
-      const categoria = t.category?.name || '';
-      const banco = t.bank?.name || '';
-      const status = t.status === 1 ? 'Efetuada' : 'Pendente';
-      return [data, tipo, valor, descricao, categoria, banco, status];
-    });
-    const csvContent = [headers, ...rows].map(row => row.map(field => `"${field}"`).join(',')).join('\n');
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'transacoes.csv';
-    link.click();
-    URL.revokeObjectURL(url);
-    setIsExportModalOpen(false);
+  // Filtros da tela, descritos no PDF para quem lê saber o que está incluído.
+  const describeFilters = () => {
+    const filters = [];
+    if (filterBankId != null) filters.push(`Banco: ${banks.find((b) => b.id === filterBankId)?.name || '—'}`);
+    if (filterCategoryId != null) filters.push(`Categoria: ${categories.find((c) => c.id === filterCategoryId)?.name || '—'}`);
+    if (filterStatus !== 'all') filters.push(Number(filterStatus) === 1 ? 'Somente efetuadas' : 'Somente pendentes');
+    return filters;
   };
 
-  const exportToPDF = () => {
+  // Preenche o período com a primeira e a última data das transações da tela (com os filtros).
+  const exportFullPeriod = fullPeriod(displayedTransactions);
+  const applyFullPeriod = () => {
+    if (!exportFullPeriod) return;
+    setExportStartDate(exportFullPeriod.start);
+    setExportEndDate(exportFullPeriod.end);
   };
 
-  const handleExportPdf = () => {
+  // Exporta as transações da tela (com os filtros aplicados) dentro do período escolhido.
+  // Antes, o período era ignorado e o PDF perdia as linhas que não cabiam na primeira página.
+  const handleExport = () => {
+    const period = { start: exportStartDate, end: exportEndDate };
+    if (!period.start || !period.end || period.start > period.end) {
+      alert('Escolha um período válido: a data de início não pode ser depois da data de fim.');
+      return;
+    }
+
+    const selected = filterByPeriod(displayedTransactions, period);
+    if (selected.length === 0) {
+      alert('Nenhuma transação no período escolhido (com os filtros atuais).');
+      return;
+    }
+
     try {
-      if (typeof jsPDF === 'undefined' && typeof window.jspdf === 'undefined') {
-        throw new Error("A biblioteca jsPDF não foi carregada corretamente.");
-      }
-
-      const filteredTransactions = displayedTransactions.sort((a, b) => 
-        new Date(a.occurredOn) - new Date(b.occurredOn)
-      );
-
-      const doc = new jsPDF();
-
-      doc.setFontSize(18);
-      doc.text('Relatório Financeiro', 14, 20);
-      
-      doc.setFontSize(10);
-      doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')}`, 14, 28);
-
-      const tableRows = filteredTransactions.map(t => {
-        const amount = Number(t.amount) || 0;
-        const isIncome = t.transactionType === 'receita';
-        return [
-          t.occurredOn.split('-').reverse().join('/'),
-          t.description || '',
-          t.category?.name || '',
-          t.bank?.name || '',
-          isIncome ? 'Receita' : 'Despesa',
-          currencyFormatter.format(amount)
-        ];
-      });
-
-      if (doc.autoTable) {
-        doc.autoTable({
-          startY: 35,
-          head: [['Data', 'Descrição', 'Categoria', 'Banco', 'Tipo', 'Valor']],
-          body: tableRows,
-          styles: { fontSize: 8 },
-          headStyles: { fillColor: [41, 128, 185] },
-          didParseCell: function(data) {
-            if (data.section === 'body' && data.column.index === 5) {
-               const tipo = data.row.raw[4];
-              if (tipo === 'Despesa') data.cell.styles.textColor = [200, 0, 0];
-              else data.cell.styles.textColor = [0, 150, 0];
-            }
-          }
-        });
+      if (exportFormat === 'csv') {
+        downloadText(buildStatementCsv(selected), statementFileName(period, 'csv'), 'text/csv;charset=utf-8;');
       } else {
-        let yPos = 40;
-        tableRows.forEach(row => {
-          doc.text(row.join(' | '), 14, yPos);
-          yPos += 10;
-        });
+        buildStatementPdf({ transactions: selected, period, filters: describeFilters() }).save(statementFileName(period, 'pdf'));
       }
-
-      doc.save(`extrato_financeiro_${Date.now()}.pdf`);
       setIsExportModalOpen(false);
-
     } catch (error) {
-      console.error("Erro ao gerar PDF:", error);
-      alert(`Erro ao gerar PDF: ${error.message}\n\nVerifique o console (F12) para mais detalhes.`);
+      console.error('Erro ao exportar:', error);
+      alert(`Não foi possível gerar o arquivo: ${error.message}`);
     }
   };
 
@@ -589,35 +545,39 @@ const displayedTransactions = transactions.filter((t) => {
               <MenuItem value="csv">CSV</MenuItem>
               <MenuItem value="pdf">PDF</MenuItem>
             </TextField>
-            {exportFormat === 'pdf' && (
-              <>
-                <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Período</Typography>
-                <TextField
-                  label="Data de Início"
-                  type="date"
-                  fullWidth
-                  margin="normal"
-                  value={pdfStartDate}
-                  onChange={(e) => setPdfStartDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                />
-                <TextField
-                  label="Data de Fim"
-                  type="date"
-                  fullWidth
-                  margin="normal"
-                  value={pdfEndDate}
-                  onChange={(e) => setPdfEndDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                />
-              </>
-            )}
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 2 }}>
+              <Typography variant="subtitle1">Período</Typography>
+              <Button size="small" onClick={applyFullPeriod} disabled={!exportFullPeriod}>
+                Todo o período
+              </Button>
+            </Box>
+            <TextField
+              label="Data de Início"
+              type="date"
+              fullWidth
+              margin="normal"
+              value={exportStartDate}
+              onChange={(e) => setExportStartDate(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="Data de Fim"
+              type="date"
+              fullWidth
+              margin="normal"
+              value={exportEndDate}
+              onChange={(e) => setExportEndDate(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              Os filtros aplicados no extrato (banco, categoria e status) também valem para o arquivo.
+            </Typography>
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setIsExportModalOpen(false)} color="inherit">
               Cancelar
             </Button>
-            <Button onClick={exportFormat === 'csv' ? exportToCSV : handleExportPdf} variant="contained">
+            <Button onClick={handleExport} variant="contained">
               Exportar
             </Button>
           </DialogActions>
