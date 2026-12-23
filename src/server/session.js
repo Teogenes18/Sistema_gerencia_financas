@@ -2,9 +2,10 @@
  * Sessão do usuário conectado, guardada no processo principal do Electron.
  *
  * As telas (processo de renderização) não decidem de quem são os dados: o
- * processo principal registra a sessão no login e a entrega aos controllers.
+ * processo principal registra a sessão no login e a entrega às regras.
  * Qualquer identificador de usuário enviado pelas telas é ignorado.
  */
+const { assertSession } = require('../core/rules/shared');
 
 let current = null;
 
@@ -25,14 +26,6 @@ function clearSession() {
 function requireSession() {
   if (!current) throw new Error('Nenhum usuário conectado. Faça login novamente.');
   return current;
-}
-
-/** Garante que um controller recebeu uma sessão válida. */
-function assertSession(session) {
-  if (!session || !session.userId || !session.workspaceId) {
-    throw new Error('Nenhum usuário conectado. Faça login novamente.');
-  }
-  return session;
 }
 
 module.exports = { setSession, getSession, clearSession, requireSession, assertSession };
