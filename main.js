@@ -154,8 +154,17 @@ dbReady
     registerIpcHandlers();
     createWindow();
   })
-  .catch(error => {
+  .catch(async error => {
     console.error('Erro ao inicializar a aplicação:', error);
+    // Sem esta mensagem o app simplesmente não abriria, sem explicar o motivo.
+    await app.whenReady();
+    dialog.showErrorBox(
+      'Erro ao abrir os dados',
+      'Não foi possível abrir ou atualizar o banco de dados do aplicativo.\n\n' +
+        `${error.message}\n\n` +
+        `Seus dados não foram apagados. Se uma atualização do banco estava sendo aplicada, ` +
+        `há uma cópia de segurança em:\n${path.join(path.dirname(process.env.FINANCE_DB_STORAGE), 'backups')}`
+    );
     app.quit();
   });
 

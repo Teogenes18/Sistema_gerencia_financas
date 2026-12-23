@@ -1,4 +1,7 @@
+const path = require('path');
 const { Sequelize } = require('sequelize');
+const { runMigrations } = require('./migrator');
+const migrations = require('./migrations');
 
 // O caminho do banco é definido por quem inicia o aplicativo:
 // - main.js aponta para a pasta de dados do usuário (veja ./location.js);
@@ -38,87 +41,20 @@ async function initializeDatabase() {
     console.warn('Falha ao aplicar PRAGMAs:', e);
   }
 
-  try {
-    await sequelize.query('PRAGMA foreign_keys = OFF;');
-  } catch (e) {
-    console.warn('Não foi possível desabilitar foreign_keys:', e);
+  await sequelize.query('PRAGMA foreign_keys = ON;');
+
+  // A estrutura do banco é mantida por migrações versionadas (./migrations),
+  // aplicadas uma única vez cada. O antigo sequelize.sync({ alter: true }) podia
+  // recriar tabelas a cada inicialização e perder dados em atualizações.
+  const backupDir = databasePath === ':memory:' ? null : path.join(path.dirname(databasePath), 'backups');
+  const result = await runMigrations(sequelize, { migrations, backupDir });
+
+  if (result.applied.length > 0) {
+    console.info(`Migrações aplicadas: ${result.applied.join(', ')}`);
+    if (result.backupPath) console.info(`Backup feito antes das migrações: ${result.backupPath}`);
   }
 
-  try {
-    await sequelize.sync({ alter: true });
-  } catch (syncErr) {
-    console.error('Erro durante sequelize.sync:', syncErr);
-
-    try {
-      const sqlFromError =
-        (syncErr && (syncErr.sql || (syncErr.parent && syncErr.parent.sql))) || '';
-
-      if (sqlFromError.includes('categories_backup') || (syncErr && syncErr.parent && syncErr.parent.code === 'SQLITE_CONSTRAINT')) {
-        console.warn('Detectado conflito com categories_backup — tentando remover tabela categories_backup e sincronizar novamente (destrutivo para backup temporário).');
-
-        try {
-          await sequelize.query('DROP TABLE IF EXISTS `categories_backup`;');
-        } catch (dropErr) {
-          console.warn('Falha ao dropar categories_backup:', dropErr);
-        }
-
-        await sequelize.sync({ alter: true });
-        console.info('Retry de sequelize.sync() bem sucedido após remover categories_backup.');
-      } else {
-        throw syncErr;
-      }
-    } catch (retryErr) {
-      console.error('Retry para sequelize.sync falhou:', retryErr);
-      throw retryErr;
-    }
-  } finally {
-    try {
-      await sequelize.query('PRAGMA foreign_keys = ON;');
-    } catch (e) {
-      console.warn('Não foi possível reabilitar foreign_keys:', e);
-    }
-  }
-
-  try {
-    const { Category } = require('../models');
-    const defaults = [
-      { id: 1, name: 'Salário' },
-      { id: 2, name: 'Conta' },
-      { id: 3, name: 'Alimentação' },
-      { id: 4, name: 'Saúde' },
-      { id: 5, name: 'Transporte' },
-      { id: 6, name: 'Lazer' },
-      { id: 7, name: 'Aluguel' },
-      { id: 8, name: 'Investimento' }
-    ];
-
-    const maxRetries = 5;
-    let attempt = 0;
-    while (attempt < maxRetries) {
-      const t = await sequelize.transaction();
-      try {
-        for (const d of defaults) {
-          await Category.findOrCreate({
-            where: { id: d.id },
-            defaults: d,
-            transaction: t
-          });
-        }
-        await t.commit();
-        break;
-      } catch (err) {
-        await t.rollback();
-        attempt += 1;
-        if (err && err.parent && err.parent.code === 'SQLITE_BUSY' && attempt < maxRetries) {
-          await new Promise(res => setTimeout(res, 200 * attempt));
-          continue;
-        }
-        throw err;
-      }
-    }
-  } catch (e) {
-    console.error('Erro ao popular categorias:', e);
-  }
+  return result;
 }
 
 module.exports = {
