@@ -163,8 +163,8 @@ export default function Home() {
         amount: parseFloat(data.valor),
         occurredOn: data.data,
         description: data.descricao.trim(),
-        categoryId: parseInt(data.categoryId, 10) || null,
-        bankId: data.bankId ? parseInt(data.bankId, 10) : null,
+        categoryId: data.categoryId || null,
+        bankId: data.bankId || null,
         status: parseInt(data.status, 10),
         userEmail: user.id
       });
@@ -237,8 +237,8 @@ export default function Home() {
         description: data.descricao.trim(),
         amount: parseFloat(data.valor),
         occurredOn: data.data,
-        categoryId: parseInt(data.categoryId, 10),
-        bankId: data.bankId ? parseInt(data.bankId, 10) : null
+        categoryId: data.categoryId,
+        bankId: data.bankId || null
       });
 
       closeEditModal();
@@ -259,24 +259,24 @@ export default function Home() {
     if (value === null) {
       setFilterCategoryId(null);
     } else {
-      setFilterCategoryId(Number(value));
+      setFilterCategoryId(value);
     }
   };
   const handleSelectBank = (value) => {
     if (value === null) {
       setFilterBankId(null);
     } else {
-      setFilterBankId(Number(value));
+      setFilterBankId(value);
     }
   };
 
 const displayedTransactions = transactions.filter((t) => {
     if (filterBankId != null) {
       const bId = t.bankId ?? (t.bank && t.bank.id);
-      if (Number(bId) !== Number(filterBankId)) return false;
+      if (bId !== filterBankId) return false;
     }
     if (filterCategoryId != null) {
-      if (!t.category || Number(t.category.id) !== Number(filterCategoryId)) return false;
+      if (!t.category || t.category.id !== filterCategoryId) return false;
     }
     
     if (filterStatus !== 'all') {
@@ -488,7 +488,7 @@ const displayedTransactions = transactions.filter((t) => {
             {filterBankId != null && (
               <Chip
                 label={(() => {
-                  const b = banks.find(x => Number(x.id) === Number(filterBankId));
+                  const b = banks.find(x => x.id === filterBankId);
                   return b ? b.name : `Banco #${filterBankId}`;
                 })()}
                 onDelete={() => setFilterBankId(null)}
@@ -498,7 +498,7 @@ const displayedTransactions = transactions.filter((t) => {
             {filterCategoryId != null && (
               <Chip
                 label={(() => {
-                  const c = categories.find(x => Number(x.id) === Number(filterCategoryId));
+                  const c = categories.find(x => x.id === filterCategoryId);
                   return c ? c.name : `Categoria #${filterCategoryId}`;
                 })()}
                 onDelete={() => setFilterCategoryId(null)}
@@ -836,16 +836,7 @@ const displayedTransactions = transactions.filter((t) => {
                       </MenuItem>
                     ))
                   ) : (
-                    <>
-                      <MenuItem value={1}>Salário</MenuItem>
-                      <MenuItem value={2}>Conta</MenuItem>
-                      <MenuItem value={3}>Alimentação</MenuItem>
-                      <MenuItem value={4}>Saúde</MenuItem>
-                      <MenuItem value={5}>Transporte</MenuItem>
-                      <MenuItem value={6}>Lazer</MenuItem>
-                      <MenuItem value={7}>Aluguel</MenuItem>
-                      <MenuItem value={8}>Investimento</MenuItem>
-                    </>
+                    <MenuItem disabled>Nenhuma categoria</MenuItem>
                   )}
                 </TextField>
               )}

@@ -62,7 +62,9 @@ async function listTransactions(session) {
     ],
     order: [
       ['occurredOn', 'DESC'],
-      ['id', 'DESC']
+      // Desempate entre transações do mesmo dia: a lançada por último vem primeiro.
+      // (Antes era pelo ID numérico; com UUID, o ID não indica ordem.)
+      ['createdAt', 'DESC']
     ]
   });
 

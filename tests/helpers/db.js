@@ -21,13 +21,17 @@ export async function setupDatabase() {
   }
 }
 
-// Apaga os dados criados pelos testes, mantendo as categorias padrão.
+// Apaga de verdade (force: true, ignorando a exclusão lógica) os dados criados
+// pelos testes, mantendo as categorias padrão.
 export async function resetData() {
   const { Transaction, Bank, WorkspaceMember, Workspace, User } = models;
   for (const model of [Transaction, Bank, WorkspaceMember, Workspace, User]) {
-    await model.destroy({ where: {}, truncate: true });
+    await model.destroy({ where: {}, truncate: true, force: true });
   }
 }
+
+// UUIDs fixos das categorias padrão, pelo número antigo (1 = Salário, 3 = Alimentação...).
+export const CATEGORY = require('../../src/server/database/migrations/0005-uuid-e-exclusao-logica').DEFAULT_CATEGORY_IDS;
 
 /**
  * Cria um usuário com seu workspace pessoal e devolve a sessão dele
@@ -54,7 +58,7 @@ export function txPayload(overrides = {}) {
     amount: 50,
     occurredOn: '2026-01-10',
     description: 'Mercado',
-    categoryId: 3,
+    categoryId: CATEGORY[3], // Alimentação
     bankId: null,
     status: 1,
     ...overrides

@@ -1,11 +1,13 @@
+const crypto = require('crypto');
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../database');
 
 const Transaction = sequelize.define('Transaction', {
   id: {
-    type: DataTypes.INTEGER,
-    autoIncrement: true,
-    primaryKey: true
+    type: DataTypes.STRING(36),
+    primaryKey: true,
+    allowNull: false,
+    defaultValue: () => crypto.randomUUID()
   },
   transactionType: {
     type: DataTypes.STRING,
@@ -25,7 +27,7 @@ const Transaction = sequelize.define('Transaction', {
     allowNull: false
   },
   categoryId: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.STRING(36),
     allowNull: false,
     references: {
       model: 'categories',
@@ -35,7 +37,7 @@ const Transaction = sequelize.define('Transaction', {
     onDelete: 'SET NULL'
  },
   bankId: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.STRING(36),
     allowNull: true,
     references: {
       model: 'banks',
@@ -61,7 +63,9 @@ const Transaction = sequelize.define('Transaction', {
   }
 }, {
   tableName: 'transactions',
-  timestamps: true
+  timestamps: true,
+  // Exclusão lógica: destroy() preenche deletedAt em vez de apagar a linha.
+  paranoid: true
 });
 
 module.exports = Transaction;

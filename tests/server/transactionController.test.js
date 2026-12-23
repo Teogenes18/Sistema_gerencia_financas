@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { setupDatabase, resetData, controllers, createBank, createUser, txPayload } from '../helpers/db.js';
+import { setupDatabase, resetData, controllers, createBank, createUser, txPayload, models, CATEGORY } from '../helpers/db.js';
 
 const { transactionController } = controllers;
 
@@ -19,7 +19,7 @@ describe('addTransaction', () => {
 
     expect(result.success).toBe(true);
     expect(result.transaction).toMatchObject({
-      id: expect.any(Number),
+      id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       transactionType: 'despesa',
       amount: 50,
       occurredOn: '2026-01-10',
@@ -91,12 +91,21 @@ describe('listTransactions', () => {
     expect(list.map((t) => t.occurredOn)).toEqual(['2026-03-01', '2026-02-15', '2026-01-05']);
   });
 
+  it('no mesmo dia, a transação lançada por último vem primeiro', async () => {
+    await transactionController.addTransaction(ana, txPayload({ description: 'primeira' }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await transactionController.addTransaction(ana, txPayload({ description: 'segunda' }));
+
+    const list = await transactionController.listTransactions(ana);
+    expect(list.map((t) => t.description)).toEqual(['segunda', 'primeira']);
+  });
+
   it('inclui os dados da categoria e do banco', async () => {
     const bank = await createBank(ana, 'Nubank');
-    await transactionController.addTransaction(ana, txPayload({ bankId: bank.id, categoryId: 3 }));
+    await transactionController.addTransaction(ana, txPayload({ bankId: bank.id, categoryId: CATEGORY[3] }));
 
     const [tx] = await transactionController.listTransactions(ana);
-    expect(tx.category).toEqual({ id: 3, name: 'Alimentação' });
+    expect(tx.category).toEqual({ id: CATEGORY[3], name: 'Alimentação' });
     expect(tx.bank).toMatchObject({ id: bank.id, name: 'Nubank', isActive: true });
   });
 
@@ -114,6 +123,15 @@ describe('deleteTransaction', () => {
     const result = await transactionController.deleteTransaction(ana, transaction.id);
     expect(result).toEqual({ success: true });
     expect(await transactionController.listTransactions(ana)).toHaveLength(0);
+  });
+
+  it('faz exclusão lógica: a linha fica no banco, marcada com a data da exclusão', async () => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
+    await transactionController.deleteTransaction(ana, transaction.id);
+
+    const stored = await models.Transaction.findByPk(transaction.id, { paranoid: false });
+    expect(stored).not.toBeNull();
+    expect(stored.deletedAt).toBeInstanceOf(Date);
   });
 
   it('não permite excluir transação de outro usuário', async () => {
@@ -152,7 +170,7 @@ describe('updateTransaction', () => {
       description: 'Feira',
       amount: 80.5,
       occurredOn: '2026-01-20',
-      categoryId: 6,
+      categoryId: CATEGORY[6],
       bankId: bank.id
     });
     expect(result.success).toBe(true);
@@ -162,7 +180,7 @@ describe('updateTransaction', () => {
       description: 'Feira',
       amount: 80.5,
       occurredOn: '2026-01-20',
-      categoryId: 6,
+      categoryId: CATEGORY[6],
       bankId: bank.id
     });
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { setupDatabase, resetData, controllers, createBank, createUser } from '../helpers/db.js';
+import { setupDatabase, resetData, controllers, createBank, createUser, CATEGORY } from '../helpers/db.js';
 
 const { importController, transactionController } = controllers;
 
@@ -11,7 +11,7 @@ const row = (overrides = {}) => ({
   description: 'Linha importada',
   transactionType: 'despesa',
   occurredOn: '2026-02-01',
-  categoryId: 3,
+  categoryId: 3, // número antigo (Alimentação): CSVs feitos antes do UUID continuam válidos
   ...overrides
 });
 
@@ -116,6 +116,17 @@ describe('importTransactions', () => {
       expect.stringMatching(/^Linha 4: Data em formato inválido/),
       expect.stringMatching(/^Linha 5: Categoria não encontrada/)
     ]);
+  });
+
+  it('aceita a categoria pelo número antigo ou pelo UUID', async () => {
+    await importController.importTransactions(ANA, [
+      row({ description: 'por número', categoryId: '3' }),
+      row({ description: 'por UUID', categoryId: CATEGORY[6] })
+    ]);
+
+    const list = await transactionController.listTransactions(ANA);
+    const byDesc = Object.fromEntries(list.map((tx) => [tx.description, tx.category.name]));
+    expect(byDesc).toEqual({ 'por número': 'Alimentação', 'por UUID': 'Lazer' });
   });
 
   it('corta descrições maiores que 255 caracteres', async () => {
