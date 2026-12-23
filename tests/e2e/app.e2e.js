@@ -343,9 +343,9 @@ async function runScenario(scenario, dbPath) {
       await dialog().getByText(/2 transações encontradas/).waitFor();
       await dialog().getByRole('button', { name: 'Próximo' }).click();
 
-      const categoriaLinha1 = norm(await dialog().getByRole('combobox').nth(0).textContent());
+      const categoriaLinha1 = norm(await dialog().getByRole('combobox', { name: 'Categoria da linha 2' }).textContent());
       r.check(categoriaLinha1 === 'Alimentação', 'Importação reconhece a categoria pelo número antigo', categoriaLinha1);
-      await pick(dialog().getByRole('combobox').nth(1), 'Saúde');
+      await pick(dialog().getByRole('combobox', { name: 'Categoria da linha 3' }), 'Saúde');
       await dialog().getByRole('button', { name: 'Próximo' }).click();
       await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Nubank');
       await dialog().getByRole('button', { name: 'Próximo' }).click();
@@ -442,6 +442,74 @@ async function runScenario(scenario, dbPath) {
         linhasTudo.length === 50 && csvTudo.includes('"Antiga"') && csvTudo.includes('"Futura"'),
         'Exportar com "Todo o período": inclui todas as 49 transações',
         `${linhasTudo.length - 1} linha(s)`
+      );
+
+      // Importar de volta o CSV exportado, no mesmo banco: tudo já existe, nada é duplicado.
+      const reimport = path.join(downloads, 'extrato.csv');
+      fs.writeFileSync(reimport, csvTudo);
+      await page.getByRole('button', { name: 'Importar', exact: true }).click();
+      await dialog().locator('input[type="file"]').setInputFiles(reimport);
+      await dialog().getByText(/49 transações encontradas no arquivo\. 0 pendentes/).waitFor();
+      r.ok('Reimportação: o CSV exportado pelo app é lido por inteiro (49 linhas, nada a conciliar)');
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+      await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Banco Novo');
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+      await dialog().getByText(/49 transação\(ões\) já existe/).waitFor();
+      r.check(
+        await dialog().getByRole('button', { name: /Importar/ }).isDisabled(),
+        'Reimportação: as 49 já existem e o botão Importar fica desativado (nada duplicado)'
+      );
+      await shot('10-reimportacao-repetidas');
+      await dialog().getByRole('button', { name: 'Cancelar' }).click();
+      await dialog().waitFor({ state: 'detached' });
+
+      // CSV no formato dos bancos e do Excel em português, gravado em Windows-1252.
+      const [yy, mm] = today.split('-');
+      const d1 = `01/${mm}/${yy}`;
+      const brCsv = path.join(downloads, 'extrato-banco.csv');
+      fs.writeFileSync(
+        brCsv,
+        Buffer.from(
+          [
+            'Data;Histórico;Valor;Tipo;Categoria',
+            `${d1};Salário de dezembro;1.234,56;Crédito;Salário`,
+            `${d1};Padaria São João;-12,30;;alimentação`,
+            `${d1};Transferência recebida;50,00;;Lazer`,
+            '32/13/2026;Linha quebrada;10,00;despesa;Lazer'
+          ].join('\r\n'),
+          'latin1'
+        )
+      );
+      await page.getByRole('button', { name: 'Importar', exact: true }).click();
+      await dialog().locator('input[type="file"]').setInputFiles(brCsv);
+      await dialog().getByText(/3 transações encontradas no arquivo\. 1 pendentes/).waitFor();
+      r.check(await dialog().getByText(/Linha 5: Data inválida/).isVisible(), 'Importação BR: linha com data inexistente é recusada e mostrada');
+      await shot('11-importacao-formato-br');
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+      await pick(dialog().getByRole('combobox', { name: 'Tipo da linha 4' }), '📈 Receita');
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+      await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Banco Novo');
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+      await dialog().getByRole('button', { name: /Importar/ }).click();
+      await dialog().waitFor({ state: 'detached' });
+
+      const importadas = await page.evaluate(async () =>
+        (await window.api.listTransactions())
+          .filter((t) => ['Salário de dezembro', 'Padaria São João', 'Transferência recebida', 'Linha quebrada'].includes(t.description))
+          .map((t) => `${t.description}|${t.transactionType}|${t.amount}|${t.category && t.category.name}|${t.occurredOn}`)
+          .sort()
+      );
+      const firstDay = `${yy}-${mm}-01`;
+      r.check(
+        JSON.stringify(importadas) ===
+          JSON.stringify([
+            `Padaria São João|despesa|12.3|Alimentação|${firstDay}`,
+            `Salário de dezembro|receita|1234.56|Salário|${firstDay}`,
+            `Transferência recebida|receita|50|Lazer|${firstDay}`
+          ]),
+        'Importação BR: 1.234,56, valor negativo, acentos (Windows-1252), categoria pelo nome e tipo conciliado',
+        importadas.join(' ; ').slice(0, 160)
       );
       fs.rmSync(downloads, { recursive: true, force: true });
     }

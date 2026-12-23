@@ -22,7 +22,7 @@ function fakeElectronApi() {
   const names = [
     'registerUser', 'loginUser', 'logoutUser', 'checkUserExists', 'listCategories', 'listBanks', 'addBank',
     'setBankStatus', 'listTransactions', 'addTransaction', 'updateTransaction', 'updateTransactionStatus',
-    'deleteTransaction', 'validateImportFile', 'importTransactions'
+    'deleteTransaction', 'validateImportFile', 'checkImportDuplicates', 'importTransactions'
   ];
   return Object.fromEntries(names.map((name) => [name, vi.fn(async () => ({ success: true, from: name }))]));
 }
@@ -90,7 +90,8 @@ describe('no Electron', () => {
     await r.transaction.updateTransaction('tx-1', { amount: 20 });
     await r.transaction.updateTransactionStatus('tx-1', 0);
     await r.transaction.deleteTransaction('tx-1');
-    await r.transaction.importTransactions(rows, 'banco-1');
+    await r.transaction.importTransactions(rows, 'banco-1', { importDuplicates: true });
+    await r.transaction.checkImportDuplicates(rows, 'banco-1');
 
     expect(api.loginUser).toHaveBeenCalledWith({ email: 'a@b.com', senha: 'x' });
     expect(api.logoutUser).toHaveBeenCalledWith();
@@ -102,7 +103,8 @@ describe('no Electron', () => {
     expect(api.updateTransaction).toHaveBeenCalledWith('tx-1', { amount: 20 });
     expect(api.updateTransactionStatus).toHaveBeenCalledWith('tx-1', 0);
     expect(api.deleteTransaction).toHaveBeenCalledWith('tx-1');
-    expect(api.importTransactions).toHaveBeenCalledWith(rows, 'banco-1');
+    expect(api.importTransactions).toHaveBeenCalledWith(rows, 'banco-1', { importDuplicates: true });
+    expect(api.checkImportDuplicates).toHaveBeenCalledWith(rows, 'banco-1');
   });
 
   it('devolve a resposta do processo principal sem alterar', async () => {

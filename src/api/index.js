@@ -40,7 +40,8 @@ export const apiClient = {
   updateTransactionStatus: (id, status) => call('updateTransactionStatus', id, status),
   deleteTransaction: (id) => call('deleteTransaction', id),
   validateImportFile: (transactions) => call('validateImportFile', transactions),
-  importTransactions: (transactions, bankId) => call('importTransactions', transactions, bankId)
+  checkImportDuplicates: (transactions, bankId) => call('checkImportDuplicates', transactions, bankId),
+  importTransactions: (transactions, bankId, options) => call('importTransactions', transactions, bankId, options)
 };
 
 export default apiClient;

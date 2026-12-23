@@ -26,8 +26,12 @@ export class ElectronTransactionRepository extends TransactionRepository {
     return apiClient.validateImportFile(transactions);
   }
 
-  async importTransactions(transactions, bankId) {
-    return apiClient.importTransactions(transactions, bankId);
+  async checkImportDuplicates(transactions, bankId) {
+    return apiClient.checkImportDuplicates(transactions, bankId);
+  }
+
+  async importTransactions(transactions, bankId, options) {
+    return apiClient.importTransactions(transactions, bankId, options);
   }
 }
 

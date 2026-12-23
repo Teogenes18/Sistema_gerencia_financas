@@ -33,8 +33,14 @@ export class TransactionService {
     return this.repository.validateImportFile(transactions);
   }
 
-  async importTransactions(transactions, bankId) {
-    return this.repository.importTransactions(transactions, bankId);
+  /** Posições das linhas que já existem (mesma data, valor, tipo, banco e descrição). */
+  async checkImportDuplicates(transactions, bankId) {
+    return this.repository.checkImportDuplicates(transactions, bankId);
+  }
+
+  /** Tudo ou nada. options.importDuplicates: grava também as que já existem. */
+  async importTransactions(transactions, bankId, options) {
+    return this.repository.importTransactions(transactions, bankId, options);
   }
 }
 

@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **222 testes aprovados e 3 falhas esperadas** (veja [Testes](#-testes)).
+   O resultado esperado é **323 testes aprovados e 1 falha esperada** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -66,7 +66,17 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    **Para quem desenvolve:** as telas falam com o back-end **somente pelos serviços** de [`src/services/`](./src/services) (`userService`, `bankService`, `categoryService`, `transactionService`). **Não use `window.api` nas telas**; um teste acusa se isso acontecer. O caminho é: serviço → repositório da plataforma ([`src/platform/`](./src/platform)) → ponte com o Electron ([`src/api/index.js`](./src/api/index.js)) → [`preload.js`](./preload.js) → processo principal. O antigo "modo de teste" com `localStorage` foi removido: ele nunca chegava a rodar (entrava em recursão infinita) e não seguia as regras do back-end.
 11. **A exportação do extrato foi corrigida.** O PDF agora respeita o período escolhido e traz **todas** as transações, em quantas páginas forem precisas. Antes, só cabia o que coubesse na primeira página, e o período era ignorado. O período passou a valer também para o CSV (o padrão é do dia 1º do mês até hoje; o botão **"Todo o período"** vai da transação mais antiga à mais recente), e os filtros da tela (banco, categoria e status) valem para os dois formatos. O PDF mostra ainda o período, os filtros e os totais (receitas, despesas e resultado, só com as transações efetuadas).
 
-   **O CSV mudou de formato** para abrir direto no Excel e no LibreOffice em português: separador `;`, valores com vírgula decimal (`1234,56`) e datas DD/MM/AAAA. Aspas no texto não quebram mais as colunas, e textos que começam com `=`, `+`, `-` ou `@` ganham um apóstrofo na frente, para a planilha não executá-los como fórmula. Reimportar esse CSV no app será possível na etapa de importação no formato brasileiro.
+   **O CSV mudou de formato** para abrir direto no Excel e no LibreOffice em português: separador `;`, valores com vírgula decimal (`1234,56`) e datas DD/MM/AAAA. Aspas no texto não quebram mais as colunas, e textos que começam com `=`, `+`, `-` ou `@` ganham um apóstrofo na frente, para a planilha não executá-los como fórmula. Esse CSV pode ser importado de volta no app (item 12).
+12. **A importação de CSV agora entende o formato brasileiro e não duplica transações.**
+   - **Valores** como `1.234,56`, `R$ 1.234,56`, `1234.56`, `-50,00` e `(50,00)`. Antes, `1.234,56` era gravado como R$ 1,23, sem aviso. Valores ambíguos, como `10,555`, são recusados em vez de adivinhados.
+   - **Datas** DD/MM/AAAA (também com `-` ou `.`, e ano com 2 dígitos), além de AAAA-MM-DD.
+   - **Sem coluna de tipo**, valor negativo é despesa. Valor positivo sem tipo fica para a pessoa escolher na conciliação: em extratos de cartão, positivo é compra.
+   - **Categoria pelo nome**, sem diferenciar acentos nem maiúsculas, além do número antigo e do UUID. A coluna de status (Efetuada ou Pendente) também é lida.
+   - **Arquivos do Excel** em português (Windows-1252) mantêm os acentos. O CSV exportado pelo próprio app é importado de volta sem perdas.
+   - **Repetidas:** transações que já existem, com a mesma data, valor, tipo, banco e descrição, são mostradas antes de importar e ignoradas, a menos que a pessoa marque "Importar mesmo assim". Importar o mesmo extrato duas vezes não duplica nada.
+   - **Tudo ou nada:** se alguma linha tiver problema, nada é gravado e a mensagem lista as linhas. Antes, metade do arquivo podia ficar gravada. Linhas com valor ou data ilegíveis aparecem logo na primeira etapa, com o número da linha.
+
+   **Para quem desenvolve:** as regras estão em [`src/core/importing.js`](./src/core/importing.js), usadas pela tela (pré-visualização e conciliação) e pelo back-end (que decide). O novo canal `checkImportDuplicates` aponta as linhas repetidas, e `importTransactions` recebe `{ importDuplicates }`. Há um limite de 10000 linhas por arquivo.
 
    **Para quem desenvolve:** as regras do extrato estão em [`src/core/statement.js`](./src/core/statement.js) (período, ordem, totais e CSV), e a montagem dos arquivos em [`src/export/statementExport.js`](./src/export/statementExport.js). No `jspdf-autotable` 5, use `autoTable(doc, {...})`: só importar o pacote não cria mais `doc.autoTable`.
 
@@ -129,11 +139,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`72 verificações ok, 0 falha(s)`**.
+- O resultado esperado termina com **`76 verificações ok, 0 falha(s)`**.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---

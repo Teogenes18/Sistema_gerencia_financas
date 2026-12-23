@@ -160,9 +160,20 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('importTransactions', async (event, { transactions, bankId }) => {
+  ipcMain.handle('checkImportDuplicates', async (event, { transactions, bankId }) => {
     try {
-      return await importController.importTransactions(current(), transactions, bankId);
+      return await importController.checkImportDuplicates(current(), transactions, bankId);
+    } catch (error) {
+      console.error('Erro ao procurar transações repetidas:', error);
+      return { success: false, message: 'Erro ao procurar transações repetidas.', duplicates: [] };
+    }
+  });
+
+  ipcMain.handle('importTransactions', async (event, { transactions, bankId, options }) => {
+    try {
+      return await importController.importTransactions(current(), transactions, bankId, {
+        importDuplicates: Boolean(options && options.importDuplicates)
+      });
     } catch (error) {
       console.error('Erro ao importar transações:', error);
       return { success: false, message: 'Erro ao importar transações.' };
