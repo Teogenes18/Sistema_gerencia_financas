@@ -2,6 +2,17 @@ const { Transaction, Bank, Category } = require('../models');
 const { toCents } = require('../money');
 const { assertSession } = require('../session');
 
+/**
+ * Aceita a categoria pelo UUID ou pelo número antigo (1 a 8 nas categorias padrão),
+ * para que arquivos CSV feitos antes da troca para UUID continuem funcionando.
+ */
+async function findCategory(ref) {
+  if (/^\d+$/.test(ref)) {
+    return Category.findOne({ where: { legacyId: Number(ref) } });
+  }
+  return Category.findByPk(ref);
+}
+
 async function validateImportFile(transactions) {
   if (!Array.isArray(transactions) || transactions.length === 0) {
     return { valid: false, message: 'Arquivo vazio ou inválido.' };
@@ -81,14 +92,14 @@ async function importTransactions(session, transactions, selectedBankId) {
           continue;
         }
 
-        const categoryId = Number(tx.categoryId);
-        if (!categoryId) {
+        const categoryRef = String(tx.categoryId).trim();
+        if (!categoryRef) {
           results.errors.push(`Linha ${i + 1}: Categoria inválida`);
           results.failed++;
           continue;
         }
 
-        const category = await Category.findByPk(categoryId);
+        const category = await findCategory(categoryRef);
         if (!category) {
           results.errors.push(`Linha ${i + 1}: Categoria não encontrada`);
           results.failed++;
@@ -107,7 +118,7 @@ async function importTransactions(session, transactions, selectedBankId) {
           amountCents: toCents(amount),
           occurredOn: tx.occurredOn,
           description: normalizedDescription,
-          categoryId: categoryId,
+          categoryId: category.id,
           bankId: bankId || null,
           workspaceId: session.workspaceId,
           userId: session.userId,

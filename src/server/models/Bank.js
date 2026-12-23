@@ -1,11 +1,13 @@
+const crypto = require('crypto');
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../database');
 
 const Bank = sequelize.define('Bank', {
   id: {
-    type: DataTypes.INTEGER,
-    autoIncrement: true,
-    primaryKey: true
+    type: DataTypes.STRING(36),
+    primaryKey: true,
+    allowNull: false,
+    defaultValue: () => crypto.randomUUID()
   },
   // Dono do banco. Cada usuário só vê os bancos do próprio workspace.
   workspaceId: {
@@ -28,7 +30,9 @@ const Bank = sequelize.define('Bank', {
   }
 }, {
   tableName: 'banks',
-  timestamps: true
+  timestamps: true,
+  // Exclusão lógica: destroy() preenche deletedAt em vez de apagar a linha.
+  paranoid: true
 });
 
 module.exports = Bank;

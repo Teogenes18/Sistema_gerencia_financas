@@ -62,15 +62,16 @@ async function seedDatabase(dbPath) {
   await c.bankController.addBank(session, { nome: 'Carteira', saldo: 50 });
   const banks = await c.bankController.listBanks(session);
   const id = (name) => banks.find((b) => b.name === name).id;
+  const { DEFAULT_CATEGORY_IDS: CAT } = require(path.join(PROJECT_DIR, 'src/server/database/migrations/0005-uuid-e-exclusao-logica'));
 
   const add = (tx) =>
     c.transactionController.addTransaction(session, { status: 1, bankId: id('Nubank'), occurredOn: today, ...tx });
-  await add({ transactionType: 'receita', amount: 4200, description: 'Salário', categoryId: 1 });
-  await add({ transactionType: 'despesa', amount: 1250, description: 'Aluguel', categoryId: 7 });
-  await add({ transactionType: 'despesa', amount: 387.42, description: 'Supermercado', categoryId: 3, bankId: id('Itaú') });
-  await add({ transactionType: 'despesa', amount: 89.9, description: 'Internet', categoryId: 2 });
-  await add({ transactionType: 'despesa', amount: 32, description: 'Uber', categoryId: 5, bankId: id('Carteira') });
-  await add({ transactionType: 'despesa', amount: 150, description: 'Dentista (agendado)', categoryId: 4, status: 0 });
+  await add({ transactionType: 'receita', amount: 4200, description: 'Salário', categoryId: CAT[1] });
+  await add({ transactionType: 'despesa', amount: 1250, description: 'Aluguel', categoryId: CAT[7] });
+  await add({ transactionType: 'despesa', amount: 387.42, description: 'Supermercado', categoryId: CAT[3], bankId: id('Itaú') });
+  await add({ transactionType: 'despesa', amount: 89.9, description: 'Internet', categoryId: CAT[2] });
+  await add({ transactionType: 'despesa', amount: 32, description: 'Uber', categoryId: CAT[5], bankId: id('Carteira') });
+  await add({ transactionType: 'despesa', amount: 150, description: 'Dentista (agendado)', categoryId: CAT[4], status: 0 });
   await c.importController.importTransactions(
     session,
     [
@@ -234,6 +235,16 @@ async function runScenario(scenario, dbPath) {
       await shot('04-filtro');
       await page.getByRole('button', { name: 'Filtrar' }).click();
       await dialog().getByRole('button', { name: 'Limpar Filtros' }).click();
+
+      await page.getByRole('button', { name: 'Filtrar' }).click();
+      await pick(dialog().getByRole('combobox').nth(2), 'Alimentação');
+      await dialog().getByRole('button', { name: 'Aplicar' }).click();
+      await page.waitForTimeout(500);
+      const soAlimentacao =
+        (await page.getByText('- Supermercado').isVisible()) && !(await page.getByText('- Uber').isVisible());
+      r.check(soAlimentacao, 'Filtro por categoria (Alimentação)', 'só Supermercado aparece');
+      await page.getByRole('button', { name: 'Filtrar' }).click();
+      await dialog().getByRole('button', { name: 'Limpar Filtros' }).click();
     }
 
     await page.getByRole('button', { name: 'Meus Bancos' }).click();
@@ -267,6 +278,44 @@ async function runScenario(scenario, dbPath) {
     r.check(pizza.includes(totalPizza), 'Gráfico de pizza: total de gastos', pizza);
     await shot('07-grafico-pizza');
     await page.getByRole('button', { name: 'Voltar' }).click();
+
+    if (scenario === 'dados') {
+      // Importação de CSV pela tela, com conciliação. Feita depois dos gráficos para
+      // não alterar os saldos conferidos acima.
+      const csvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-csv-'));
+      const csvPath = path.join(csvDir, 'extrato.csv');
+      fs.writeFileSync(
+        csvPath,
+        // 1ª linha: categoria pelo número antigo (3 = Alimentação). 2ª: sem categoria, para conciliar.
+        `valor,descrição,tipo,data,categoria\n75.50,Restaurante E2E,despesa,${today},3\n120,Farmácia Importada E2E,despesa,${today},\n`
+      );
+      await page.getByRole('button', { name: 'Importar', exact: true }).click();
+      await dialog().locator('input[type="file"]').setInputFiles(csvPath);
+      await dialog().getByText(/2 transações encontradas/).waitFor();
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+
+      const categoriaLinha1 = norm(await dialog().getByRole('combobox').nth(0).textContent());
+      r.check(categoriaLinha1 === 'Alimentação', 'Importação reconhece a categoria pelo número antigo', categoriaLinha1);
+      await pick(dialog().getByRole('combobox').nth(1), 'Saúde');
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+      await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Nubank');
+      await dialog().getByRole('button', { name: 'Próximo' }).click();
+      await shot('09-importacao-resumo');
+      await dialog().getByRole('button', { name: /Importar/ }).click();
+      await page.getByText('- Restaurante E2E').waitFor();
+      await dialog().waitFor({ state: 'detached' });
+      fs.rmSync(csvDir, { recursive: true, force: true });
+
+      await expectSaldo('R$ 4.217,68', 'Importação atualiza o saldo');
+      const linha1 = norm(await page.locator('li', { hasText: 'Restaurante E2E' }).innerText());
+      const linha2 = norm(await page.locator('li', { hasText: 'Farmácia Importada E2E' }).innerText());
+      r.check(
+        linha1.includes('Categoria: Alimentação') && linha1.includes('Banco: Nubank'),
+        'Linha importada com categoria e banco',
+        linha1.slice(0, 80)
+      );
+      r.check(linha2.includes('Categoria: Saúde'), 'Linha conciliada com a categoria escolhida', linha2.slice(0, 80));
+    }
 
     await page.getByRole('button', { name: 'Sair' }).click();
     await page.getByRole('button', { name: 'Entrar' }).waitFor();

@@ -89,10 +89,20 @@ export default function ImportModal({ open, onClose, banks, userEmail, onImportS
     return t;
   };
 
+  /**
+   * Converte o valor da coluna de categoria no UUID de uma categoria existente.
+   * Aceita o UUID ou o número antigo (1 a 8 nas categorias padrão, via legacyId).
+   * Valores desconhecidos viram '' e a linha fica pendente de conciliação.
+   */
   const parseCategoryId = (value) => {
-    if (value === null || value === undefined || value === '') return '';
-    const numberValue = Number(value);
-    return Number.isFinite(numberValue) && numberValue > 0 ? numberValue : '';
+    if (value === null || value === undefined) return '';
+    const text = String(value).trim();
+    if (!text) return '';
+    if (/^\d+$/.test(text)) {
+      const legacy = categories.find((c) => c.legacyId === Number(text));
+      return legacy ? legacy.id : '';
+    }
+    return categories.some((c) => c.id === text) ? text : '';
   };
 
   const isRowImportable = (row) => {
@@ -107,12 +117,12 @@ export default function ImportModal({ open, onClose, banks, userEmail, onImportS
 
   const pendingRows = useMemo(
     () => parsedData.filter((row) => !isRowImportable(row)),
-    [parsedData]
+    [parsedData, categories]
   );
 
   const importableRowsCount = useMemo(
     () => parsedData.filter((row) => isRowImportable(row)).length,
-    [parsedData]
+    [parsedData, categories]
   );
 
   const handleFileSelect = (event) => {
@@ -220,7 +230,7 @@ export default function ImportModal({ open, onClose, banks, userEmail, onImportS
       .map((row) => ({
         ...row,
         description: String(row.description).trim(),
-        categoryId: Number(row.categoryId)
+        categoryId: parseCategoryId(row.categoryId)
       }));
 
     if (rowsToImport.length === 0) {
@@ -484,7 +494,7 @@ export default function ImportModal({ open, onClose, banks, userEmail, onImportS
                   ⚠️ <strong>Não conciliadas (não serão importadas):</strong> {parsedData.length - importableRowsCount}
                 </Typography>
                 <Typography variant="body2">
-                  🏦 <strong>Banco:</strong> {selectedBankId ? banks?.find(b => b.id === parseInt(selectedBankId))?.name : 'Nenhum'}
+                  🏦 <strong>Banco:</strong> {selectedBankId ? banks?.find(b => b.id === selectedBankId)?.name : 'Nenhum'}
                 </Typography>
               </Paper>
               {isLoading && (

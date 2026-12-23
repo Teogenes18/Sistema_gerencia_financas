@@ -10,6 +10,7 @@ const { runMigrations, MIGRATIONS_TABLE } = require('../../src/server/database/m
 const migrations = require('../../src/server/database/migrations');
 // Os modelos ficam ligados ao banco em memória dos testes; aqui só lemos suas definições.
 const models = require('../../src/server/models');
+const { DEFAULT_CATEGORY_IDS: CATEGORY } = require('../../src/server/database/migrations/0005-uuid-e-exclusao-logica');
 
 // Esquema exato que o sequelize.sync({ alter: true }) gerava até a versão 901e697,
 // extraído de um banco criado pelo próprio aplicativo.
@@ -53,6 +54,7 @@ function openDatabase(name = 'finance.sqlite') {
 }
 
 const silentLogger = { warn: vi.fn(), info: vi.fn() };
+const upTo = (name) => migrations.slice(0, migrations.findIndex((m) => m.name === name) + 1);
 const migrate = (db, options = {}) =>
   runMigrations(db, { migrations, backupDir: path.join(root, 'backups'), logger: silentLogger, ...options });
 
@@ -89,7 +91,8 @@ describe('banco novo', () => {
       '0001-esquema-inicial',
       '0002-categorias-padrao',
       '0003-valores-em-centavos',
-      '0004-usuarios-e-workspaces'
+      '0004-usuarios-e-workspaces',
+      '0005-uuid-e-exclusao-logica'
     ]);
     expect(await appliedNames(db)).toEqual(result.applied);
   });
@@ -152,9 +155,9 @@ describe('banco criado pelo sync (versões até 901e697)', () => {
     await migrate(db);
 
     const [[tx]] = await db.query('SELECT * FROM transactions');
-    expect(tx).toMatchObject({ description: 'Mercado', amountCents: 4590, categoryId: 3, bankId: 1 });
     const [[bank]] = await db.query('SELECT * FROM banks');
     expect(bank).toMatchObject({ name: 'Nubank', balanceCents: 10000 });
+    expect(tx).toMatchObject({ description: 'Mercado', amountCents: 4590, categoryId: CATEGORY[3], bankId: bank.id });
     expect(await count(db, 'users')).toBe(1);
     expect(await count(db, 'banks')).toBe(1);
   });
@@ -178,7 +181,7 @@ describe('banco criado pelo sync (versões até 901e697)', () => {
     await migrate(db);
 
     expect(await count(db, 'categories')).toBe(8);
-    const [[cat]] = await db.query('SELECT name FROM categories WHERE id = 3');
+    const [[cat]] = await db.query('SELECT name FROM categories WHERE legacyId = 3');
     expect(cat.name).toBe('Comida');
   });
 
@@ -248,7 +251,7 @@ describe('0003: valores em centavos', () => {
     const db = openDatabase();
     await oldSchemaWithAmounts(db, CASES.map(([amount]) => amount), 0);
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0003-valores-em-centavos') });
 
     const [rows] = await db.query('SELECT amountCents FROM transactions ORDER BY id');
     expect(rows.map((r) => r.amountCents)).toEqual(CASES.map(([, cents]) => cents));
@@ -258,7 +261,7 @@ describe('0003: valores em centavos', () => {
     const db = openDatabase();
     await oldSchemaWithAmounts(db, [], -86.92);
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0003-valores-em-centavos') });
 
     const [[bank]] = await db.query('SELECT balanceCents FROM banks');
     expect(bank.balanceCents).toBe(-8692);
@@ -271,7 +274,7 @@ describe('0003: valores em centavos', () => {
 
     const db = openDatabase();
     await oldSchemaWithAmounts(db, amounts, 0);
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0003-valores-em-centavos') });
 
     const [rows] = await db.query('SELECT amountCents FROM transactions');
     expect(rows.reduce((total, row) => total + row.amountCents, 0)).toBe(100);
@@ -279,7 +282,7 @@ describe('0003: valores em centavos', () => {
 
   it('remove as colunas antigas e grava centavos como INTEGER NOT NULL', async () => {
     const db = openDatabase();
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0003-valores-em-centavos') });
     const queryInterface = db.getQueryInterface();
 
     const transactions = await queryInterface.describeTable('transactions');
@@ -292,7 +295,7 @@ describe('0003: valores em centavos', () => {
 
   it('não faz nada se o banco já estiver em centavos', async () => {
     const db = openDatabase();
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0003-valores-em-centavos') });
     const centavos = migrations.find((m) => m.name === '0003-valores-em-centavos');
 
     await db.transaction((transaction) =>
@@ -483,7 +486,7 @@ describe('0004: usuários e workspaces', () => {
     const db = openDatabase();
     await seedSync(db, { users: ['Ana@Exemplo.com'] });
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0004-usuarios-e-workspaces') });
 
     const user = await one(db, 'SELECT * FROM users');
     expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
@@ -501,7 +504,7 @@ describe('0004: usuários e workspaces', () => {
       transactions: [[42, 'ana@exemplo.com', 7, 45.9]]
     });
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0004-usuarios-e-workspaces') });
 
     const { id: userId } = await one(db, 'SELECT id FROM users');
     const { workspaceId } = await one(db, 'SELECT workspaceId FROM workspace_members');
@@ -528,7 +531,7 @@ describe('0004: usuários e workspaces', () => {
       ]
     });
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0004-usuarios-e-workspaces') });
 
     const members = await all(
       db,
@@ -555,7 +558,7 @@ describe('0004: usuários e workspaces', () => {
     const db = openDatabase();
     await seedSync(db, { users: ['Ana@Exemplo.com', 'ana@exemplo.com'] });
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0004-usuarios-e-workspaces') });
 
     const emails = (await all(db, 'SELECT email FROM users ORDER BY email')).map((u) => u.email);
     expect(emails).toEqual(['Ana@Exemplo.com', 'ana@exemplo.com']);
@@ -569,7 +572,7 @@ describe('0004: usuários e workspaces', () => {
       orphans: [[5, 'fantasma@exemplo.com', null, 30]]
     });
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0004-usuarios-e-workspaces') });
 
     const { workspaceId } = await one(db, 'SELECT workspaceId FROM workspace_members');
     expect(await one(db, 'SELECT * FROM transactions')).toMatchObject({ id: 5, workspaceId, userId: null, amountCents: 3000 });
@@ -580,7 +583,7 @@ describe('0004: usuários e workspaces', () => {
     const db = openDatabase();
     await seedSync(db, { banks: [[1, 'Nubank', 10]] });
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0004-usuarios-e-workspaces') });
 
     const workspace = await one(db, 'SELECT * FROM workspaces');
     expect(workspace.name).toBe('Dados sem usuário');
@@ -600,8 +603,97 @@ describe('0004: usuários e workspaces', () => {
       ]
     });
 
-    await migrate(db);
+    await migrate(db, { migrations: upTo('0004-usuarios-e-workspaces') });
 
     expect(await all(db, 'PRAGMA foreign_key_check')).toEqual([]);
+  });
+});
+
+describe('0005: UUID e exclusão lógica', () => {
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const all = async (db, sql) => (await db.query(sql))[0];
+
+  it('dá às categorias padrão UUIDs fixos e guarda o número antigo', async () => {
+    const db = openDatabase();
+    await migrate(db);
+
+    const categories = await all(db, 'SELECT id, legacyId, name FROM categories ORDER BY legacyId');
+    expect(categories).toHaveLength(8);
+    for (const c of categories) expect(c.id).toBe(CATEGORY[c.legacyId]);
+  });
+
+  it('troca as chaves de categorias, bancos e transações por UUID e cria deletedAt', async () => {
+    const db = openDatabase();
+    await migrate(db);
+    const queryInterface = db.getQueryInterface();
+
+    for (const table of ['categories', 'banks', 'transactions']) {
+      const columns = await queryInterface.describeTable(table);
+      expect(columns.id, table).toMatchObject({ type: 'VARCHAR(36)', primaryKey: true });
+      expect(columns.deletedAt, table).toMatchObject({ allowNull: true });
+    }
+    const transactions = await queryInterface.describeTable('transactions');
+    expect(transactions.categoryId.type).toBe('VARCHAR(36)');
+    expect(transactions.bankId.type).toBe('VARCHAR(36)');
+  });
+
+  it('mantém cada transação ligada ao seu banco e à sua categoria', async () => {
+    const db = openDatabase();
+    await seedCurrentSchemaWithData(db);
+
+    await migrate(db);
+
+    const [tx] = await all(
+      db,
+      'SELECT t.id, t.amountCents, t.deletedAt, b.name AS banco, c.name AS categoria FROM transactions t JOIN banks b ON b.id = t.bankId JOIN categories c ON c.id = t.categoryId'
+    );
+    expect(tx).toMatchObject({ amountCents: 4590, deletedAt: null, banco: 'Nubank', categoria: 'Alimentação' });
+    expect(tx.id).toMatch(UUID);
+  });
+
+  it('com vários usuários, cada transação continua no banco do próprio workspace', async () => {
+    const db = openDatabase();
+    for (const sql of Object.values(SYNC_SCHEMA)) await db.query(sql);
+    await db.query(`INSERT INTO categories VALUES (3, 'Alimentação', ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO users VALUES ('ana@exemplo.com', 'Ana', 'h', '2026-01-01 10:00:00.000 +00:00', ${NOW})`);
+    await db.query(`INSERT INTO users VALUES ('bruno@exemplo.com', 'Bruno', 'h', '2026-01-02 10:00:00.000 +00:00', ${NOW})`);
+    await db.query(`INSERT INTO banks VALUES (1, 'Nubank', 100, 1, ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO transactions VALUES (1, 'despesa', 10, '2026-01-05', 'da Ana', 3, 1, 'ana@exemplo.com', 1, ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO transactions VALUES (2, 'despesa', 20, '2026-01-05', 'do Bruno', 3, 1, 'bruno@exemplo.com', 1, ${NOW}, ${NOW})`);
+
+    await migrate(db);
+
+    const rows = await all(
+      db,
+      'SELECT t.description, t.workspaceId = b.workspaceId AS mesmoWorkspace FROM transactions t JOIN banks b ON b.id = t.bankId ORDER BY t.description'
+    );
+    expect(rows).toEqual([
+      { description: 'da Ana', mesmoWorkspace: 1 },
+      { description: 'do Bruno', mesmoWorkspace: 1 }
+    ]);
+    expect(await all(db, 'PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('dá UUID aleatório a categorias que não são padrão, guardando o número antigo', async () => {
+    const db = openDatabase();
+    await seedCurrentSchemaWithData(db);
+    await db.query(`INSERT INTO categories VALUES (9, 'Pets', ${NOW}, ${NOW})`);
+    await db.query(`UPDATE transactions SET categoryId = 9`);
+
+    await migrate(db);
+
+    const [pets] = await all(db, "SELECT id, legacyId FROM categories WHERE name = 'Pets'");
+    expect(pets.legacyId).toBe(9);
+    expect(pets.id).toMatch(UUID);
+    expect(Object.values(CATEGORY)).not.toContain(pets.id);
+    const [tx] = await all(db, 'SELECT categoryId FROM transactions');
+    expect(tx.categoryId).toBe(pets.id);
+  });
+
+  it('recria os índices por workspace', async () => {
+    const db = openDatabase();
+    await migrate(db);
+    const indexes = (await all(db, "SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map((i) => i.name);
+    expect(indexes).toEqual(['banks_workspace', 'transactions_workspace_date']);
   });
 });
