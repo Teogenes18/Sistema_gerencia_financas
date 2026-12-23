@@ -8,6 +8,14 @@ O sistema permite o gerenciamento completo de transações financeiras, geraçã
 
 ## ⚠️ Atualizou o projeto? Leia isto primeiro
 
+> **Em resumo, depois de baixar as alterações (`git pull`):**
+> 1. Use o **Node.js 22.12 ou mais recente** (`node -v`).
+> 2. Rode **`npm install`**. Não é preciso Visual Studio, Python nem recompilar nada.
+> 3. Abra o app (`npm start`): na primeira vez, o banco de dados é **atualizado e criptografado sozinho**, com cópia de segurança antes. Nada é apagado.
+> 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
+>
+> Os itens abaixo explicam cada mudança em detalhe, na ordem em que aconteceram.
+
 Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 
 1. **Node.js 22.12 ou mais recente é obrigatório.** Versões anteriores não executam os testes. Verifique com `node -v` e, se necessário, instale a versão LTS em [nodejs.org](https://nodejs.org).
@@ -19,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **485 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **492 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -122,6 +130,14 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - **Não mude** o `appId` do [`electron-builder.yml`](./electron-builder.yml) nem a pasta `USER_DATA_FOLDER` do `main.js`: o primeiro identifica o app para o Windows e para a atualização; a segunda guarda a proteção da chave do banco (com outro nome, os dados não abrem mais).
    - Só o que o processo principal usa fica em `dependencies` (`sequelize`, `bcryptjs`, `better-sqlite3-multiple-ciphers`, `electron-updater`). Biblioteca nova das **telas** vai em `devDependencies`; um teste confere.
    - O **electron-builder não fica instalado no projeto**: `npm run dist` e `npm run release` o executam pelo `npx`, com versão fixa (`electron-builder@26.18.1`), baixada na primeira vez. Motivo: ele traz o pacote `node-gyp` de verdade, cujo comando toma o lugar do `scripts/node-gyp-prebuilt` e faria o `npm install` voltar a falhar no Windows (item 16). Para atualizar a versão, troque-a nos dois scripts. Um teste acusa se o `node-gyp` de `node_modules/.bin` deixar de ser o do projeto.
+19. **Acessibilidade e ajustes nos gráficos.** Nada muda no uso.
+   - **Acessibilidade:** botões e interruptores com nomes para leitores de tela (ex.: "Excluir Mercado"), campos de seleção com rótulo, títulos em ordem (`h1`, `h2`...), área principal (`<main>`), links sublinhados e **contraste** suficiente (as cores "info", "warning" e o azul principal do tema ficaram um pouco mais escuros, e os bancos inativos usam cinza escuro em vez de transparência). O teste de interface roda o [axe-core](https://github.com/dequelabs/axe-core) em cada tela e **reprova** se encontrar problema grave.
+   - **PDF dos gráficos:** o período saía com **um dia a menos** (`new Date('2026-12-01')` é meia-noite em UTC, que no Brasil ainda é 30/11). Corrigido.
+   - **Gráfico de pizza:** as cores se **repetiam** (categorias diferentes com a mesma cor). Agora usa uma paleta de 8 cores validada para daltonismo; com mais de 8 categorias, as menores se juntam em **Outros**. A cor segue a categoria, e não o tamanho da fatia.
+   - **Receitas e despesas** (verde e vermelho, como no extrato): as despesas também têm **linha tracejada** e **barras com hachura**, para quem não distingue as duas cores.
+   - O [Manual de Uso](./usage.md) foi reescrito com todas as funções atuais.
+
+   **Para quem desenvolve:** botão só com ícone precisa de `aria-label`; interruptor (`Switch`) precisa de nome em `slotProps.input` **junto com `role: 'switch'`** (sem ele, o MUI troca o papel do campo); use `component="h1"`/`"h2"` nos títulos e `component="p"` em textos que só parecem título. Não use `<Divider>` dentro de `<List>`: use a opção `divider` do `ListItem`.
 
 ---
 
@@ -152,6 +168,7 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 
 ### 🎨 Frontend
 - **React** – Construção da interface
+- **Material UI (MUI)** – Componentes visuais e ícones
 - **React Router DOM** – Gerenciamento de rotas
 
 ### 📊 Visualização e Relatórios
@@ -162,9 +179,13 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 
 ### 📦 Build e Empacotamento
 - **Parcel** – Bundler da aplicação
+- **electron-builder** – Instalador do Windows
+- **electron-updater** – Atualização automática pelos Releases do GitHub
 
 ### 🧪 Qualidade
 - **Vitest** – Testes automatizados
+- **Playwright** – Teste de interface (abre o app e o usa sozinho)
+- **axe-core** – Auditoria de acessibilidade das telas
 
 ---
 
@@ -177,6 +198,7 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 | `npm test` | Executa todos os testes uma vez |
 | `npm run test:watch` | Executa os testes e repete automaticamente a cada alteração no código |
 | `npm run test:e2e` | Teste de interface: faz o build, abre o app e o usa sozinho |
+| `npm run test:pacote` | Gera o instalador e testa o app empacotado, sem instalar |
 
 **Sobre as "falhas esperadas":** um bug conhecido pode ser documentado como um teste marcado com `it.fails`. Ele falha de propósito e aparece como *expected fail* no resultado, o que é normal. Quando o bug for corrigido, o teste vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste. Hoje não há nenhum: todos os bugs registrados assim na auditoria já foram corrigidos.
 
@@ -184,11 +206,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Confere as proteções do Electron (janelas novas e navegação externa bloqueadas, CSP contra código injetado, permissões negadas, sem DevTools no app compilado, uma instância só). Confere que o banco antigo foi criptografado na primeira abertura (com as cópias de segurança), que o banco novo já nasce criptografado e que, sem a chave, o arquivo não abre. Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Confere as proteções do Electron (janelas novas e navegação externa bloqueadas, CSP contra código injetado, permissões negadas, sem DevTools no app compilado, uma instância só). Confere que o banco antigo foi criptografado na primeira abertura (com as cópias de segurança), que o banco novo já nasce criptografado e que, sem a chave, o arquivo não abre. Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Confere o login pelo teclado, as cores do gráfico de pizza e as datas do PDF dos gráficos. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo". Em cada tela capturada, roda a auditoria de acessibilidade do **axe-core** (o relatório fica em `tests/e2e/output/acessibilidade.json`).
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`123 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`129 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste do app empacotado (`npm run test:pacote`)
@@ -225,12 +247,12 @@ A estrutura do banco é mantida por **migrações**: arquivos numerados em [`src
 
 **Para acrescentar ou mudar uma tabela ou coluna:**
 
-1. Crie um arquivo com o próximo número, por exemplo `0003-adiciona-observacao.js`:
+1. Crie um arquivo com o próximo número, por exemplo `0007-adiciona-observacao.js`:
    ```js
    const { DataTypes } = require('sequelize');
 
    module.exports = {
-     name: '0003-adiciona-observacao',
+     name: '0007-adiciona-observacao',
      async up({ queryInterface, transaction }) {
        await queryInterface.addColumn('transactions', 'notes', { type: DataTypes.STRING }, { transaction });
      }

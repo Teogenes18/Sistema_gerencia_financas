@@ -47,7 +47,7 @@ export default function Login() {
       <Paper elevation={3} sx={{ p: 4 }}>
         <Stack spacing={3}>
           <Box>
-            <Typography variant="h4" gutterBottom>
+            <Typography variant="h4" component="h1" gutterBottom>
               Login
             </Typography>
             <Typography variant="body2" color="text.secondary">
@@ -104,7 +104,7 @@ export default function Login() {
           {!userExists && (
             <Typography variant="body2" textAlign="center">
               Ainda não tem uma conta?{' '}
-              <Link component={RouterLink} to="/register" underline="hover">
+              <Link component={RouterLink} to="/register" underline="always">
                 Cadastre-se
               </Link>
             </Typography>

@@ -23,6 +23,10 @@ const { _electron } = require('playwright-core');
 const PROJECT_DIR = path.resolve(__dirname, '../..');
 const OUTPUT_DIR = path.join(__dirname, 'output');
 const ELECTRON = require(path.join(PROJECT_DIR, 'node_modules/electron'));
+// Auditoria de acessibilidade (axe-core) em cada tela capturada. O código do axe é
+// executado pelo Playwright, fora da CSP do app (não é um script injetado na página).
+const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const a11yFindings = [];
 
 const today = (() => {
   const d = new Date();
@@ -155,10 +159,44 @@ async function runScenario(scenario, dbPath) {
 
   // Capturas servem só para diagnóstico: se a janela estiver coberta ou minimizada, o
   // Chromium para de desenhar e a captura pode esperar demais. Isso vira um aviso, não uma falha.
-  const shot = (name) =>
-    page
+  let audited = 0;
+  let seriousProblems = 0;
+  const audit = async (name) => {
+    try {
+      audited += 1;
+      // Espera os menus de seleção fecharem (a captura às vezes é feita durante a animação).
+      // Um menu aberto de propósito na captura fica fora da auditoria: é o componente padrão
+      // do MUI, que abre fora das regiões da página.
+      await page.locator('.MuiPopover-root').first().waitFor({ state: 'detached', timeout: 1500 }).catch(() => {});
+      await page.evaluate(AXE_SOURCE);
+      const violations = await page.evaluate(async () => {
+        const context = document.querySelector('.MuiPopover-root') ? { exclude: [['.MuiPopover-root']] } : document;
+        const result = await window.axe.run(context, { resultTypes: ['violations'] });
+        return result.violations.map((v) => ({
+          id: v.id,
+          impact: v.impact,
+          help: v.help,
+          count: v.nodes.length,
+          targets: v.nodes.slice(0, 4).map((n) => n.target.join(' ')),
+          html: v.nodes.slice(0, 2).map((n) => n.html.slice(0, 160))
+        }));
+      });
+      for (const v of violations) a11yFindings.push({ scenario, screen: name, ...v });
+      const graves = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+      const leves = violations.filter((v) => !graves.includes(v));
+      seriousProblems += graves.length;
+      if (graves.length) r.fail(`Acessibilidade: problemas graves em "${name}"`, graves.map((v) => `${v.id} (${v.count})`).join(', '));
+      if (leves.length) r.warn(`Acessibilidade: avisos em "${name}"`, leves.map((v) => `${v.id} (${v.count})`).join(', '));
+    } catch (error) {
+      r.warn(`Auditoria de acessibilidade "${name}" não foi feita`, error.message.split('\n')[0]);
+    }
+  };
+  const shot = async (name) => {
+    await page
       .screenshot({ path: path.join(OUTPUT_DIR, `${scenario}-${name}.png`), timeout: 10000 })
       .catch((error) => r.warn(`Captura "${name}" não foi feita`, error.message.split('\n')[0]));
+    if (!name.startsWith('99')) await audit(name);
+  };
   const dialog = () => page.getByRole('dialog');
   const pick = async (combobox, option) => {
     await combobox.click();
@@ -221,6 +259,13 @@ async function runScenario(scenario, dbPath) {
       await page.getByRole('button', { name: 'Entrar' }).waitFor();
     }
 
+    // Teclado: do e-mail, o Tab vai para a senha e depois para o botão "Entrar".
+    await page.getByLabel('E-mail').focus();
+    await page.keyboard.press('Tab');
+    const focoSenha = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('type'));
+    await page.keyboard.press('Tab');
+    const focoBotao = await page.evaluate(() => document.activeElement && document.activeElement.textContent.trim());
+    r.check(focoSenha === 'password' && focoBotao === 'Entrar', 'Login pelo teclado: Tab do e-mail para a senha e para "Entrar"', `${focoSenha} → ${focoBotao}`);
     await page.getByLabel('E-mail').fill(email);
     await page.getByLabel('Senha').fill('senha-errada1');
     await page.getByRole('button', { name: 'Entrar' }).click();
@@ -483,6 +528,26 @@ async function runScenario(scenario, dbPath) {
     const totalPizza = scenario === 'dados' ? 'R$ 1.819,32' : 'R$ 0,00';
     r.check(pizza.includes(totalPizza), 'Gráfico de pizza: total de gastos', pizza);
     await shot('07-grafico-pizza');
+    if (scenario === 'dados') {
+      const fatias = await page.evaluate(() => [...document.querySelectorAll('.recharts-pie-sector path')].map((p) => p.getAttribute('fill')));
+      r.check(fatias.length >= 5 && new Set(fatias).size === fatias.length, 'Gráfico de pizza: cada categoria com uma cor diferente', `${fatias.length} fatias, ${new Set(fatias).size} cores`);
+
+      // PDF dos gráficos: o período sai com as datas certas (antes, um dia antes por causa do fuso horário).
+      const pastaPdf = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-graficos-'));
+      await app.evaluate(({ session }, { dir, sep }) => {
+        session.defaultSession.removeAllListeners('will-download');
+        session.defaultSession.on('will-download', (event, item) => item.setSavePath(dir + sep + item.getFilename()));
+      }, { dir: pastaPdf, sep: path.sep });
+      await page.getByRole('button', { name: 'Exportar PDF' }).click();
+      const pdfGraficos = fs.readFileSync(await waitForFile(pastaPdf, '.pdf'), 'latin1');
+      const [ay, am, ad] = today.split('-');
+      r.check(
+        pdfGraficos.includes(`01/${am}/${ay} a ${ad}/${am}/${ay}`),
+        'PDF dos gráficos: período com as datas certas (sem o dia a menos)',
+        (pdfGraficos.match(/analisado: ([^)]*)\)/) || [])[1]
+      );
+      fs.rmSync(pastaPdf, { recursive: true, force: true });
+    }
     await page.getByRole('button', { name: 'Voltar' }).click();
 
     if (scenario === 'dados') {
@@ -931,6 +996,7 @@ async function runScenario(scenario, dbPath) {
     if (process.env.E2E_DEBUG) console.log(error.message.split('\n').slice(0, 12).join('\n'));
     await shot('99-erro').catch(() => {});
   } finally {
+    r.check(audited > 0 && seriousProblems === 0, `Acessibilidade (axe-core): nenhum problema grave nas ${audited} telas auditadas`);
     r.check(failedRequests.length === 0, 'Nenhum arquivo da interface faltando', failedRequests.join(', '));
     r.check(consoleErrors.length === 0, 'Sem erros no console da interface', consoleErrors.slice(0, 3).join(' | '));
     await app.close();
@@ -985,6 +1051,9 @@ async function runBrowserScenario() {
   }
 
   fs.writeFileSync(path.join(OUTPUT_DIR, 'resultado.json'), JSON.stringify(results, null, 2));
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'acessibilidade.json'), JSON.stringify(a11yFindings, null, 2));
+  const telas = new Set(results.filter((r) => r.scenario !== 'navegador').map((r) => r.scenario)).size;
+  console.log(`Acessibilidade (axe-core): ${a11yFindings.length} problema(s) nas telas auditadas de ${telas} cenário(s). Detalhes em tests/e2e/output/acessibilidade.json`);
   const failures = results.filter((r) => r.icon === '❌');
   // Avisos (como uma captura de tela que não foi feita) não contam como verificação nem como falha.
   const oks = results.filter((r) => r.icon === '✅').length;

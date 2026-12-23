@@ -10,7 +10,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   IconButton,
   List,
   ListItem,
@@ -81,9 +80,9 @@ export default function Categories() {
     const count = usageOf(category);
     return (
       <React.Fragment key={category.id}>
-        {index > 0 && <Divider component="li" />}
         <ListItem
-          sx={{ py: 1.5, pr: editable ? 14 : 2 }}
+          divider
+          sx={{ py: 1.5, pr: editable ? 14 : 2, '&:last-of-type': { borderBottom: 'none' } }}
           secondaryAction={
             editable ? (
               <Stack direction="row" spacing={1}>
@@ -146,21 +145,21 @@ export default function Categories() {
         </Stack>
       </Paper>
 
-      <Typography variant="h6" gutterBottom>
+      <Typography variant="h6" component="h2" gutterBottom>
         Minhas categorias
       </Typography>
       <Paper elevation={2} sx={{ mb: 3 }}>
         <List disablePadding>
           {own.map((c, i) => renderItem(c, i, true))}
-          {own.length === 0 && (
-            <Box p={3} textAlign="center">
-              <Typography color="text.secondary">Você ainda não criou nenhuma categoria.</Typography>
-            </Box>
-          )}
         </List>
+        {own.length === 0 && (
+          <Box p={3} textAlign="center">
+            <Typography color="text.secondary">Você ainda não criou nenhuma categoria.</Typography>
+          </Box>
+        )}
       </Paper>
 
-      <Typography variant="h6" gutterBottom>
+      <Typography variant="h6" component="h2" gutterBottom>
         Categorias padrão
       </Typography>
       <Paper elevation={2}>
