@@ -145,7 +145,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **56 testes aprovados e 6 falhas esperadas** (*expected fail*). As falhas esperadas documentam bugs já conhecidos e são normais.
+O resultado esperado é **64 testes aprovados e 6 falhas esperadas** (*expected fail*). As falhas esperadas documentam bugs já conhecidos e são normais.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -159,17 +159,31 @@ npm run test:watch
 
 # 7. Reset do Banco de Dados (Opcional)
 
+O banco de dados fica na pasta de dados do usuário, **fora da pasta do projeto**:
+
+```
+%APPDATA%\gerencia-financas\data\finance.sqlite
+```
+
+> ⚠️ **Excluir o banco apaga todos os usuários, bancos e transações.** Se quiser guardar os dados, copie a pasta `data` para outro lugar antes.
+
 Caso seja necessário reiniciar os dados do sistema:
 
-1. Localize o arquivo `finance.sqlite` na raiz do projeto.
-2. Exclua o arquivo manualmente.
-3. Execute novamente:
+1. Feche o aplicativo.
+2. Abra a pasta colando `%APPDATA%\gerencia-financas\data` na barra de endereços do Explorador de Arquivos.
+3. Exclua os arquivos `finance.sqlite`, `finance.sqlite-wal` e `finance.sqlite-shm` (os dois últimos podem não existir).
+4. Se houver um `finance.sqlite` antigo na raiz do projeto, exclua-o também. Caso contrário, ele será copiado de novo para o novo local na próxima execução.
+5. Execute novamente:
 
 ```bash
 npm start
 ```
 
 O Sequelize recriará automaticamente todas as tabelas do banco.
+
+## Banco de dados em versões anteriores
+
+Até esta versão, o banco ficava em `finance.sqlite`, na raiz do projeto. Na primeira execução da nova versão, esse arquivo é **copiado automaticamente** para a pasta de dados do usuário. O original é mantido intacto, e um banco que já exista no novo local nunca é sobrescrito.
 
 ---
 

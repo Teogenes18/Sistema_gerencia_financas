@@ -1,5 +1,34 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const { getDataDirectory, prepareDatabaseFile } = require('./src/server/database/location');
+
+// O banco fica na pasta de dados do usuário (no Windows, %APPDATA%\gerencia-financas\data),
+// e não na pasta do aplicativo, que é somente leitura depois de instalado e é
+// substituída a cada atualização. Precisa ser definido antes de carregar
+// ./src/server/database, que lê FINANCE_DB_STORAGE ao ser carregado.
+// Se a variável já vier definida (testes ou depuração), ela é respeitada.
+if (!process.env.FINANCE_DB_STORAGE) {
+  try {
+    const { path: databasePath, migratedFrom } = prepareDatabaseFile({
+      dataDir: getDataDirectory(app.getPath('appData')),
+      legacyPath: path.join(__dirname, 'finance.sqlite')
+    });
+    process.env.FINANCE_DB_STORAGE = databasePath;
+
+    if (migratedFrom) {
+      console.info(`Banco de dados copiado de ${migratedFrom} para ${databasePath}. O arquivo antigo foi mantido.`);
+    }
+  } catch (error) {
+    console.error('Erro ao preparar o banco de dados:', error);
+    dialog.showErrorBox(
+      'Erro ao abrir os dados',
+      `Não foi possível preparar o banco de dados do aplicativo.\n\n${error.message}`
+    );
+    // Encerra antes de carregar o módulo do banco, para não abrir um banco no local errado.
+    process.exit(1);
+  }
+}
+
 const { initializeDatabase } = require('./src/server/database');
 const {
   bankController,

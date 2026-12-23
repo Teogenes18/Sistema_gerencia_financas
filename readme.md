@@ -19,7 +19,14 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **56 testes aprovados e 6 falhas esperadas** (veja [Testes](#-testes)).
+   O resultado esperado é **64 testes aprovados e 6 falhas esperadas** (veja [Testes](#-testes)).
+4. **O banco de dados mudou de lugar.** Ele não fica mais na pasta do projeto, e sim na pasta de dados do usuário:
+   ```
+   %APPDATA%\gerencia-financas\data\finance.sqlite
+   ```
+   (Para abrir a pasta, cole `%APPDATA%\gerencia-financas\data` na barra de endereços do Explorador de Arquivos.)
+
+   **Seus dados não se perdem:** na primeira vez que o app abrir, um `finance.sqlite` que esteja na raiz do projeto é **copiado automaticamente** para o novo local. O arquivo antigo não é apagado nem alterado; depois de conferir que seus dados aparecem no app, você pode excluí-lo. Se já existir um banco no novo local, ele nunca é sobrescrito.
 
 ---
 
@@ -99,4 +106,4 @@ Consulte esses documentos para instruções detalhadas sobre instalação e util
 ## 📎 Observações
 
 - O sistema funciona de forma offline.
-- Os dados são armazenados localmente.
+- Os dados são armazenados localmente, em `%APPDATA%\gerencia-financas\data\finance.sqlite`.
