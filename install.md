@@ -9,7 +9,7 @@ Este documento descreve detalhadamente os passos necessários para instalar, con
 Antes de iniciar a instalação, certifique-se de que possui os seguintes softwares instalados:
 
 - **Git** – Para clonar o repositório  
-- **Node.js (versão 14 ou superior)** – Ambiente de execução JavaScript  
+- **Node.js (versão 22.12 ou superior)** – Ambiente de execução JavaScript. Versões anteriores não executam os testes (Vitest).  
 - **npm** – Gerenciador de pacotes (já incluso no Node.js)
 
 Para verificar se o Node está instalado corretamente:
@@ -52,11 +52,14 @@ Este comando instala todas as dependências declaradas no arquivo `package.json`
 ### Frontend
 - **React / ReactDOM** – Construção da interface  
 - **React Router DOM** – Gerenciamento de rotas  
-- **React Icons** – Biblioteca de ícones  
+- **Material UI (MUI)** – Componentes visuais e ícones  
 
 ### Build e Empacotamento
 - **Parcel** – Bundler da aplicação  
 - **parcel-reporter-static-files-copy** – Plugin para arquivos estáticos  
+
+### Qualidade
+- **Vitest** – Testes automatizados  
 
 ### Funcionalidades Extras
 - **Recharts** – Criação de gráficos financeiros  
@@ -96,10 +99,10 @@ npm install --save-dev parcel
 npm install --save-dev parcel-reporter-static-files-copy
 ```
 
-## Ícones
+## Interface e Ícones (Material UI)
 
 ```bash
-npm install react-icons
+npm install @mui/material @mui/icons-material @emotion/react @emotion/styled
 ```
 
 ## Gráficos e Exportação de PDF
@@ -133,6 +136,24 @@ npm start
 ```
 
 Este comando inicia o Electron e abre a aplicação desktop.
+
+## 6.3 Executar os Testes
+
+```bash
+npm test
+```
+
+Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
+
+O resultado esperado é **56 testes aprovados e 6 falhas esperadas** (*expected fail*). As falhas esperadas documentam bugs já conhecidos e são normais.
+
+Para repetir os testes automaticamente a cada alteração no código:
+
+```bash
+npm run test:watch
+```
+
+> **Rode `npm test` antes de enviar qualquer alteração ao repositório.**
 
 ---
 

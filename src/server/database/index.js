@@ -1,7 +1,10 @@
 const path = require('path');
 const { Sequelize } = require('sequelize');
 
-const databasePath = path.resolve(__dirname, '../../../finance.sqlite');
+// FINANCE_DB_STORAGE permite que os testes usem um banco isolado (ex.: ':memory:').
+// Sem a variável, o caminho padrão continua o mesmo.
+const databasePath =
+  process.env.FINANCE_DB_STORAGE || path.resolve(__dirname, '../../../finance.sqlite');
 
 const sequelize = new Sequelize({
   dialect: 'sqlite',
