@@ -6,6 +6,8 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { Sequelize } = require('sequelize');
+// O mesmo driver do app (com criptografia), para testar as migrações exatamente como rodam nele.
+const sqliteDriver = require('../../src/server/database/sqliteDriver');
 const { runMigrations, MIGRATIONS_TABLE } = require('../../src/server/database/migrator');
 const migrations = require('../../src/server/database/migrations');
 // Os modelos ficam ligados ao banco em memória dos testes; aqui só lemos suas definições.
@@ -48,7 +50,7 @@ afterEach(async () => {
 });
 
 function openDatabase(name = 'finance.sqlite') {
-  const db = new Sequelize({ dialect: 'sqlite', storage: path.join(root, name), logging: false });
+  const db = new Sequelize({ dialect: 'sqlite', dialectModule: sqliteDriver, storage: path.join(root, name), logging: false });
   open.push(db);
   return db;
 }
@@ -193,7 +195,7 @@ describe('banco criado pelo sync (versões até 901e697)', () => {
     const { backupPath } = await migrate(db);
 
     expect(backupPath).toMatch(/backups[\\/]finance-antes-migracao-.*\.sqlite$/);
-    const backup = new Sequelize({ dialect: 'sqlite', storage: backupPath, logging: false });
+    const backup = new Sequelize({ dialect: 'sqlite', dialectModule: sqliteDriver, storage: backupPath, logging: false });
     open.push(backup);
     expect(await count(backup, 'transactions')).toBe(1);
   });

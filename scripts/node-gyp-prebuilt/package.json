@@ -1,0 +1,10 @@
+{
+  "name": "node-gyp-prebuilt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Evita que o npm compile pacotes que já trazem o binário pronto (veja index.js).",
+  "license": "MIT",
+  "bin": {
+    "node-gyp": "index.js"
+  }
+}

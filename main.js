@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const { getDataDirectory, prepareDatabaseFile } = require('./src/server/database/location');
@@ -30,7 +30,8 @@ if (!process.env.FINANCE_DB_STORAGE) {
   }
 }
 
-const { initializeDatabase } = require('./src/server/database');
+const { configureEncryption, initializeDatabase } = require('./src/server/database');
+const { loadOrCreateKey } = require('./src/server/database/encryptionKey');
 const {
   backupController,
   bankController,
@@ -43,7 +44,23 @@ const { readBackupFile, suggestedBackupName, writeBackupFile } = require('./src/
 const session = require('./src/server/session');
 
 let mainWindow;
-const dbReady = initializeDatabase();
+/**
+ * Abre o banco de dados criptografado. A chave fica em data/chave.bin, protegida
+ * pelo cofre do sistema (safeStorage: no Windows, a proteção da conta do usuário),
+ * que só pode ser usado depois que o Electron fica pronto.
+ */
+async function openDatabase() {
+  await app.whenReady();
+  const { key, created } = loadOrCreateKey({
+    dataDir: path.dirname(process.env.FINANCE_DB_STORAGE),
+    protector: safeStorage
+  });
+  if (created) console.info('Chave de criptografia dos dados criada.');
+  configureEncryption(key);
+  return initializeDatabase();
+}
+
+const dbReady = openDatabase();
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -285,6 +302,20 @@ dbReady
     console.error('Erro ao inicializar a aplicação:', error);
     // Sem esta mensagem o app simplesmente não abriria, sem explicar o motivo.
     await app.whenReady();
+    const dataDir = path.dirname(process.env.FINANCE_DB_STORAGE);
+    if (error && ['KEY_UNREADABLE', 'KEY_MISMATCH', 'KEY_PROTECTION_UNAVAILABLE'].includes(error.code)) {
+      dialog.showErrorBox(
+        'Não foi possível abrir os dados protegidos',
+        `${error.message}\n\n` +
+          'Seus dados não foram apagados, mas só podem ser abertos com a chave guardada na conta do Windows em que foram criados.\n\n' +
+          'Se você tem um arquivo de backup do app (tela "Backup"), dá para recuperar os dados:\n' +
+          '1. Feche o app e mova os arquivos finance.sqlite e chave.bin da pasta abaixo para outro lugar (não apague).\n' +
+          '2. Abra o app, crie a conta e use Backup > Escolher arquivo de backup.\n\n' +
+          `Pasta dos dados: ${dataDir}`
+      );
+      app.quit();
+      return;
+    }
     dialog.showErrorBox(
       'Erro ao abrir os dados',
       'Não foi possível abrir ou atualizar o banco de dados do aplicativo.\n\n' +

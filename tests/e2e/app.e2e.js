@@ -108,10 +108,14 @@ async function seedDatabase(dbPath) {
   await sequelize.close();
 }
 
+// O banco é criptografado: as leituras diretas usam a chave do app (obtida pelo cofre do Electron).
+let dbKey = null;
+
 function readTransaction(dbPath, description) {
-  const sqlite3 = require('sqlite3');
+  const sqlite3 = require(path.join(PROJECT_DIR, 'src/server/database/sqliteDriver'));
   return new Promise((resolve, reject) => {
     const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY);
+    if (dbKey) db.run(`PRAGMA key='${dbKey}'`);
     db.get('SELECT id, description, status, amountCents, deletedAt, bankId, transactionType FROM transactions WHERE description = ?', [description], (err, row) => {
       db.close();
       err ? reject(err) : resolve(row);
@@ -120,9 +124,10 @@ function readTransaction(dbPath, description) {
 }
 
 function readAmountCents(dbPath, description) {
-  const sqlite3 = require('sqlite3');
+  const sqlite3 = require(path.join(PROJECT_DIR, 'src/server/database/sqliteDriver'));
   return new Promise((resolve, reject) => {
     const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY);
+    if (dbKey) db.run(`PRAGMA key='${dbKey}'`);
     db.get('SELECT amountCents FROM transactions WHERE description = ?', [description], (err, row) => {
       db.close();
       err ? reject(err) : resolve(row && row.amountCents);
@@ -141,6 +146,8 @@ async function runScenario(scenario, dbPath) {
 
   const consoleErrors = [];
   const failedRequests = [];
+  const dataDir = path.dirname(dbPath);
+  const keyFile = path.join(dataDir, 'chave.bin');
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
   page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
   page.on('requestfailed', (req) => failedRequests.push(req.url()));
@@ -168,6 +175,35 @@ async function runScenario(scenario, dbPath) {
   try {
     await page.getByRole('button', { name: 'Entrar' }).waitFor({ timeout: 30000 });
     r.ok('Tela de login abriu');
+
+    // Criptografia: a chave fica em chave.bin, protegida pelo cofre do sistema; só o
+    // processo do app consegue lê-la.
+    const protegida = fs.readFileSync(keyFile);
+    dbKey = await app.evaluate(({ safeStorage }, b64) => safeStorage.decryptString(Buffer.from(b64, 'base64')), protegida.toString('base64'));
+    r.check(/^[0-9a-f]{64}$/.test(dbKey) && !protegida.includes(dbKey), 'Chave de 256 bits guardada protegida pelo cofre do sistema (não em texto)');
+    const bytes = Buffer.concat([dbPath, dbPath + '-wal'].filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f)));
+    r.check(
+      bytes.subarray(0, 15).toString() !== 'SQLite format 3' && !bytes.includes('ana.teste@exemplo.com') && !bytes.includes(Buffer.from('Salário')),
+      scenario === 'dados' ? 'Banco antigo foi criptografado na primeira abertura' : 'Banco novo já nasce criptografado'
+    );
+    const semChave = await new Promise((resolve) => {
+      const sqlite3 = require(path.join(PROJECT_DIR, 'src/server/database/sqliteDriver'));
+      const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY);
+      db.all('SELECT * FROM users', (err) => {
+        db.close();
+        resolve(err ? err.code : 'leu');
+      });
+    });
+    r.check(semChave === 'SQLITE_NOTADB', 'Sem a chave, o arquivo do banco não abre', semChave);
+    if (scenario === 'dados') {
+      const backups = fs.readdirSync(path.join(dataDir, 'backups'));
+      const plain = backups.filter((n) => fs.readFileSync(path.join(dataDir, 'backups', n)).subarray(0, 15).toString() === 'SQLite format 3');
+      r.check(
+        backups.some((n) => n.startsWith('finance-antes-criptografia-')) && backups.includes('finance-antes-migracao-antiga.sqlite') && plain.length === 0,
+        'Cópias de segurança (a de antes da criptografia e uma antiga) também ficaram criptografadas',
+        `${backups.length} cópia(s), ${plain.length} sem criptografia`
+      );
+    }
     await shot('01-login');
 
     let email = 'ana.teste@exemplo.com';
@@ -555,7 +591,8 @@ async function runScenario(scenario, dbPath) {
       r.check(JSON.stringify(await listaAtual()) === JSON.stringify(transacoesNoBackup), 'Restaurar devolve exatamente as transações do backup');
       await expectSaldo(saldoNoBackup, 'Restaurar devolve o saldo da data do backup');
       const copias = fs.readdirSync(path.join(path.dirname(dbPath), 'backups')).filter((n) => n.startsWith('finance-antes-restaurar-'));
-      r.check(copias.length === 1, 'Antes de restaurar, uma cópia de segurança completa é guardada', copias.join(', '));
+      const copiaCifrada = copias.length === 1 && fs.readFileSync(path.join(path.dirname(dbPath), 'backups', copias[0])).subarray(0, 15).toString() !== 'SQLite format 3';
+      r.check(copias.length === 1 && copiaCifrada, 'Antes de restaurar, uma cópia de segurança completa (e criptografada) é guardada', copias.join(', '));
 
       // Arquivo que não é backup: nada muda.
       const invalido = path.join(backupDir, 'nao-e-backup.json');
@@ -830,6 +867,9 @@ async function runBrowserScenario() {
   try {
     const dadosDb = path.join(tmp, 'dados.sqlite');
     await seedDatabase(dadosDb);
+    // Simula uma cópia de segurança antiga, sem criptografia, feita por uma versão anterior.
+    fs.mkdirSync(path.join(tmp, 'backups'), { recursive: true });
+    fs.copyFileSync(dadosDb, path.join(tmp, 'backups', 'finance-antes-migracao-antiga.sqlite'));
     results.push(...(await runScenario('dados', dadosDb)));
     results.push(...(await runScenario('novo', path.join(tmp, 'novo.sqlite'))));
     results.push(...(await runBrowserScenario()));

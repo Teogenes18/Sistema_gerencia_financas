@@ -116,7 +116,9 @@ export default function Backup() {
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
             Salva num arquivo as suas transações, bancos e categorias próprias. A senha não vai no arquivo. Guarde-o num
-            lugar seguro (um pen drive ou uma nuvem): quem tiver o arquivo consegue ver os seus dados financeiros.
+            lugar seguro (um pen drive ou uma nuvem): quem tiver o arquivo consegue ver os seus dados financeiros. Os dados
+            do app ficam criptografados com uma chave da sua conta do Windows; por isso, este arquivo é também o jeito de
+            levar os dados para outro computador.
           </Typography>
           <Button variant="contained" startIcon={<CloudDownload />} onClick={handleBackup} disabled={busy}>
             Fazer backup

@@ -47,7 +47,7 @@ Este comando instala todas as dependências declaradas no arquivo `package.json`
 ### Backend / Desktop
 - **Electron** – Execução da aplicação como software desktop  
 - **Sequelize** – ORM para manipulação do banco de dados  
-- **sqlite3** – Banco de dados local  
+- **better-sqlite3-multiple-ciphers** – Banco de dados local (SQLite) com criptografia  
 
 ### Frontend
 - **React / ReactDOM** – Construção da interface  
@@ -69,15 +69,13 @@ Este comando instala todas as dependências declaradas no arquivo `package.json`
 
 ---
 
-# 4. Recompilação de Módulos Nativos (Obrigatório)
+# 4. Módulos Nativos
 
-Como o projeto utiliza `sqlite3` com Electron, é necessário recompilar o módulo para a arquitetura da sua máquina:
+**Não é preciso recompilar nada.** O banco de dados usa o `better-sqlite3-multiple-ciphers`, que já traz o binário pronto para Windows, macOS e Linux, no formato que serve tanto para o Node (testes) quanto para o Electron (aplicativo). Não é preciso Visual Studio nem Python.
 
-```bash
-npx electron-rebuild -f -w sqlite3
-```
+Versões anteriores do projeto exigiam `npx electron-rebuild -f -w sqlite3`. Esse passo não existe mais: o `sqlite3` e o `electron-rebuild` saíram do projeto.
 
-Este comando evita erros relacionados a incompatibilidade binária do SQLite com o Electron.
+O arquivo `.npmrc` e a pasta `scripts/node-gyp-prebuilt` fazem parte da instalação; não os apague. Eles contornam um bug do npm ([npm/cli#9837](https://github.com/npm/cli/issues/9837)) que, sem eles, tentaria compilar o banco de dados a partir do código-fonte e faria o `npm install` falhar no Windows.
 
 ---
 
@@ -145,7 +143,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **422 testes aprovados**.
+O resultado esperado é **448 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -161,7 +159,7 @@ npm run test:watch
 npm run test:e2e
 ```
 
-Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`109 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`116 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
 
 ---
 
@@ -214,13 +212,21 @@ Até esta versão, o banco ficava em `finance.sqlite`, na raiz do projeto. Na pr
 
 # 8. Solução de Problemas
 
-### Erro relacionado ao sqlite3
+### `npm install` falha com "gyp ERR!" ou "Could not find any Visual Studio installation"
 
-Execute novamente:
+O npm está tentando compilar o banco de dados, o que não deveria acontecer. Confira se o arquivo `.npmrc` (com `install-links=true`) e a pasta `scripts/node-gyp-prebuilt` existem no projeto e se o `package.json` está atualizado (`git pull`). Depois apague a pasta `node_modules` e rode `npm install` de novo.
 
-```bash
-npx electron-rebuild -f -w sqlite3
-```
+### Os dados não abrem: "Não foi possível abrir os dados protegidos"
+
+O banco de dados é criptografado com uma chave guardada em `%APPDATA%\gerencia-financas\data\chave.bin` e protegida pela conta do Windows. Essa mensagem aparece quando a chave não pode ser lida (a conta do Windows foi recriada, ou os arquivos vieram de outro computador) ou não é a que protege o banco.
+
+**Nada é apagado.** Para recuperar os dados a partir de um backup feito pela tela "Backup":
+
+1. Feche o aplicativo.
+2. Na pasta `data`, mova `finance.sqlite` e `chave.bin` para outro lugar (não os apague: se a conta original do Windows voltar, eles ainda abrem nela).
+3. Abra o aplicativo, cadastre-se e use **Backup** > **Escolher arquivo de backup**.
+
+Sem um backup e sem a conta do Windows original, não há como abrir o banco: é justamente o que a criptografia garante.
 
 ### Todos os testes falham com "Vitest failed to find the runner"
 
