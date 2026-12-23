@@ -216,9 +216,19 @@ Execute novamente:
 npx electron-rebuild -f -w sqlite3
 ```
 
-### `npm test` falha em todos os arquivos com "Vitest failed to find the runner"
+### Todos os testes falham com "Vitest failed to find the runner"
 
-Rode `npm test` de novo. É uma falha intermitente do próprio Vitest 5, que às vezes aparece logo depois de arquivos mudarem (por exemplo, após um `git pull`) e some na rodada seguinte. Não indica problema nos testes nem no código.
+Isso acontece quando o Vitest é chamado direto (`npx vitest`) num terminal em que a letra do disco aparece minúscula (`d:\...`, como pode acontecer no terminal do VS Code). Nesse caso ele carrega duas cópias de si mesmo e nenhum teste roda (resultado `no tests`, às vezes com `Cannot read properties of undefined (reading 'config')`). É um bug conhecido do Vitest 4 e 5: [vitest-dev/vitest#11872](https://github.com/vitest-dev/vitest/issues/11872).
+
+Use sempre os scripts do projeto, que já corrigem o caminho por meio de `scripts/vitest.mjs`:
+
+```bash
+npm test
+npm run test:watch
+npm test -- tests/core   # só uma pasta ou arquivo
+```
+
+Se o erro aparecer mesmo assim, confira se o `package.json` está atualizado: os scripts `test` e `test:watch` devem chamar `node scripts/vitest.mjs`.
 
 ---
 
