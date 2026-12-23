@@ -145,7 +145,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **396 testes aprovados**.
+O resultado esperado é **422 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -161,7 +161,7 @@ npm run test:watch
 npm run test:e2e
 ```
 
-Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`101 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`109 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
 
 ---
 
@@ -191,9 +191,15 @@ As migrações recriarão automaticamente todas as tabelas e as categorias padr�
 
 ## Restaurando um backup
 
-Antes de atualizar a estrutura de um banco com dados, o aplicativo faz uma cópia em `%APPDATA%\gerencia-financas\data\backups`, com nomes como `finance-antes-migracao-2026-12-23T02-17-41-584Z.sqlite`. Os 5 mais recentes são mantidos.
+**Para o dia a dia, use a tela "Backup"** do aplicativo, ao lado de "Sair". Ela salva e restaura os dados da conta conectada, sem mexer nas outras contas do computador.
 
-Para voltar a um backup:
+As instruções abaixo são para as **cópias automáticas do banco inteiro**, ou seja, de todas as contas. O aplicativo as faz em `%APPDATA%\gerencia-financas\data\backups`:
+- antes de atualizar a estrutura de um banco com dados: `finance-antes-migracao-*.sqlite`;
+- antes de restaurar um backup pela tela: `finance-antes-restaurar-*.sqlite`.
+
+As 5 mais recentes de cada tipo são mantidas. Use estas cópias para desfazer uma restauração ou uma atualização.
+
+Para voltar a uma dessas cópias:
 
 1. Feche o aplicativo.
 2. Na pasta `data`, guarde o `finance.sqlite` atual em outro lugar, caso precise dele, e exclua `finance.sqlite-wal` e `finance.sqlite-shm`, se existirem.

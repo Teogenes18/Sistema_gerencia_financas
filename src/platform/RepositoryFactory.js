@@ -23,4 +23,8 @@ export function createTransactionRepository() {
   return getPlatformAdapter().createTransactionRepository();
 }
 
+export function createBackupRepository() {
+  return getPlatformAdapter().createBackupRepository();
+}
+
 export default createUserRepository;

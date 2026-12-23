@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const crypto = require('crypto');
 const path = require('path');
 const { getDataDirectory, prepareDatabaseFile } = require('./src/server/database/location');
 
@@ -31,12 +32,14 @@ if (!process.env.FINANCE_DB_STORAGE) {
 
 const { initializeDatabase } = require('./src/server/database');
 const {
+  backupController,
   bankController,
   categoryController,
   importController,
   transactionController,
   userController
 } = require('./src/server/controllers');
+const { readBackupFile, suggestedBackupName, writeBackupFile } = require('./src/server/backupFile');
 const session = require('./src/server/session');
 
 let mainWindow;
@@ -72,6 +75,9 @@ function createWindow() {
  * identificador de usuário que chegue nos argumentos é ignorado de propósito:
  * uma tela não pode pedir os dados de outra pessoa.
  */
+// Backup escolhido para restaurar, à espera da confirmação na tela.
+let pendingRestore = null;
+
 function registerIpcHandlers() {
   const current = () => session.requireSession();
 
@@ -87,6 +93,7 @@ function registerIpcHandlers() {
       return result;
     }
     session.setSession({ userId: result.userId, workspaceId: result.workspaceId });
+    pendingRestore = null;
     // O workspace fica só no processo principal; as telas não precisam dele.
     const { workspaceId, ...forRenderer } = result;
     return forRenderer;
@@ -94,6 +101,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('logoutUser', async () => {
     session.clearSession();
+    pendingRestore = null;
     return { success: true };
   });
 
@@ -167,6 +175,72 @@ function registerIpcHandlers() {
     } catch (error) {
       console.error('Erro ao atualizar transação:', error);
       return { success: false, message: 'Erro ao atualizar transação.' };
+    }
+  });
+
+  // Backup e restauração (da conta conectada; ver src/server/controllers/backupController.js).
+  // As janelas de arquivo são abertas aqui: as telas nunca informam caminhos de arquivo.
+  ipcMain.handle('createBackup', async () => {
+    const owner = current();
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Salvar backup',
+      defaultPath: path.join(app.getPath('documents'), suggestedBackupName()),
+      filters: [{ name: 'Backup do Gerenciador de Finanças', extensions: ['json'] }]
+    });
+    if (canceled || !filePath) return { success: false, canceled: true };
+    try {
+      const backup = await backupController.exportWorkspace(owner);
+      writeBackupFile(filePath, backup);
+      const { categories, banks, transactions } = backup.data;
+      return {
+        success: true,
+        filePath,
+        message: `Backup salvo em ${filePath} (${transactions.length} transação(ões), ${banks.length} banco(s), ${categories.length} categoria(s) própria(s)).`
+      };
+    } catch (error) {
+      console.error('Erro ao salvar o backup:', error);
+      return { success: false, message: `Não foi possível salvar o backup: ${error.message}` };
+    }
+  });
+
+  // 1º passo da restauração: escolher e conferir o arquivo, sem alterar nada.
+  // O conteúdo fica guardado aqui; a tela recebe só um código para confirmar.
+  ipcMain.handle('chooseBackupToRestore', async () => {
+    const owner = current();
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: 'Escolher backup para restaurar',
+      defaultPath: app.getPath('documents'),
+      properties: ['openFile'],
+      filters: [{ name: 'Backup do Gerenciador de Finanças', extensions: ['json'] }]
+    });
+    if (canceled || !filePaths || !filePaths[0]) return { success: false, canceled: true };
+    pendingRestore = null;
+    let backup;
+    try {
+      backup = readBackupFile(filePaths[0]);
+    } catch (error) {
+      return { success: false, message: error.message, errors: [] };
+    }
+    const result = await backupController.inspectBackup(owner, backup);
+    if (!result.success) return result;
+    const token = crypto.randomUUID();
+    pendingRestore = { token, userId: owner.userId, backup, fileName: path.basename(filePaths[0]) };
+    return { ...result, token, fileName: pendingRestore.fileName };
+  });
+
+  // 2º passo: a pessoa confirmou na tela.
+  ipcMain.handle('restoreBackup', async (event, token) => {
+    const owner = current();
+    const pending = pendingRestore;
+    if (!pending || pending.token !== token || pending.userId !== owner.userId) {
+      return { success: false, message: 'Escolha o arquivo de backup de novo.' };
+    }
+    pendingRestore = null;
+    try {
+      return await backupController.restoreWorkspace(owner, pending.backup);
+    } catch (error) {
+      console.error('Erro ao restaurar o backup:', error);
+      return { success: false, message: 'Erro ao restaurar o backup. Nada foi alterado.' };
     }
   });
 
