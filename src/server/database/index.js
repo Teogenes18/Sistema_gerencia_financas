@@ -1,10 +1,17 @@
-const path = require('path');
 const { Sequelize } = require('sequelize');
 
-// FINANCE_DB_STORAGE permite que os testes usem um banco isolado (ex.: ':memory:').
-// Sem a variável, o caminho padrão continua o mesmo.
-const databasePath =
-  process.env.FINANCE_DB_STORAGE || path.resolve(__dirname, '../../../finance.sqlite');
+// O caminho do banco é definido por quem inicia o aplicativo:
+// - main.js aponta para a pasta de dados do usuário (veja ./location.js);
+// - os testes usam ':memory:' (veja vitest.config.mjs).
+// Não há caminho padrão de propósito: gravar dentro da pasta do aplicativo
+// quebra o app instalado e faz os dados sumirem a cada atualização.
+const databasePath = process.env.FINANCE_DB_STORAGE;
+
+if (!databasePath) {
+  throw new Error(
+    'FINANCE_DB_STORAGE não definido: o caminho do banco de dados deve ser configurado antes de carregar este módulo.'
+  );
+}
 
 const sequelize = new Sequelize({
   dialect: 'sqlite',
