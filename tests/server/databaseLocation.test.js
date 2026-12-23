@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const sqlite3 = require('sqlite3');
+// O mesmo driver do app, com a interface do pacote sqlite3.
+const sqlite3 = require('../../src/server/database/sqliteDriver');
 const {
   getDataDirectory,
   prepareDatabaseFile,

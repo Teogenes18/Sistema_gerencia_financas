@@ -1,6 +1,7 @@
 const path = require('path');
 const { Sequelize } = require('sequelize');
 const { runMigrations, backupDatabase } = require('./migrator');
+const { encryptDatabaseFile, verifyKey } = require('./encryption');
 const migrations = require('./migrations');
 
 // O caminho do banco é definido por quem inicia o aplicativo:
@@ -18,6 +19,8 @@ if (!databasePath) {
 
 const sequelize = new Sequelize({
   dialect: 'sqlite',
+  // Driver com criptografia, no lugar do pacote sqlite3 (veja ./sqliteDriver.js).
+  dialectModule: require('./sqliteDriver'),
   storage: databasePath,
   logging: false,
   pool: {
@@ -28,7 +31,31 @@ const sequelize = new Sequelize({
   }
 });
 
+// Chave de criptografia do banco, definida pelo processo principal (main.js) antes
+// de abrir o banco. O Sequelize a envia em PRAGMA KEY a cada conexão.
+let encryptionKey = null;
+let initialized = false;
+
+/** Define a chave do banco. Precisa ser chamada antes de initializeDatabase(). */
+function configureEncryption(key) {
+  if (initialized) throw new Error('A chave do banco precisa ser definida antes de abri-lo.');
+  encryptionKey = key;
+  sequelize.config.password = key;
+}
+
 async function initializeDatabase() {
+  initialized = true;
+  if (encryptionKey && databasePath !== ':memory:') {
+    // Bancos de versões anteriores ainda não são criptografados: criptografa uma vez,
+    // com cópia de segurança e conferência. Bancos já criptografados: confere a chave.
+    const result = encryptDatabaseFile(databasePath, encryptionKey, { backupDir: getBackupDirectory() });
+    if (result.encrypted) {
+      console.info(`Banco de dados criptografado. Cópias de segurança antigas criptografadas: ${result.backupsEncrypted}.`);
+    } else {
+      verifyKey(databasePath, encryptionKey);
+    }
+  }
+
   require('../models');
 
   await sequelize.authenticate();
@@ -75,6 +102,7 @@ async function createSafetyCopy(prefix) {
 
 module.exports = {
   sequelize,
+  configureEncryption,
   initializeDatabase,
   getBackupDirectory,
   createSafetyCopy

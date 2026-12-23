@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **422 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **448 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -91,9 +91,16 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 15. **Backup e restauração pela tela.** O botão "Backup", ao lado de "Sair", abre a tela para:
    - **Fazer backup:** salva num arquivo `.json` as transações, os bancos e as categorias próprias de quem está conectado. A senha não vai no arquivo. Os dados de outras pessoas do mesmo computador também não.
    - **Restaurar backup:** mostra o que o arquivo contém e o que a conta tem hoje, e pede confirmação. Então **substitui** os dados da conta pelos do backup, tudo ou nada. Antes, guarda automaticamente uma cópia completa do banco em `%APPDATA%\gerencia-financas\data\backups` (`finance-antes-restaurar-*.sqlite`, as 5 mais recentes). Um arquivo inválido ou alterado é recusado sem mudar nada.
-   - O arquivo de backup **não é criptografado**: guarde-o num lugar seguro. A proteção dos dados com senha é a próxima etapa do plano.
+   - O arquivo de backup **não é criptografado**: guarde-o num lugar seguro.
 
    **Para quem desenvolve:** as regras estão em [`src/server/controllers/backupController.js`](./src/server/controllers/backupController.js) (formato `gerenciador-financas-backup`, versão 1, valores em centavos), e a leitura e gravação do arquivo em [`src/server/backupFile.js`](./src/server/backupFile.js). As janelas de escolha de arquivo são abertas pelo processo principal (`createBackup`, `chooseBackupToRestore`, `restoreBackup(token)`): as telas nunca informam caminhos. Na restauração, os registros ganham identificadores novos, mantendo os vínculos, para que o backup de uma conta possa ser restaurado em outra sem colisão.
+16. **Os dados agora ficam criptografados no computador.** ⚠️ **Rode `npm install` de novo depois de baixar esta versão:** a biblioteca do banco de dados mudou (do `sqlite3` para o `better-sqlite3-multiple-ciphers`), e o `electron-rebuild` saiu do projeto. A instalação ficou mais simples: **não é preciso Visual Studio, Python nem recompilar nada**, porque a biblioteca já traz o binário pronto para Windows, macOS e Linux.
+   - Na primeira abertura, o banco existente é **criptografado automaticamente**. Antes, o app guarda uma cópia (`backups/finance-antes-criptografia-*.sqlite`) e, depois, confere que nada se perdeu. As cópias de segurança antigas da pasta `backups` também são criptografadas.
+   - A chave é gerada pelo app e fica em `%APPDATA%\gerencia-financas\data\chave.bin`, **protegida pela conta do Windows** (não há senha nova para lembrar). Sem ela, o arquivo do banco não abre. Ela protege os dados se o computador for perdido ou o arquivo for copiado; não protege contra um programa malicioso rodando na mesma conta do Windows.
+   - ⚠️ **Se a conta do Windows for recriada ou o computador for trocado, a chave não vem junto**, e o banco antigo não abre mais. Para não perder nada, **faça backups pela tela "Backup"** (item 15): eles podem ser restaurados em qualquer computador. Veja a [solução de problemas](./install.md#os-dados-não-abrem-não-foi-possível-abrir-os-dados-protegidos).
+   - Quem desenvolve e ainda tem o `finance.sqlite` antigo na raiz do projeto (item 4): ele continua **sem criptografia**. Depois de conferir que os dados aparecem no app, apague-o.
+
+   **Para quem desenvolve:** o Sequelize usa o driver [`src/server/database/sqliteDriver.js`](./src/server/database/sqliteDriver.js), que imita a interface do `sqlite3` por cima do `better-sqlite3-multiple-ciphers` (`dialectModule`). A chave é criada e lida por [`encryptionKey.js`](./src/server/database/encryptionKey.js) com o `safeStorage` do Electron, e a migração dos bancos antigos fica em [`encryption.js`](./src/server/database/encryption.js). Para abrir um banco do app fora dele, use o mesmo driver e `PRAGMA key` com a chave; ferramentas comuns de SQLite não abrem o arquivo. O comando `node-gyp` de [`scripts/node-gyp-prebuilt`](./scripts/node-gyp-prebuilt/index.js), com o `.npmrc`, contorna um bug do npm ([npm/cli#9837](https://github.com/npm/cli/issues/9837)) que, sem ele, tentaria compilar a biblioteca e faria o `npm install` falhar no Windows.
 
 ---
 
@@ -109,7 +116,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 - Importação de dados via CSV
 - Exportação de relatórios em PDF e CSV
 - Backup e restauração dos dados pela tela
-- Armazenamento local seguro (offline)
+- Armazenamento local criptografado (offline)
 
 ---
 
@@ -120,7 +127,7 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 ### 🖥 Desktop e Backend
 - **Electron** – Empacotamento da aplicação como software desktop
 - **Sequelize** – ORM para manipulação do banco de dados
-- **SQLite3** – Banco de dados local
+- **SQLite com criptografia** ([better-sqlite3-multiple-ciphers](https://github.com/m4heshd/better-sqlite3-multiple-ciphers)) – Banco de dados local, criptografado
 
 ### 🎨 Frontend
 - **React** – Construção da interface
@@ -156,11 +163,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Confere que o banco antigo foi criptografado na primeira abertura (com as cópias de segurança), que o banco novo já nasce criptografado e que, sem a chave, o arquivo não abre. Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`109 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`116 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---
