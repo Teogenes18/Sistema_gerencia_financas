@@ -19,5 +19,6 @@ contextBridge.exposeInMainWorld('api', {
   updateTransactionStatus: (id, status) => ipcRenderer.invoke('updateTransactionStatus', { id, status }),
   deleteTransaction: (id) => ipcRenderer.invoke('delete-transaction', { id }),
   validateImportFile: (transactions) => ipcRenderer.invoke('validateImportFile', transactions),
-  importTransactions: (transactions, bankId) => ipcRenderer.invoke('importTransactions', { transactions, bankId })
+  checkImportDuplicates: (transactions, bankId) => ipcRenderer.invoke('checkImportDuplicates', { transactions, bankId }),
+  importTransactions: (transactions, bankId, options) => ipcRenderer.invoke('importTransactions', { transactions, bankId, options })
 });

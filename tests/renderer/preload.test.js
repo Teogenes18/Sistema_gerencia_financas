@@ -39,14 +39,16 @@ describe('preload.js', () => {
     api.deleteTransaction('tx-1', 'ana@exemplo.com');
     api.updateTransaction('tx-1', { amount: 5 }, 'ana@exemplo.com');
     api.updateTransactionStatus('tx-1', 0, 'ana@exemplo.com');
-    api.importTransactions([{ x: 1 }], 'banco-1', 'ana@exemplo.com');
+    api.importTransactions([{ x: 1 }], 'banco-1', { importDuplicates: true }, 'ana@exemplo.com');
+    api.checkImportDuplicates([{ x: 1 }], 'banco-1', 'ana@exemplo.com');
 
     expect(invoked).toEqual([
       { channel: 'listTransactions', args: [] },
       { channel: 'delete-transaction', args: [{ id: 'tx-1' }] },
       { channel: 'updateTransaction', args: [{ id: 'tx-1', updates: { amount: 5 } }] },
       { channel: 'updateTransactionStatus', args: [{ id: 'tx-1', status: 0 }] },
-      { channel: 'importTransactions', args: [{ transactions: [{ x: 1 }], bankId: 'banco-1' }] }
+      { channel: 'importTransactions', args: [{ transactions: [{ x: 1 }], bankId: 'banco-1', options: { importDuplicates: true } }] },
+      { channel: 'checkImportDuplicates', args: [{ transactions: [{ x: 1 }], bankId: 'banco-1' }] }
     ]);
     expect(JSON.stringify(invoked)).not.toContain('ana@exemplo.com');
   });

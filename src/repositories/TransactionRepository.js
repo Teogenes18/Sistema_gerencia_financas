@@ -23,7 +23,11 @@ export class TransactionRepository {
     throw new Error('validateImportFile must be implemented by a platform repository.');
   }
 
-  async importTransactions(transactions, bankId) {
+  async checkImportDuplicates(transactions, bankId) {
+    throw new Error('checkImportDuplicates must be implemented by a platform repository.');
+  }
+
+  async importTransactions(transactions, bankId, options) {
     throw new Error('importTransactions must be implemented by a platform repository.');
   }
 }

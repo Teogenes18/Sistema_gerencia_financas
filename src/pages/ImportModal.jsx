@@ -21,23 +21,50 @@ import {
   TableRow,
   Paper,
   CircularProgress,
-  Stack
+  Stack,
+  FormControlLabel,
+  Checkbox
 } from '@mui/material';
 import { FileUpload } from '@mui/icons-material';
 import Papa from 'papaparse';
 import categoryService from '../services/CategoryService';
 import transactionService from '../services/TransactionService';
+import { IMPORT_MAX_ROWS, mapImportColumns, normalizeImportRow } from '../core/importing';
+import { formatDateBR } from '../core/statement';
+
+const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+// Campos que a pessoa pode corrigir na conciliação. Valor e data inválidos não
+// têm como ser adivinhados: a linha é recusada e aparece na lista de problemas.
+const FIXABLE = ['description', 'categoryId', 'transactionType'];
+
+/**
+ * Lê o arquivo como texto. Tenta UTF-8; se não for, usa Windows-1252, que é
+ * como o Excel em português salva "CSV (separado por vírgulas)". Sem isso, os
+ * acentos (e a coluna "Descrição") viravam caracteres estranhos.
+ */
+async function readCsvText(file) {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^﻿/, '');
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
 
 export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
   const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
   const [selectedBankId, setSelectedBankId] = useState('');
-  const [parsedData, setParsedData] = useState([]);
+  const [rows, setRows] = useState([]);
+  const [rejected, setRejected] = useState([]);
   const [message, setMessage] = useState('');
   const [messageSeverity, setMessageSeverity] = useState('info');
   const [isLoading, setIsLoading] = useState(false);
   const [importResults, setImportResults] = useState(null);
   const [categories, setCategories] = useState([]);
+  const [duplicates, setDuplicates] = useState([]);
+  const [importDuplicates, setImportDuplicates] = useState(false);
 
   const steps = ['Selecionar Arquivo', 'Revisar Dados', 'Conciliação', 'Selecionar Banco', 'Confirmar'];
 
@@ -56,167 +83,129 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
     loadCategories();
   }, [open]);
 
-  const limparTexto = (texto) => {
-    if (!texto) return '';
-    return String(texto).toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  };
-
-  const mapearColunas = (row) => {
-    const findColumn = (aliases) => {
-      return Object.keys(row).find(col => 
-        aliases.includes(limparTexto(col))
-      );
-    };
-
-    const colAmount = findColumn(['amount', 'valor', 'value']);
-    const colDescription = findColumn(['description', 'descricao', 'descri', 'desc']);
-    const colType = findColumn(['transactiontype', 'tipo', 'type', 'tipotransa']);
-    const colDate = findColumn(['occurredon', 'data', 'date', 'dataocorrencia']);
-    const colCategory = findColumn(['categoryid', 'categoria', 'category']);
-
-    return {
-      amount: row[colAmount] || '',
-      description: row[colDescription] || '',
-      transactionType: row[colType] || '',
-      occurredOn: row[colDate] || '',
-      categoryId: row[colCategory] || ''
-    };
-  };
-
-  const normalizarTipo = (tipo) => {
-    const t = limparTexto(tipo);
-    if (['receita', 'income', 'entrada', 'renda', 'ganho'].includes(t)) return 'receita';
-    if (['despesa', 'expense', 'saida', 'gasto', 'custo'].includes(t)) return 'despesa';
-    return t;
-  };
-
-  /**
-   * Converte o valor da coluna de categoria no UUID de uma categoria existente.
-   * Aceita o UUID ou o número antigo (1 a 8 nas categorias padrão, via legacyId).
-   * Valores desconhecidos viram '' e a linha fica pendente de conciliação.
-   */
-  const parseCategoryId = (value) => {
-    if (value === null || value === undefined) return '';
-    const text = String(value).trim();
-    if (!text) return '';
-    if (/^\d+$/.test(text)) {
-      const legacy = categories.find((c) => c.legacyId === Number(text));
-      return legacy ? legacy.id : '';
-    }
-    return categories.some((c) => c.id === text) ? text : '';
-  };
-
-  const isRowImportable = (row) => {
-    return Boolean(
-      row.amount &&
-      row.transactionType &&
-      row.occurredOn &&
-      String(row.description || '').trim() &&
-      parseCategoryId(row.categoryId)
-    );
-  };
-
-  const pendingRows = useMemo(
-    () => parsedData.filter((row) => !isRowImportable(row)),
-    [parsedData, categories]
+  // Cada linha é conferida pelas mesmas regras do back-end (src/core/importing.js).
+  const checked = useMemo(
+    () => rows.map((row) => ({ ...row, errors: normalizeImportRow(row, categories).errors })),
+    [rows, categories]
   );
+  const ready = checked.filter((row) => Object.keys(row.errors).length === 0);
+  const pending = checked.filter((row) => Object.keys(row.errors).length > 0);
+  const toImport = ready.map(({ errors, categoryText, ...row }) => row);
+  const duplicateSet = new Set(duplicates);
+  const newCount = importDuplicates ? toImport.length : toImport.length - duplicates.length;
 
-  const importableRowsCount = useMemo(
-    () => parsedData.filter((row) => isRowImportable(row)).length,
-    [parsedData, categories]
-  );
+  const reset = () => {
+    setStep(0);
+    setFile(null);
+    setSelectedBankId('');
+    setRows([]);
+    setRejected([]);
+    setMessage('');
+    setImportResults(null);
+    setDuplicates([]);
+    setImportDuplicates(false);
+  };
 
-  const handleFileSelect = (event) => {
+  const handleClose = () => {
+    reset();
+    onClose();
+  };
+
+  const handleFileSelect = async (event) => {
     const selectedFile = event.target.files?.[0];
+    event.target.value = '';
     if (!selectedFile) return;
 
-    if (!selectedFile.name.endsWith('.csv')) {
+    if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
       setMessage('❌ Por favor, selecione um arquivo CSV válido.');
       setMessageSeverity('error');
       return;
     }
 
-    setFile(selectedFile);
-    setMessage('');
-
-    Papa.parse(selectedFile, {
-      header: true,
-      skipEmptyLines: true,
-      dynamicTyping: false,
-      encoding: 'UTF-8',
-      complete: (results) => {
-        try {
-          if (!results.data || results.data.length === 0) {
-            setMessage('❌ Arquivo vazio.');
-            setMessageSeverity('error');
-            return;
-          }
-
-          const dadosMapeados = results.data
-            .map(row => {
-              const mapeado = mapearColunas(row);
-              return {
-                amount: mapeado.amount,
-                description: (mapeado.description || '').trim(),
-                transactionType: normalizarTipo(mapeado.transactionType),
-                occurredOn: mapeado.occurredOn,
-                categoryId: parseCategoryId(mapeado.categoryId)
-              };
-            })
-            .filter(row => row.amount && row.transactionType && row.occurredOn);
-
-          if (dadosMapeados.length === 0) {
-            setMessage(
-              '❌ Nenhuma linha válida encontrada.\n\n' +
-              'O arquivo deve conter as colunas:\n' +
-              '• Valor (amount, valor)\n' +
-              '• Tipo (transactionType, tipo) - "receita" ou "despesa"\n' +
-              '• Data (occurredOn, data) - formato YYYY-MM-DD\n\n' +
-              'Descrição e categoria podem vir vazias para conciliação antes de importar.'
-            );
-            setMessageSeverity('error');
-            return;
-          }
-
-          setParsedData(dadosMapeados);
-          setMessage(
-            `✅ ${dadosMapeados.length} transações encontradas no arquivo. ` +
-            `${dadosMapeados.filter((row) => !isRowImportable(row)).length} pendentes de conciliação.`
-          );
-          setMessageSeverity('success');
-          setStep(1);
-        } catch (error) {
-          setMessage('❌ Erro ao validar arquivo: ' + error.message);
-          setMessageSeverity('error');
-        }
-      },
-      error: (error) => {
-        setMessage('❌ Erro ao ler arquivo: ' + error.message);
+    try {
+      const text = await readCsvText(selectedFile);
+      const { data } = Papa.parse(text, { header: true, skipEmptyLines: 'greedy' });
+      if (!data || data.length === 0) {
+        setMessage('❌ Arquivo vazio.');
         setMessageSeverity('error');
+        return;
       }
-    });
+      if (data.length > IMPORT_MAX_ROWS) {
+        setMessage(`❌ O arquivo tem ${data.length} linhas; o máximo é ${IMPORT_MAX_ROWS}. Divida-o em partes menores.`);
+        setMessageSeverity('error');
+        return;
+      }
+
+      const accepted = [];
+      const refused = [];
+      data.forEach((record, index) => {
+        const line = index + 2; // a linha 1 é o cabeçalho
+        const mapped = mapImportColumns(record);
+        const { transaction, errors } = normalizeImportRow(mapped, categories);
+        const fatal = Object.entries(errors).filter(([field]) => !FIXABLE.includes(field));
+        if (fatal.length) {
+          refused.push({ line, reason: fatal.map(([, msg]) => msg).join(' '), text: Object.values(record).join(' | ') });
+        } else {
+          accepted.push({ ...transaction, line, categoryText: String(mapped.categoryId || '').trim() });
+        }
+      });
+
+      if (accepted.length === 0) {
+        setRejected(refused);
+        setMessage(
+          '❌ Nenhuma linha pôde ser lida.\n\n' +
+            'O arquivo precisa das colunas Data e Valor (em português ou inglês). ' +
+            'Datas como 15/02/2026 ou 2026-02-15; valores como 1.234,56 ou -50,00.'
+        );
+        setMessageSeverity('error');
+        return;
+      }
+
+      setFile(selectedFile);
+      setRows(accepted);
+      setRejected(refused);
+      const pendingCount = accepted.filter((row) => Object.keys(normalizeImportRow(row, categories).errors).length).length;
+      setMessage(
+        `✅ ${accepted.length} transações encontradas no arquivo. ${pendingCount} pendentes de conciliação.` +
+          (refused.length ? `\n⚠️ ${refused.length} linha(s) recusada(s) por valor ou data inválidos (veja abaixo).` : '')
+      );
+      setMessageSeverity(refused.length ? 'warning' : 'success');
+      setStep(1);
+    } catch (error) {
+      setMessage('❌ Erro ao ler arquivo: ' + error.message);
+      setMessageSeverity('error');
+    }
   };
 
-  const handleNext = () => {
+  // Antes do resumo, pergunta ao back-end quais linhas já existem.
+  const checkDuplicates = async () => {
+    setDuplicates([]);
+    setImportDuplicates(false);
+    if (toImport.length === 0) return;
+    try {
+      const result = await transactionService.checkImportDuplicates(toImport, selectedBankId || null);
+      if (result?.success) setDuplicates(result.duplicates || []);
+    } catch (error) {
+      console.error('Erro ao procurar transações repetidas:', error);
+    }
+  };
+
+  const handleNext = async () => {
     if (step === 1) {
       setStep(2);
     } else if (step === 2) {
-      const currentPending = pendingRows.length;
-      const currentImportable = importableRowsCount;
-
-      if (currentPending > 0) {
-        setMessage(
-          `⚠️ ${currentPending} transação(ões) pendentes de conciliação. ` +
-          `${currentImportable} pronta(s) para importação.`
-        );
+      if (pending.length > 0) {
+        setMessage(`⚠️ ${pending.length} transação(ões) pendentes de conciliação. ${ready.length} pronta(s) para importação.`);
         setMessageSeverity('warning');
       } else {
-        setMessage(`✅ Todas as transações foram conciliadas. ${currentImportable} pronta(s) para importação.`);
+        setMessage(`✅ Todas as transações foram conciliadas. ${ready.length} pronta(s) para importação.`);
         setMessageSeverity('success');
       }
-
       setStep(3);
     } else if (step === 3) {
+      setIsLoading(true);
+      await checkDuplicates();
+      setIsLoading(false);
       setStep(4);
     }
   };
@@ -226,37 +215,24 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
   };
 
   const handleImport = async () => {
-    const rowsToImport = parsedData
-      .filter((row) => isRowImportable(row))
-      .map((row) => ({
-        ...row,
-        description: String(row.description).trim(),
-        categoryId: parseCategoryId(row.categoryId)
-      }));
-
-    if (rowsToImport.length === 0) {
-      setMessage('❌ Nenhuma transação conciliada para importar. Preencha descrição e categoria na etapa de conciliação.');
+    if (toImport.length === 0) {
+      setMessage('❌ Nenhuma transação conciliada para importar. Preencha o que falta na etapa de conciliação.');
       setMessageSeverity('error');
       return;
     }
 
     setIsLoading(true);
     try {
-      const result = await transactionService.importTransactions(rowsToImport, selectedBankId || null);
+      const result = await transactionService.importTransactions(toImport, selectedBankId || null, { importDuplicates });
 
-      setImportResults(result.results);
-      setMessage(result.message);
-      setMessageSeverity(result.success ? 'success' : 'error');
+      setImportResults(result.results || null);
+      const details = result.results?.errors?.length ? `\n${result.results.errors.slice(0, 10).join('\n')}` : '';
+      const skipped = rows.length - toImport.length;
+      const notice = result.success && skipped > 0 ? `\n⚠️ ${skipped} transação(ões) não foram importadas por falta de conciliação.` : '';
+      setMessage(`${result.message}${details}${notice}`);
+      setMessageSeverity(result.success ? (notice ? 'warning' : 'success') : 'error');
 
       if (result.success) {
-        const skipped = parsedData.length - rowsToImport.length;
-        if (skipped > 0) {
-          setMessage(
-            `${result.message}\n⚠️ ${skipped} transação(ões) não foram importadas por falta de conciliação.`
-          );
-          setMessageSeverity('warning');
-        }
-
         setTimeout(() => {
           onImportSuccess?.();
           handleClose();
@@ -270,27 +246,11 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
     }
   };
 
-  const handleClose = () => {
-    setStep(0);
-    setFile(null);
-    setSelectedBankId('');
-    setParsedData([]);
-    setMessage('');
-    setImportResults(null);
-    onClose();
+  const handleConciliationFieldChange = (index, field, value) => {
+    setRows((prev) => prev.map((row, rowIndex) => (rowIndex === index ? { ...row, [field]: value } : row)));
   };
 
-  const handleConciliationFieldChange = (index, field, value) => {
-    setParsedData((prev) =>
-      prev.map((row, rowIndex) => {
-        if (rowIndex !== index) return row;
-        if (field === 'categoryId') {
-          return { ...row, categoryId: parseCategoryId(value) };
-        }
-        return { ...row, [field]: value };
-      })
-    );
-  };
+  const typeLabel = (type) => (type === 'receita' ? '📈 Receita' : type === 'despesa' ? '📉 Despesa' : '—');
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="md">
@@ -316,38 +276,32 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
               📄 Selecione um arquivo CSV
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              O arquivo deve ter as colunas em português ou inglês.
+              Colunas em português ou inglês, separadas por ponto e vírgula ou vírgula. Valores como 1.234,56 ou -50,00
+              (negativo é despesa); datas como 15/02/2026. A categoria pode vir pelo nome. O CSV exportado pelo
+              próprio app também pode ser importado.
             </Typography>
             <Paper variant="outlined" sx={{ p: 2, mb: 3, backgroundColor: '#f5f5f5' }}>
               <Typography variant="caption" component="div" sx={{ mb: 1, fontFamily: 'monospace' }}>
                 <strong>Exemplo de arquivo:</strong>
               </Typography>
               <code style={{ fontSize: '11px', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-{`valor,descrição,tipo,data
-1500.00,Salário,receita,2024-01-15
-50.00,Supermercado,despesa,2024-01-16
-200.00,Aluguel,despesa,2024-01-20`}
+{`Data;Descrição;Valor;Tipo;Categoria
+15/01/2026;Salário;1.500,00;receita;Salário
+16/01/2026;Supermercado;-50,90;;Alimentação
+20/01/2026;Aluguel;1.200,00;despesa;Aluguel`}
               </code>
             </Paper>
 
-            <Button
-              variant="contained"
-              component="label"
-              startIcon={<FileUpload />}
-              size="large"
-            >
+            <Button variant="contained" component="label" startIcon={<FileUpload />} size="large">
               Escolher Arquivo CSV
-              <input
-                hidden
-                accept=".csv"
-                type="file"
-                onChange={handleFileSelect}
-              />
+              <input hidden accept=".csv" type="file" onChange={handleFileSelect} />
             </Button>
           </Box>
         )}
 
-        {step === 1 && parsedData.length > 0 && (
+        {step === 0 && rejected.length > 0 && <RejectedLines rejected={rejected} />}
+
+        {step === 1 && rows.length > 0 && (
           <Box>
             <Typography variant="subtitle2" sx={{ mb: 2 }}>
               ✓ Primeiras transações encontradas:
@@ -363,21 +317,22 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {parsedData.slice(0, 5).map((row, idx) => (
-                    <TableRow key={idx}>
-                      <TableCell>{row.occurredOn}</TableCell>
+                  {rows.slice(0, 5).map((row) => (
+                    <TableRow key={row.line}>
+                      <TableCell>{formatDateBR(row.occurredOn)}</TableCell>
                       <TableCell>{row.description || '—'}</TableCell>
                       <TableCell>
                         <strong style={{ color: row.transactionType === 'receita' ? '#2e7d32' : '#d32f2f' }}>
-                          {row.transactionType === 'receita' ? '📈 Receita' : '📉 Despesa'}
+                          {typeLabel(row.transactionType)}
                         </strong>
                       </TableCell>
-                      <TableCell align="right">{row.amount}</TableCell>
+                      <TableCell align="right">{currency.format(row.amount)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </TableContainer>
+            {rejected.length > 0 && <RejectedLines rejected={rejected} />}
           </Box>
         )}
 
@@ -386,13 +341,13 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
             <Typography variant="subtitle2" sx={{ mb: 2 }}>
               🧩 Conciliação de pendências
             </Typography>
-            {pendingRows.length === 0 ? (
+            {pending.length === 0 ? (
               <Alert severity="success" sx={{ mb: 2 }}>
-                Todas as transações já estão conciliadas. Você ainda pode editar descrição e categoria antes de prosseguir.
+                Todas as transações já estão conciliadas. Você ainda pode editar descrição, tipo e categoria antes de prosseguir.
               </Alert>
             ) : (
               <Alert severity="warning" sx={{ mb: 2 }}>
-                {pendingRows.length} transação(ões) com descrição ou categoria faltando. Só as conciliadas serão importadas.
+                {pending.length} transação(ões) com descrição, tipo ou categoria faltando. Só as conciliadas serão importadas.
               </Alert>
             )}
             <TableContainer component={Paper} variant="outlined">
@@ -407,27 +362,46 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {parsedData.map((row, idx) => (
-                    <TableRow key={idx}>
-                      <TableCell>{row.occurredOn}</TableCell>
-                      <TableCell>{row.transactionType === 'receita' ? '📈 Receita' : '📉 Despesa'}</TableCell>
-                      <TableCell align="right">{row.amount}</TableCell>
-                      <TableCell sx={{ minWidth: 220 }}>
+                  {checked.map((row, idx) => (
+                    <TableRow key={row.line}>
+                      <TableCell>{formatDateBR(row.occurredOn)}</TableCell>
+                      <TableCell sx={{ minWidth: 140 }}>
+                        <TextField
+                          size="small"
+                          select
+                          fullWidth
+                          value={row.transactionType || ''}
+                          onChange={(e) => handleConciliationFieldChange(idx, 'transactionType', e.target.value)}
+                          error={Boolean(row.errors.transactionType)}
+                          SelectProps={{ inputProps: { 'aria-label': `Tipo da linha ${row.line}` } }}
+                        >
+                          <MenuItem value="">Selecione</MenuItem>
+                          <MenuItem value="receita">📈 Receita</MenuItem>
+                          <MenuItem value="despesa">📉 Despesa</MenuItem>
+                        </TextField>
+                      </TableCell>
+                      <TableCell align="right">{currency.format(row.amount)}</TableCell>
+                      <TableCell sx={{ minWidth: 200 }}>
                         <TextField
                           size="small"
                           fullWidth
                           value={row.description || ''}
                           onChange={(e) => handleConciliationFieldChange(idx, 'description', e.target.value)}
                           placeholder="Descrição obrigatória"
+                          error={Boolean(row.errors.description)}
+                          inputProps={{ 'aria-label': `Descrição da linha ${row.line}` }}
                         />
                       </TableCell>
-                      <TableCell sx={{ minWidth: 220 }}>
+                      <TableCell sx={{ minWidth: 200 }}>
                         <TextField
                           size="small"
                           select
                           fullWidth
                           value={row.categoryId || ''}
                           onChange={(e) => handleConciliationFieldChange(idx, 'categoryId', e.target.value)}
+                          error={Boolean(row.errors.categoryId)}
+                          helperText={!row.categoryId && row.categoryText ? `"${row.categoryText}" não existe` : ''}
+                          SelectProps={{ inputProps: { 'aria-label': `Categoria da linha ${row.line}` } }}
                         >
                           <MenuItem value="">Selecione uma categoria</MenuItem>
                           {categories.map((category) => (
@@ -482,18 +456,54 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
                   📄 <strong>Arquivo:</strong> {file?.name}
                 </Typography>
                 <Typography variant="body2">
-                  📊 <strong>Total no arquivo:</strong> {parsedData.length}
+                  📊 <strong>Lidas do arquivo:</strong> {rows.length + rejected.length}
                 </Typography>
                 <Typography variant="body2">
-                  ✅ <strong>Prontas para importar:</strong> {importableRowsCount}
+                  ✅ <strong>Serão importadas:</strong> {newCount}
                 </Typography>
+                {duplicates.length > 0 && (
+                  <Typography variant="body2">
+                    🔁 <strong>Já existem no app:</strong> {duplicates.length}
+                  </Typography>
+                )}
                 <Typography variant="body2">
-                  ⚠️ <strong>Não conciliadas (não serão importadas):</strong> {parsedData.length - importableRowsCount}
+                  ⚠️ <strong>Não conciliadas (não serão importadas):</strong> {pending.length}
                 </Typography>
+                {rejected.length > 0 && (
+                  <Typography variant="body2">
+                    ❌ <strong>Recusadas (valor ou data inválidos):</strong> {rejected.length}
+                  </Typography>
+                )}
                 <Typography variant="body2">
-                  🏦 <strong>Banco:</strong> {selectedBankId ? banks?.find(b => b.id === selectedBankId)?.name : 'Nenhum'}
+                  🏦 <strong>Banco:</strong> {selectedBankId ? banks?.find((b) => b.id === selectedBankId)?.name : 'Nenhum'}
                 </Typography>
               </Paper>
+
+              {duplicates.length > 0 && (
+                <Alert severity="info">
+                  <Typography variant="body2" gutterBottom>
+                    {duplicates.length} transação(ões) já existe(m) no app, com a mesma data, valor, tipo, banco e descrição,
+                    e {duplicates.length === 1 ? 'será ignorada' : 'serão ignoradas'} para não duplicar o extrato:
+                  </Typography>
+                  <Box component="ul" sx={{ m: 0, pl: 3 }}>
+                    {toImport
+                      .filter((_, index) => duplicateSet.has(index))
+                      .slice(0, 5)
+                      .map((row) => (
+                        <li key={row.line}>
+                          <Typography variant="body2">
+                            {formatDateBR(row.occurredOn)} · {row.description} · {currency.format(row.amount)}
+                          </Typography>
+                        </li>
+                      ))}
+                  </Box>
+                  <FormControlLabel
+                    control={<Checkbox checked={importDuplicates} onChange={(e) => setImportDuplicates(e.target.checked)} />}
+                    label="Importar mesmo assim (são transações diferentes)"
+                  />
+                </Alert>
+              )}
+
               {isLoading && (
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
                   <CircularProgress size={24} />
@@ -503,30 +513,41 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
             </Stack>
           </Box>
         )}
-
       </DialogContent>
       <DialogActions>
-        <Button onClick={handleClose}>
-          {step === 4 && importResults ? 'Fechar' : 'Cancelar'}
-        </Button>
-        {step > 0 && step < 4 && (
-          <Button onClick={handleBack}>Voltar</Button>
-        )}
+        <Button onClick={handleClose}>{step === 4 && importResults ? 'Fechar' : 'Cancelar'}</Button>
+        {step > 0 && step < 4 && <Button onClick={handleBack}>Voltar</Button>}
         {step < 4 && (
-          <Button onClick={handleNext} variant="contained" disabled={step === 0 && !file}>
+          <Button onClick={handleNext} variant="contained" disabled={(step === 0 && !file) || isLoading}>
             Próximo
           </Button>
         )}
         {step === 4 && (
-          <Button 
-            onClick={handleImport} 
-            variant="contained" 
-            disabled={isLoading || importableRowsCount === 0}
-          >
+          <Button onClick={handleImport} variant="contained" disabled={isLoading || newCount === 0}>
             {isLoading ? '⏳ Importando...' : '✓ Importar'}
           </Button>
         )}
       </DialogActions>
     </Dialog>
+  );
+}
+
+function RejectedLines({ rejected }) {
+  return (
+    <Alert severity="warning" sx={{ mt: 2, textAlign: 'left' }}>
+      <Typography variant="body2" gutterBottom>
+        {rejected.length} linha(s) do arquivo não puderam ser lidas e não serão importadas:
+      </Typography>
+      <Box component="ul" sx={{ m: 0, pl: 3 }}>
+        {rejected.slice(0, 10).map((item) => (
+          <li key={item.line}>
+            <Typography variant="body2">
+              Linha {item.line}: {item.reason} <span style={{ color: '#666' }}>({item.text.slice(0, 60)})</span>
+            </Typography>
+          </li>
+        ))}
+      </Box>
+      {rejected.length > 10 && <Typography variant="body2">… e mais {rejected.length - 10}.</Typography>}
+    </Alert>
   );
 }
