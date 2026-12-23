@@ -35,17 +35,12 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { useAuth } from '../context/AuthContext';
 import categoryService from '../services/CategoryService';
+import { expensesByCategory, sumValues, dailyTotals, cumulativeTotals } from '../core/reports';
 
 const COLORS = [
   '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
   '#FF9F40', '#FF6384', '#C9CBCF', '#4BC0C0', '#FF6384'
 ];
-
-const parseDateToLocal = (dateStr) => {
-  const [y, m, d] = (dateStr || '').split('-').map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d);
-};
 
 const formatDate = (dateObj) => {
   const year = dateObj.getFullYear();
@@ -100,112 +95,13 @@ export default function Charts() {
     }
   };
 
-  const pieChartData = useMemo(() => {
-    if (!startDate || !endDate) return [];
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) return [];
-
-    const filtered = transactions.filter((t) => {
-      const txDate = new Date(t.occurredOn);
-      if (isNaN(txDate.getTime())) return false;
-      return txDate >= start && txDate <= end && t.transactionType === 'despesa' && t.status === 1;
-    });
-
-    const byCategory = {};
-    filtered.forEach((t) => {
-      const catName = t.category?.name || 'Sem categoria';
-      const amt = Number(t.amount) || 0;
-      byCategory[catName] = (byCategory[catName] || 0) + amt;
-    });
-
-    return Object.entries(byCategory).map(([name, value]) => ({
-      name,
-      value: parseFloat((Number(value) || 0).toFixed(2))
-    }));
-  }, [transactions, startDate, endDate]);
-
-  const totalExpenses = useMemo(() => {
-    return pieChartData.reduce((sum, item) => sum + item.value, 0);
-  }, [pieChartData]);
-
-  const barChartData = useMemo(() => {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-
-    const filtered = transactions.filter((t) => {
-      const txDate = new Date(t.occurredOn);
-      return txDate >= start && txDate <= end && t.status === 1;
-    });
-
-    const grouped = {};
-    filtered.forEach(t => {
-      const date = t.occurredOn;
-      if (!grouped[date]) {
-        grouped[date] = { date, receita: 0, despesa: 0 };
-      }
-      if (t.transactionType === 'receita') {
-        grouped[date].receita += Number(t.amount);
-      } else {
-        grouped[date].despesa += Number(t.amount);
-      }
-    });
-
-    return Object.values(grouped)
-      .sort((a, b) => new Date(a.date) - new Date(b.date))
-      .map(item => ({
-        ...item,
-        receita: parseFloat(item.receita.toFixed(2)),
-        despesa: parseFloat(item.despesa.toFixed(2))
-      }));
-  }, [transactions, startDate, endDate]);
-
-  const lineChartData = useMemo(() => {
-    const start = parseDateToLocal(startDate);
-    const end = parseDateToLocal(endDate);
-    if (!start || !end || start > end) return [];
-
-    const validTx = transactions
-      .filter((t) => t.status === 1 && t.occurredOn)
-      .map((t) => ({ ...t, txDate: parseDateToLocal(t.occurredOn) }))
-      .filter((t) => t.txDate && t.txDate <= end)
-      .sort((a, b) => a.txDate - b.txDate);
-
-    let cumulReceita = validTx
-      .filter((t) => t.txDate < start && t.transactionType === 'receita')
-      .reduce((s, t) => s + Number(t.amount), 0);
-    let cumulDespesa = validTx
-      .filter((t) => t.txDate < start && t.transactionType === 'despesa')
-      .reduce((s, t) => s + Number(t.amount), 0);
-
-    const data = [];
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const day = new Date(d);
-      const dayStr = formatDate(day);
-
-      const daily = validTx.filter(
-        (t) => formatDate(t.txDate) === dayStr
-      );
-
-      const dailyReceita = daily
-        .filter((t) => t.transactionType === 'receita')
-        .reduce((s, t) => s + Number(t.amount), 0);
-      const dailyDespesa = daily
-        .filter((t) => t.transactionType === 'despesa')
-        .reduce((s, t) => s + Number(t.amount), 0);
-
-      cumulReceita += dailyReceita;
-      cumulDespesa += dailyDespesa;
-
-      data.push({
-        date: dayStr,
-        receita: parseFloat(cumulReceita.toFixed(2)),
-        despesa: parseFloat(cumulDespesa.toFixed(2))
-      });
-    }
-
-    return data;
-  }, [transactions, startDate, endDate]);
+  // Dados dos gráficos calculados pelo core compartilhado (src/core/reports.js):
+  // somas em centavos e datas comparadas como texto AAAA-MM-DD, sem fuso horário.
+  const period = useMemo(() => ({ start: startDate, end: endDate }), [startDate, endDate]);
+  const pieChartData = useMemo(() => expensesByCategory(transactions, period), [transactions, period]);
+  const totalExpenses = useMemo(() => sumValues(pieChartData), [pieChartData]);
+  const barChartData = useMemo(() => dailyTotals(transactions, period), [transactions, period]);
+  const lineChartData = useMemo(() => cumulativeTotals(transactions, period), [transactions, period]);
 
   const currencyFormatter = new Intl.NumberFormat('pt-BR', {
     style: 'currency',

@@ -61,15 +61,44 @@ describe('addTransaction', () => {
     await expect(transactionController.addTransaction(null, txPayload())).rejects.toThrow(/Faça login/);
   });
 
-  // BUG conhecido (auditoria): o back-end não valida tipo nem valor; só a tela valida.
-  it.fails('rejeita tipo de transação inválido', async () => {
+  // Eram bugs conhecidos (it.fails) até o back-end passar a validar com o core (etapa 1.8).
+  it('rejeita tipo de transação inválido', async () => {
     const result = await transactionController.addTransaction(ana, txPayload({ transactionType: 'xyz' }));
-    expect(result.success).toBe(false);
+    expect(result).toMatchObject({ success: false, message: expect.stringMatching(/Tipo de transação inválido/) });
   });
 
-  it.fails('rejeita valor negativo ou zero', async () => {
-    const result = await transactionController.addTransaction(ana, txPayload({ amount: -10 }));
+  it.each([
+    ['negativo', -10],
+    ['zero', 0],
+    ['não numérico', 'abc']
+  ])('rejeita valor %s', async (_caso, amount) => {
+    const result = await transactionController.addTransaction(ana, txPayload({ amount }));
     expect(result.success).toBe(false);
+    expect(result.errors).toHaveProperty('amount');
+  });
+
+  it.each([
+    ['inexistente', '2026-02-30'],
+    ['no formato brasileiro', '10/01/2026']
+  ])('rejeita data %s', async (_caso, occurredOn) => {
+    const result = await transactionController.addTransaction(ana, txPayload({ occurredOn }));
+    expect(result.success).toBe(false);
+    expect(result.errors).toHaveProperty('occurredOn');
+  });
+
+  it('rejeita descrição vazia em vez de falhar no banco', async () => {
+    const result = await transactionController.addTransaction(ana, txPayload({ description: '   ' }));
+    expect(result).toMatchObject({ success: false, message: 'A descrição é obrigatória.' });
+  });
+
+  it('grava a descrição sem espaços nas pontas', async () => {
+    const result = await transactionController.addTransaction(ana, txPayload({ description: '  Feira  ' }));
+    expect(result.transaction.description).toBe('Feira');
+  });
+
+  it('nada é gravado quando a validação recusa', async () => {
+    await transactionController.addTransaction(ana, txPayload({ amount: -1 }));
+    expect(await transactionController.listTransactions(ana)).toHaveLength(0);
   });
 });
 
@@ -191,6 +220,19 @@ describe('updateTransaction', () => {
 
     const [tx] = await transactionController.listTransactions(ana);
     expect(tx).toMatchObject({ description: 'Só a descrição', amount: 50, occurredOn: '2026-01-10' });
+  });
+
+  it.each([
+    ['valor negativo', { amount: -5 }, 'amount'],
+    ['data inexistente', { occurredOn: '2026-02-30' }, 'occurredOn'],
+    ['descrição só com espaços', { description: '   ' }, 'description']
+  ])('na edição, rejeita %s e não altera nada', async (_caso, updates, field) => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
+
+    const result = await transactionController.updateTransaction(ana, transaction.id, updates);
+    expect(result.success).toBe(false);
+    expect(result.errors).toHaveProperty(field);
+    expect((await transactionController.listTransactions(ana))[0]).toMatchObject({ amount: 50, occurredOn: '2026-01-10', description: 'Mercado' });
   });
 
   it('não altera transação de outro usuário', async () => {

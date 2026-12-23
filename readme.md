@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **138 testes aprovados e 5 falhas esperadas** (veja [Testes](#-testes)).
+   O resultado esperado é **188 testes aprovados e 3 falhas esperadas** (veja [Testes](#-testes)).
 
    Para testar a interface (abre o app e clica nos botões sozinho, com dados temporários):
    ```bash
@@ -51,6 +51,14 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - As 8 categorias padrão têm **UUIDs fixos**, iguais em todos os aparelhos ([migração 0005](./src/server/database/migrations/0005-uuid-e-exclusao-logica.js)). O número antigo fica em `categories.legacyId` e é aceito na importação.
    - **Exclusão lógica:** `destroy()` em bancos, transações e categorias preenche `deletedAt` em vez de apagar a linha, e as consultas normais já ignoram os registros excluídos. Para apagar de verdade (ex.: exclusão de conta), use `destroy({ force: true })`.
    - A lista de transações desempata as do mesmo dia por `createdAt` (a lançada por último vem primeiro).
+9. **O back-end agora valida as transações.** Tipo, valor, data, descrição e categoria são conferidos antes de gravar; uma transação inválida é recusada com o motivo, que aparece na tela. Saldos e gráficos passaram a ser somados em centavos (sem diferença visível na tela).
+
+   **Para quem desenvolve:** existe um **core compartilhado** em [`src/core/`](./src/core), com as regras de negócio em JavaScript puro, usado pelo back-end e pelas telas (e, no futuro, pelas versões web e mobile):
+   - [`validation.js`](./src/core/validation.js): `validateTransaction` e `isValidDate`. **O back-end é quem decide**; a validação dos formulários é só conforto para quem digita.
+   - [`balance.js`](./src/core/balance.js): saldo de cada banco e saldo total.
+   - [`reports.js`](./src/core/reports.js): dados dos gráficos (despesas por categoria, totais diários e acumulados).
+   - [`money.js`](./src/core/money.js): `toCents`/`fromCents` (`src/server/money.js` continua funcionando).
+   - **Regra:** nada em `src/core/` pode depender de Node (`fs`, `path`...), do Electron, do Sequelize ou do navegador. Some dinheiro sempre em centavos, convertendo para reais só no fim.
 
 ---
 
@@ -97,7 +105,7 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 
 ## 🧪 Testes
 
-Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (usuários, bancos, categorias, transações e importação). Eles usam um banco SQLite temporário em memória, então **não alteram o seu `finance.sqlite`**.
+Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (usuários, bancos, categorias, transações, importação e migrações do banco) e do core compartilhado (validação, saldos e gráficos). Eles usam um banco SQLite temporário em memória, então **não alteram o seu `finance.sqlite`**.
 
 | Comando | O que faz |
 |---|---|
@@ -115,7 +123,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`50 verificações ok, 0 falha(s)`**.
+- O resultado esperado termina com **`54 verificações ok, 0 falha(s)`**.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---

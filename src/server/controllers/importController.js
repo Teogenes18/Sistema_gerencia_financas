@@ -1,6 +1,7 @@
 const { Transaction, Bank, Category } = require('../models');
 const { toCents } = require('../money');
 const { assertSession } = require('../session');
+const { isValidDate } = require('../../core/validation');
 
 /**
  * Aceita a categoria pelo UUID ou pelo número antigo (1 a 8 nas categorias padrão),
@@ -85,8 +86,8 @@ async function importTransactions(session, transactions, selectedBankId) {
           continue;
         }
 
-        const dataRegex = /^\d{4}-\d{2}-\d{2}$/;
-        if (!dataRegex.test(tx.occurredOn)) {
+        // Formato AAAA-MM-DD e data que existe no calendário (recusa 2026-02-30).
+        if (!isValidDate(tx.occurredOn)) {
           results.errors.push(`Linha ${i + 1}: Data em formato inválido (use YYYY-MM-DD)`);
           results.failed++;
           continue;

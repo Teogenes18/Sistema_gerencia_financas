@@ -45,6 +45,7 @@ import 'jspdf-autotable';
 import React from 'react';
 import ImportModal from '../pages/ImportModal';
 import categoryService from '../services/CategoryService';
+import { totalBalance } from '../core/balance';
 
 export default function Home() {
   const { user, logout } = useAuth();
@@ -100,23 +101,8 @@ export default function Home() {
     currency: 'BRL'
   }), []);
 
-  const balance = useMemo(() => {
-    let transactionBalance = transactions.reduce((total, tx) => {
-      if (typeof tx.status !== 'undefined' && Number(tx.status) !== 1) return total;
-      if (tx.bank && !tx.bank.isActive) return total;
-
-      const amount = Number(tx.amount) || 0;
-      const signal = tx.transactionType === 'receita' ? 1 : -1;
-      return total + amount * signal;
-    }, 0);
-
-    let bankBalance = banks.reduce((total, bank) => {
-      if (!bank.isActive) return total;
-      return total + (Number(bank.balance) || 0);
-    }, 0);
-
-    return transactionBalance + bankBalance;
-  }, [transactions, banks]);
+  // Saldo calculado em centavos pelo core compartilhado (src/core/balance.js).
+  const balance = useMemo(() => totalBalance(banks, transactions), [transactions, banks]);
 
   const loadTransactions = useCallback(async () => {
     if (!user?.id) return;
@@ -158,7 +144,7 @@ export default function Home() {
 
   const onSubmit = async (data) => {
     try {
-      await window.api.addTransaction({
+      const result = await window.api.addTransaction({
         transactionType: data.tipo,
         amount: parseFloat(data.valor),
         occurredOn: data.data,
@@ -168,6 +154,12 @@ export default function Home() {
         status: parseInt(data.status, 10),
         userEmail: user.id
       });
+
+      // O back-end valida e pode recusar; nesse caso, a janela fica aberta com o motivo.
+      if (!result?.success) {
+        alert(result?.message || 'Não foi possível salvar a transação.');
+        return;
+      }
 
       reset();
       setIsModalOpen(false);
@@ -233,13 +225,18 @@ export default function Home() {
 
   const onEditSubmit = async (data) => {
     try {
-      await window.api.updateTransaction(editingTransaction.id, user.id, {
+      const result = await window.api.updateTransaction(editingTransaction.id, user.id, {
         description: data.descricao.trim(),
         amount: parseFloat(data.valor),
         occurredOn: data.data,
         categoryId: data.categoryId,
         bankId: data.bankId || null
       });
+
+      if (!result?.success) {
+        alert(result?.message || 'Não foi possível atualizar a transação.');
+        return;
+      }
 
       closeEditModal();
       loadTransactions();

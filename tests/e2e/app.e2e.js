@@ -224,6 +224,20 @@ async function runScenario(scenario, dbPath) {
     await page.getByText(desc).waitFor({ state: 'detached' });
     r.ok('Excluir transação (com confirmação)');
 
+    // Validação no back-end: pulando os formulários e chamando a API das telas direto
+    // com dados inválidos, nada é gravado.
+    const invalida = await page.evaluate(() =>
+      window.api.addTransaction({
+        transactionType: 'xyz',
+        amount: -50,
+        occurredOn: '2026-02-30',
+        description: '',
+        categoryId: ''
+      })
+    );
+    r.check(invalida && invalida.success === false, 'Back-end recusa transação inválida enviada direto pela API', invalida && invalida.message);
+    await expectSaldo(saldoInicial, 'Transação inválida não altera o saldo');
+
     if (scenario === 'dados') {
       await page.getByRole('button', { name: 'Filtrar' }).click();
       await pick(dialog().getByRole('combobox').nth(1), 'Itaú');

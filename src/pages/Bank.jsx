@@ -24,6 +24,7 @@ import {
 import { ArrowBack, Savings, Add } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { bankService } from '../services/BankService';
+import { bankBalance } from '../core/balance';
 import React from 'react';
 
 export default function Bank() {
@@ -66,20 +67,8 @@ export default function Bank() {
     }
   };
 
-  const getBankCurrentBalance = (bank) => {
-    const initialBalance = Number(bank.balance) || 0;
-    
-    const bankTransactions = transactions.filter(
-      t => t.bankId === bank.id && Number(t.status) === 1
-    );
-
-    const totalTransactions = bankTransactions.reduce((acc, t) => {
-      const amount = Number(t.amount) || 0;
-      return t.transactionType === 'receita' ? acc + amount : acc - amount;
-    }, 0);
-
-    return initialBalance + totalTransactions;
-  };
+  // Saldo calculado em centavos pelo core compartilhado (src/core/balance.js).
+  const getBankCurrentBalance = (bank) => bankBalance(bank, transactions);
 
   const handleToggleStatus = async (id) => {
     try {

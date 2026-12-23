@@ -129,6 +129,12 @@ describe('importTransactions', () => {
     expect(byDesc).toEqual({ 'por número': 'Alimentação', 'por UUID': 'Lazer' });
   });
 
+  it('recusa datas que não existem no calendário', async () => {
+    const result = await importController.importTransactions(ANA, [row({ occurredOn: '2026-02-30' })]);
+    expect(result.results.imported).toBe(0);
+    expect(result.results.errors[0]).toMatch(/^Linha 1: Data em formato inválido/);
+  });
+
   it('corta descrições maiores que 255 caracteres', async () => {
     await importController.importTransactions(ANA, [row({ description: 'x'.repeat(300) })]);
     const [tx] = await transactionController.listTransactions(ANA);
