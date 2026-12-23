@@ -165,7 +165,8 @@ function createBackupRules(store) {
    * - Antes, o armazenamento guarda uma cópia de segurança (no desktop, uma cópia
    *   completa do banco em data/backups/finance-antes-restaurar-*.sqlite).
    * - As categorias próprias, os bancos e as transações da conta são trocados
-   *   pelos do backup de uma vez só.
+   *   pelos do backup de uma vez só. Os antigos são excluídos logicamente, para
+   *   que a exclusão chegue aos outros aparelhos quando houver sincronização.
    * - Os registros ganham identificadores novos (os vínculos entre eles são
    *   mantidos): assim, um backup restaurado em outra conta do mesmo aparelho
    *   nunca colide com os registros da conta original.

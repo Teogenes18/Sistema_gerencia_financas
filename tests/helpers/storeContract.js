@@ -280,6 +280,128 @@ export function describeStoreContract(name, { store: getStore, setup, reset }) {
       });
     });
 
+    describe('sync (pendências de envio)', () => {
+      const pendingIds = async (ws) => {
+        const pending = await store.sync.listPending(ws.workspaceId);
+        return Object.fromEntries(Object.entries(pending).map(([table, rows]) => [table, rows.map((r) => r.id).sort()]));
+      };
+      const pendingRow = async (ws, table, rowId) => (await store.sync.listPending(ws.workspaceId))[table].find((r) => r.id === rowId);
+      const confirm = async (ws, table, row, version) =>
+        store.sync.markSynced(ws.workspaceId, table, row.id, { localRevision: row.localRevision, version });
+
+      it('nada pendente num workspace novo; as categorias padrão nunca ficam pendentes', async () => {
+        expect(await store.sync.listPending(ana.workspaceId)).toEqual({ categories: [], banks: [], transactions: [] });
+      });
+
+      it('registro novo fica pendente, nunca enviado (version 0), com os campos completos', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        const row = await pendingRow(ana, 'banks', bank.id);
+        expect(isPlain(row)).toBe(true);
+        expect(row).toMatchObject({ id: bank.id, name: 'Banco', balanceCents: 1000, isActive: true, version: 0, localRevision: 1, deletedAt: null });
+        expect(row.syncedRevision).toBeLessThan(row.localRevision);
+      });
+
+      it('as leituras normais não mostram as colunas da sincronização', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        for (const row of [bank, await store.banks.find(ana.workspaceId, bank.id), ...(await store.banks.list(ana.workspaceId))]) {
+          expect(row).not.toHaveProperty('localRevision');
+          expect(row).not.toHaveProperty('syncedRevision');
+          expect(row).not.toHaveProperty('version');
+        }
+      });
+
+      it('markSynced tira da lista, guarda a versão e não mexe no updatedAt', async () => {
+        const tx = await store.transactions.insert(txRow(ana, defaultCategory.id));
+        const row = await pendingRow(ana, 'transactions', tx.id);
+        const updatedAt = (stored) => new Date(stored.updatedAt).getTime();
+        const before = updatedAt((await store.transactions.list(ana.workspaceId))[0]);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(await confirm(ana, 'transactions', row, 1)).toBe(1);
+        expect((await pendingIds(ana)).transactions).toEqual([]);
+        expect(updatedAt((await store.transactions.list(ana.workspaceId))[0])).toBe(before);
+
+        await store.transactions.update(ana.workspaceId, tx.id, { status: 0 });
+        const again = await pendingRow(ana, 'transactions', tx.id);
+        expect(again).toMatchObject({ version: 1, status: 0 });
+        expect(again.localRevision).toBeGreaterThan(row.localRevision);
+      });
+
+      it('alteração feita durante o envio continua pendente, já com a versão nova', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        const sent = await pendingRow(ana, 'banks', bank.id);
+        await store.banks.update(ana.workspaceId, bank.id, { name: 'Renomeado enquanto enviava' });
+        await confirm(ana, 'banks', sent, 1);
+
+        const row = await pendingRow(ana, 'banks', bank.id);
+        expect(row).toMatchObject({ name: 'Renomeado enquanto enviava', version: 1 });
+      });
+
+      it('confirmação repetida ou atrasada não esconde alteração nova', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        const first = await pendingRow(ana, 'banks', bank.id);
+        await confirm(ana, 'banks', first, 1);
+        await store.banks.update(ana.workspaceId, bank.id, { balanceCents: 5 });
+        const second = await pendingRow(ana, 'banks', bank.id);
+        await confirm(ana, 'banks', second, 2);
+        await confirm(ana, 'banks', first, 1); // chegou atrasada
+        expect((await pendingIds(ana)).banks).toEqual([]);
+      });
+
+      it('exclusão vira pendência com deletedAt (para chegar aos outros aparelhos)', async () => {
+        const tx = await store.transactions.insert(txRow(ana, defaultCategory.id));
+        await confirm(ana, 'transactions', await pendingRow(ana, 'transactions', tx.id), 1);
+        await store.transactions.remove(ana.workspaceId, tx.id);
+        const row = await pendingRow(ana, 'transactions', tx.id);
+        expect(row.deletedAt).not.toBeNull();
+        expect(row.version).toBe(1);
+      });
+
+      it('remover banco ou categoria deixa pendentes a exclusão e as transações movidas', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        const pets = await store.categories.insert({ id: id(), name: 'Pets', workspaceId: ana.workspaceId });
+        const tx = await store.transactions.insert(txRow(ana, pets.id, { bankId: bank.id }));
+        const pending = await store.sync.listPending(ana.workspaceId);
+        for (const [table, rows] of Object.entries(pending)) for (const row of rows) await confirm(ana, table, row, 1);
+
+        await store.banks.remove(ana.workspaceId, bank.id, { transactionsTo: null });
+        await store.categories.remove(ana.workspaceId, pets.id, { transactionsTo: defaultCategory.id });
+        expect(await pendingIds(ana)).toEqual({ categories: [pets.id], banks: [bank.id], transactions: [tx.id] });
+        expect(await pendingRow(ana, 'transactions', tx.id)).toMatchObject({ bankId: null, categoryId: defaultCategory.id });
+      });
+
+      it('replaceData deixa pendentes a exclusão dos antigos e os novos', async () => {
+        const old = await store.banks.insert(bankRow(ana, { name: 'Antigo' }));
+        await confirm(ana, 'banks', await pendingRow(ana, 'banks', old.id), 1);
+        const fresh = bankRow(ana, { name: 'Novo' });
+        await store.workspaces.replaceData(ana.workspaceId, { categories: [], banks: [fresh], transactions: [] });
+
+        const pending = await store.sync.listPending(ana.workspaceId);
+        expect(pending.banks.map((b) => [b.name, b.deletedAt !== null]).sort()).toEqual([['Antigo', true], ['Novo', false]]);
+      });
+
+      it('cada workspace só vê e confirma as próprias pendências', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        expect(await store.sync.listPending(bruno.workspaceId)).toEqual({ categories: [], banks: [], transactions: [] });
+        const row = await pendingRow(ana, 'banks', bank.id);
+        expect(await store.sync.markSynced(bruno.workspaceId, 'banks', bank.id, { localRevision: row.localRevision, version: 1 })).toBe(0);
+        expect((await pendingIds(ana)).banks).toEqual([bank.id]);
+      });
+
+      it('markSynced recusa tabela desconhecida e números inválidos', async () => {
+        await expect(store.sync.markSynced(ana.workspaceId, 'users', id(), { localRevision: 1, version: 1 })).rejects.toThrow();
+        await expect(store.sync.markSynced(ana.workspaceId, 'banks', id(), { localRevision: '1', version: 1 })).rejects.toThrow();
+      });
+
+      it('cursor: começa em 0 e é guardado por workspace', async () => {
+        expect(await store.sync.getCursor(ana.workspaceId)).toBe(0);
+        await store.sync.setCursor(ana.workspaceId, 42);
+        await store.sync.setCursor(ana.workspaceId, 57);
+        expect(await store.sync.getCursor(ana.workspaceId)).toBe(57);
+        expect(await store.sync.getCursor(bruno.workspaceId)).toBe(0);
+        await expect(store.sync.setCursor(ana.workspaceId, -1)).rejects.toThrow();
+      });
+    });
+
     it('schemaName devolve a versão do esquema', () => {
       expect(typeof store.schemaName()).toBe('string');
       expect(store.schemaName()).not.toBe('');

@@ -113,6 +113,8 @@ async function seedDatabase(dbPath) {
 }
 
 // O banco é criptografado: as leituras diretas usam a chave do app (obtida pelo cofre do Electron).
+// Com o mesmo nome, vem o registro ativo; o excluído só se não houver outro. A restauração de
+// backup exclui logicamente os antigos (para a sincronização), então pode haver os dois.
 let dbKey = null;
 
 function readTransaction(dbPath, description) {
@@ -120,7 +122,7 @@ function readTransaction(dbPath, description) {
   return new Promise((resolve, reject) => {
     const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY);
     if (dbKey) db.run(`PRAGMA key='${dbKey}'`);
-    db.get('SELECT id, description, status, amountCents, deletedAt, bankId, transactionType FROM transactions WHERE description = ?', [description], (err, row) => {
+    db.get('SELECT id, description, status, amountCents, deletedAt, bankId, transactionType FROM transactions WHERE description = ? ORDER BY deletedAt IS NOT NULL LIMIT 1', [description], (err, row) => {
       db.close();
       err ? reject(err) : resolve(row);
     });
@@ -132,7 +134,7 @@ function readAmountCents(dbPath, description) {
   return new Promise((resolve, reject) => {
     const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY);
     if (dbKey) db.run(`PRAGMA key='${dbKey}'`);
-    db.get('SELECT amountCents FROM transactions WHERE description = ?', [description], (err, row) => {
+    db.get('SELECT amountCents FROM transactions WHERE description = ? ORDER BY deletedAt IS NOT NULL LIMIT 1', [description], (err, row) => {
       db.close();
       err ? reject(err) : resolve(row && row.amountCents);
     });

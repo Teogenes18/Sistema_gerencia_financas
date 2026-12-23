@@ -27,7 +27,13 @@ const Bank = sequelize.define('Bank', {
     type: DataTypes.BOOLEAN,
     allowNull: false,
     defaultValue: true
-  }
+  },
+  // Sincronização (migração 0007): versão confirmada pela nuvem, alteração local e
+  // última alteração enviada. Pendente de envio quando localRevision > syncedRevision.
+  // Só o armazenamento (src/server/store) as lê; as regras e as telas não as veem.
+  version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  localRevision: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+  syncedRevision: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
 }, {
   tableName: 'banks',
   timestamps: true,
