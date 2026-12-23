@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **323 testes aprovados e 1 falha esperada** (veja [Testes](#-testes)).
+   O resultado esperado é **339 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -77,6 +77,9 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - **Tudo ou nada:** se alguma linha tiver problema, nada é gravado e a mensagem lista as linhas. Antes, metade do arquivo podia ficar gravada. Linhas com valor ou data ilegíveis aparecem logo na primeira etapa, com o número da linha.
 
    **Para quem desenvolve:** as regras estão em [`src/core/importing.js`](./src/core/importing.js), usadas pela tela (pré-visualização e conciliação) e pelo back-end (que decide). O novo canal `checkImportDuplicates` aponta as linhas repetidas, e `importTransactions` recebe `{ importDuplicates }`. Há um limite de 10000 linhas por arquivo.
+13. **A edição de transações ficou completa.** Na janela "Editar Transação" agora dá para mudar o **tipo** (receita ou despesa) e o **status** (efetuada ou pendente), e para **tirar o banco** da transação, com a opção "Nenhum (sem banco)". Antes, escolher nenhum banco era ignorado sem aviso. Um banco inativo continua aparecendo na edição da transação que já está nele.
+
+   **Para quem desenvolve:** `updateTransaction` altera **cada campo enviado** (diferente de `undefined`): `bankId: null` ou `''` tira o banco, e um campo obrigatório enviado vazio é recusado em vez de ignorado. Só os campos de uma lista fixa podem ser alterados (tipo, valor, data, descrição, categoria, banco e status); `workspaceId`, `userId` e `id` são ignorados. Categoria inexistente passa a ser recusada com "Categoria não encontrada." na criação e na edição, em vez de estourar como erro de chave estrangeira. O status também é validado quando é alterado sozinho.
 
    **Para quem desenvolve:** as regras do extrato estão em [`src/core/statement.js`](./src/core/statement.js) (período, ordem, totais e CSV), e a montagem dos arquivos em [`src/export/statementExport.js`](./src/export/statementExport.js). No `jspdf-autotable` 5, use `autoTable(doc, {...})`: só importar o pacote não cria mais `doc.autoTable`.
 
@@ -133,7 +136,7 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 | `npm run test:watch` | Executa os testes e repete automaticamente a cada alteração no código |
 | `npm run test:e2e` | Teste de interface: faz o build, abre o app e o usa sozinho |
 
-**Sobre as "falhas esperadas":** alguns bugs conhecidos estão documentados como testes marcados com `it.fails`. Eles falham de propósito e aparecem como *expected fail* no resultado, o que é normal. Quando um desses bugs for corrigido, o teste correspondente vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste.
+**Sobre as "falhas esperadas":** um bug conhecido pode ser documentado como um teste marcado com `it.fails`. Ele falha de propósito e aparece como *expected fail* no resultado, o que é normal. Quando o bug for corrigido, o teste vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste. Hoje não há nenhum: todos os bugs registrados assim na auditoria já foram corrigidos.
 
 **Rode os testes sempre por `npm test` ou `npm run test:watch`, e não com `npx vitest`.** No Windows, quando o terminal está numa pasta com a letra do disco minúscula (`d:\...`, como pode acontecer no terminal do VS Code), o Vitest carrega duas cópias de si mesmo e **todos** os arquivos falham com `Vitest failed to find the runner` ou `Cannot read properties of undefined (reading 'config')`, com o resultado `no tests`. É um bug conhecido do Vitest 4 e 5 ([vitest-dev/vitest#11872](https://github.com/vitest-dev/vitest/issues/11872)). Os scripts do `npm` iniciam o Vitest por [`scripts/vitest.mjs`](./scripts/vitest.mjs), que corrige o caminho antes. Argumentos continuam funcionando: `npm test -- tests/core` roda só aquela pasta.
 
@@ -143,7 +146,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`76 verificações ok, 0 falha(s)`**.
+- O resultado esperado termina com **`86 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---

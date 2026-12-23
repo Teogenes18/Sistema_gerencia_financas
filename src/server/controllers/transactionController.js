@@ -11,6 +11,14 @@ function toPublicTransaction(record) {
 }
 
 const BANK_NOT_FOUND = { success: false, message: 'Banco não encontrado.' };
+const CATEGORY_NOT_FOUND = { success: false, message: 'Categoria não encontrada.', errors: { categoryId: 'Categoria não encontrada.' } };
+
+// Antes, uma categoria inexistente só falhava na chave estrangeira do banco de dados,
+// e a tela recebia um erro genérico.
+const categoryExists = async (id) => Boolean(await Category.findByPk(id, { attributes: ['id'] }));
+
+// Campos que a edição pode alterar. workspaceId, userId e id nunca vêm das telas.
+const EDITABLE = ['transactionType', 'amount', 'occurredOn', 'description', 'categoryId', 'bankId', 'status'];
 
 /**
  * Todas as funções recebem a sessão ({ userId, workspaceId }) do processo principal.
@@ -36,6 +44,8 @@ async function addTransaction(session, tx) {
   if (!validation.valid) {
     return { success: false, message: validation.message, errors: validation.errors };
   }
+
+  if (!(await categoryExists(tx.categoryId))) return CATEGORY_NOT_FOUND;
 
   const bankId = tx.bankId === undefined || tx.bankId === '' ? null : tx.bankId;
   if (bankId !== null && !(await findOwnBank(session, bankId))) {
@@ -96,6 +106,10 @@ async function deleteTransaction(session, id) {
 
 async function updateTransactionStatus(session, id, newStatus) {
   assertSession(session);
+  const validation = validateTransaction({ status: newStatus }, { partial: true });
+  if (!validation.valid) {
+    return { success: false, message: validation.message, errors: validation.errors };
+  }
   try {
     const [updated] = await Transaction.update(
       { status: newStatus },
@@ -108,34 +122,40 @@ async function updateTransactionStatus(session, id, newStatus) {
   }
 }
 
+/**
+ * Edita uma transação. Cada campo enviado (diferente de undefined) é alterado;
+ * os demais ficam como estão.
+ *
+ * - bankId null ou '' tira o banco da transação. Antes, `bankId || undefined`
+ *   transformava o null em "não mexer", e não havia como desvincular o banco.
+ * - Tipo e status também podem ser alterados.
+ * - Campo obrigatório enviado vazio é recusado (antes era ignorado sem aviso).
+ */
 async function updateTransaction(session, id, updates) {
   assertSession(session);
+  const input = updates || {};
+  const fields = EDITABLE.filter((field) => input[field] !== undefined);
+  if (fields.length === 0) {
+    return { success: false, message: 'Nada para atualizar.' };
+  }
+
+  const changes = Object.fromEntries(fields.map((field) => [field, input[field]]));
+  if ('bankId' in changes && changes.bankId === '') changes.bankId = null;
+  if ('description' in changes && typeof changes.description === 'string') changes.description = changes.description.trim();
+
+  const { bankId, ...toValidate } = changes;
+  const validation = validateTransaction(toValidate, { partial: true });
+  if (!validation.valid) {
+    return { success: false, message: validation.message, errors: validation.errors };
+  }
+
   try {
-    // Valida só os campos enviados. (Campos vazios continuam sendo ignorados abaixo.)
-    const validation = validateTransaction(
-      {
-        ...(updates.amount !== undefined ? { amount: updates.amount } : {}),
-        ...(updates.occurredOn ? { occurredOn: updates.occurredOn } : {}),
-        ...(updates.description !== undefined && updates.description !== '' ? { description: updates.description } : {})
-      },
-      { partial: true }
-    );
-    if (!validation.valid) {
-      return { success: false, message: validation.message, errors: validation.errors };
-    }
+    if ('categoryId' in changes && !(await categoryExists(changes.categoryId))) return CATEGORY_NOT_FOUND;
+    if (changes.bankId && !(await findOwnBank(session, changes.bankId))) return BANK_NOT_FOUND;
 
-    if (updates.bankId && !(await findOwnBank(session, updates.bankId))) {
-      return BANK_NOT_FOUND;
-    }
-
+    const { amount, ...rest } = changes;
     const [updated] = await Transaction.update(
-      {
-        description: updates.description || undefined,
-        amountCents: updates.amount !== undefined ? toCents(updates.amount) : undefined,
-        occurredOn: updates.occurredOn || undefined,
-        categoryId: updates.categoryId || undefined,
-        bankId: updates.bankId || undefined
-      },
+      { ...rest, ...(amount !== undefined ? { amountCents: toCents(amount) } : {}) },
       { where: { id, workspaceId: session.workspaceId } }
     );
     // Antes, a mensagem de sucesso voltava mesmo quando nada era alterado, e a tela a mostrava como erro.

@@ -112,7 +112,7 @@ function readTransaction(dbPath, description) {
   const sqlite3 = require('sqlite3');
   return new Promise((resolve, reject) => {
     const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY);
-    db.get('SELECT id, description, status, amountCents, deletedAt FROM transactions WHERE description = ?', [description], (err, row) => {
+    db.get('SELECT id, description, status, amountCents, deletedAt, bankId, transactionType FROM transactions WHERE description = ?', [description], (err, row) => {
       db.close();
       err ? reject(err) : resolve(row);
     });
@@ -146,7 +146,12 @@ async function runScenario(scenario, dbPath) {
   page.on('requestfailed', (req) => failedRequests.push(req.url()));
   page.on('dialog', (d) => d.accept());
 
-  const shot = (name) => page.screenshot({ path: path.join(OUTPUT_DIR, `${scenario}-${name}.png`) });
+  // Capturas servem só para diagnóstico: se a janela estiver coberta ou minimizada, o
+  // Chromium para de desenhar e a captura pode esperar demais. Isso vira um aviso, não uma falha.
+  const shot = (name) =>
+    page
+      .screenshot({ path: path.join(OUTPUT_DIR, `${scenario}-${name}.png`), timeout: 10000 })
+      .catch((error) => r.warn(`Captura "${name}" não foi feita`, error.message.split('\n')[0]));
   const dialog = () => page.getByRole('dialog');
   const pick = async (combobox, option) => {
     await combobox.click();
@@ -254,6 +259,30 @@ async function runScenario(scenario, dbPath) {
 
     await item().getByRole('switch').click();
     await expectSaldo(saldoInicial, 'Marcar como pendente tira do saldo');
+
+    // Edição completa: tipo, status e "sem banco". Antes, a janela de edição não tinha
+    // tipo nem status, e escolher nenhum banco era ignorado pelo back-end.
+    await item().getByTitle('Editar transação').click();
+    r.check(norm(await dialog().getByRole('combobox', { name: 'Status' }).textContent()) === 'Pendente', 'Edição abre com o status atual (Pendente)');
+    await pick(dialog().getByRole('combobox', { name: 'Tipo' }), 'Receita');
+    await pick(dialog().getByRole('combobox', { name: 'Status' }), 'Efetuada');
+    await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Nenhum (sem banco)');
+    await page.getByRole('listbox').waitFor({ state: 'detached' });
+    r.check(norm(await dialog().getByRole('combobox', { name: 'Banco' }).textContent()) === 'Nenhum (sem banco)', 'Edição mostra "Nenhum (sem banco)" no campo Banco');
+    await shot('03b-editar-tipo-status-banco');
+    await dialog().getByRole('button', { name: 'Atualizar Transação' }).click();
+    await dialog().waitFor({ state: 'detached' });
+    await page.getByText('+ R$ 50,00').waitFor();
+    const [ri, rc] = saldoInicial.replace('R$ ', '').split(',');
+    const saldoComReceita = `R$ ${(Number(ri.replace(/\./g, '')) + 50).toLocaleString('pt-BR')},${rc}`;
+    await expectSaldo(saldoComReceita, 'Editar tipo para receita e status para efetuada atualiza o saldo');
+    const editada = await readTransaction(dbPath, desc);
+    r.check(
+      editada && editada.bankId === null && editada.status === 1 && editada.transactionType === 'receita',
+      'Edição tira o banco da transação (antes era ignorado)',
+      JSON.stringify(editada && { bankId: editada.bankId, status: editada.status, transactionType: editada.transactionType })
+    );
+    r.check(norm(await item().innerText()).includes('Banco: Sem banco'), 'A transação aparece como "Sem banco" no extrato');
 
     await item().getByRole('button').last().click();
     await page.getByText(desc).waitFor({ state: 'detached' });
@@ -634,7 +663,10 @@ async function runBrowserScenario() {
 
   fs.writeFileSync(path.join(OUTPUT_DIR, 'resultado.json'), JSON.stringify(results, null, 2));
   const failures = results.filter((r) => r.icon === '❌');
-  console.log(`\n${results.length - failures.length} verificações ok, ${failures.length} falha(s). Capturas em tests/e2e/output/`);
+  // Avisos (como uma captura de tela que não foi feita) não contam como verificação nem como falha.
+  const oks = results.filter((r) => r.icon === '✅').length;
+  const warnings = results.filter((r) => r.icon.startsWith('⚠')).length;
+  console.log(`\n${oks} verificações ok, ${failures.length} falha(s)${warnings ? `, ${warnings} aviso(s)` : ''}. Capturas em tests/e2e/output/`);
   process.exit(failures.length ? 1 : 0);
 })().catch((error) => {
   console.error(error);
