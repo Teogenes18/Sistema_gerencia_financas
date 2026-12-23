@@ -17,3 +17,5 @@ finance.sqlite-wal
 
 # Capturas de tela e resultado do teste de interface (npm run test:e2e)
 tests/e2e/output/
+# Arquivos temporários dos testes (ficam no disco D:)
+.testes-temp/

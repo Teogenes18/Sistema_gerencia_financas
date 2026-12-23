@@ -73,3 +73,14 @@ describe('node-gyp-prebuilt', () => {
     expect(fs.existsSync(path.join(pkgDir, 'prebuilds', `${process.platform}-${process.arch}.node`))).toBe(true);
   });
 });
+
+describe('node_modules/.bin/node-gyp', () => {
+  it('é o do projeto, e não um node-gyp de verdade trazido por alguma dependência', () => {
+    // Se alguma devDependency trouxer o pacote node-gyp (como o electron-builder faz), o
+    // comando dele toma o lugar deste em node_modules/.bin e o npm install volta a falhar
+    // no Windows. Por isso o electron-builder roda pelo npx nos scripts dist e release.
+    const bin = fs.readFileSync(path.resolve(__dirname, '../../node_modules/.bin/node-gyp'), 'utf8');
+    expect(bin).toMatch(/node-gyp-prebuilt/);
+    expect(fs.existsSync(path.resolve(__dirname, '../../node_modules/node-gyp'))).toBe(false);
+  });
+});

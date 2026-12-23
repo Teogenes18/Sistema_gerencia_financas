@@ -3,6 +3,14 @@ const crypto = require('crypto');
 const path = require('path');
 const { getDataDirectory, prepareDatabaseFile } = require('./src/server/database/location');
 const { createTrustedUrls, isTrustedSender, hardenWebContents, denyAllPermissions } = require('./src/desktop/security');
+const { setupAutoUpdates } = require('./src/desktop/updater');
+
+// Pasta de dados do Electron FIXA, igual em desenvolvimento e no app instalado.
+// Não mude este nome: a chave do banco (data/chave.bin) é protegida pelo safeStorage,
+// que depende desta pasta. Com outro nome (por exemplo, o productName do instalador,
+// "Gerenciador de Finanças"), a chave não abriria mais e os dados ficariam inacessíveis.
+const USER_DATA_FOLDER = 'gerencia-financas';
+app.setPath('userData', path.join(app.getPath('appData'), USER_DATA_FOLDER));
 
 const isDev = process.env.NODE_ENV === 'development';
 const DEV_SERVER_URL = 'http://localhost:1234';
@@ -93,7 +101,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1000,
     height: 700,
-    icon: path.join(__dirname, 'assets', 'logo.ico'),
+    icon: path.join(__dirname, 'assets', 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -339,6 +347,15 @@ dbReady
   .then(() => {
     registerIpcHandlers();
     createWindow();
+    // Atualização automática: só no app instalado (FINANCE_DISABLE_UPDATES=1 desliga, ex.: nos testes).
+    const updates = setupAutoUpdates({
+      autoUpdater: require('electron-updater').autoUpdater,
+      dialog,
+      getWindow: () => mainWindow,
+      isPackaged: app.isPackaged,
+      disabled: process.env.FINANCE_DISABLE_UPDATES === '1'
+    });
+    if (updates.enabled) updates.check();
   })
   .catch(async error => {
     console.error('Erro ao inicializar a aplicação:', error);
