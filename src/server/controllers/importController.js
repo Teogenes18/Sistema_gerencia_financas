@@ -1,4 +1,5 @@
 const { Transaction, Bank, Category } = require('../models');
+const { toCents } = require('../money');
 
 async function validateImportFile(transactions) {
   if (!Array.isArray(transactions) || transactions.length === 0) {
@@ -100,7 +101,7 @@ async function importTransactions(userEmail, transactions, selectedBankId) {
 
         await Transaction.create({
           transactionType: tipoValido,
-          amount: amount,
+          amountCents: toCents(amount),
           occurredOn: tx.occurredOn,
           description: normalizedDescription,
           categoryId: categoryId,

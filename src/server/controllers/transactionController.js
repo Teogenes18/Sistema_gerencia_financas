@@ -1,4 +1,11 @@
 const { Transaction, Category, Bank } = require('../models');
+const { toCents, fromCents } = require('../money');
+
+// Formato devolvido às telas: valor em reais (no banco fica em centavos).
+function toPublicTransaction(record) {
+  const { amountCents, ...rest } = record;
+  return { ...rest, amount: fromCents(amountCents) };
+}
 
 async function addTransaction(tx) {
   if (tx.categoryId == null) {
@@ -7,7 +14,7 @@ async function addTransaction(tx) {
 
   const payload = {
     transactionType: tx.transactionType,
-    amount: tx.amount,
+    amountCents: toCents(tx.amount),
     occurredOn: tx.occurredOn,
     description: tx.description || null,
     categoryId: tx.categoryId,
@@ -17,7 +24,7 @@ async function addTransaction(tx) {
   };
 
   const created = await Transaction.create(payload);
-  return { success: true, transaction: created.get({ plain: true }) };
+  return { success: true, transaction: toPublicTransaction(created.get({ plain: true })) };
 }
 
 async function listTransactions(userEmail) {
@@ -40,7 +47,7 @@ async function listTransactions(userEmail) {
     ]
   });
 
-  return results.map(record => record.get({ plain: true }));
+  return results.map((record) => toPublicTransaction(record.get({ plain: true })));
 }
 
 async function deleteTransaction({ id, userEmail }) {
@@ -74,7 +81,7 @@ async function updateTransaction(id, userEmail, updates) {
     const [updated] = await Transaction.update(
       {
         description: updates.description || undefined,
-        amount: updates.amount !== undefined ? updates.amount : undefined,
+        amountCents: updates.amount !== undefined ? toCents(updates.amount) : undefined,
         occurredOn: updates.occurredOn || undefined,
         categoryId: updates.categoryId || undefined,
         bankId: updates.bankId || undefined

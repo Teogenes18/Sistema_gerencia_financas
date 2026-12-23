@@ -19,7 +19,12 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **78 testes aprovados e 6 falhas esperadas** (veja [Testes](#-testes)).
+   O resultado esperado é **103 testes aprovados e 6 falhas esperadas** (veja [Testes](#-testes)).
+
+   Para testar a interface (abre o app e clica nos botões sozinho, com dados temporários):
+   ```bash
+   npm run test:e2e
+   ```
 4. **O banco de dados mudou de lugar.** Ele não fica mais na pasta do projeto, e sim na pasta de dados do usuário:
    ```
    %APPDATA%\gerencia-financas\data\finance.sqlite
@@ -30,6 +35,9 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 5. **A estrutura do banco agora é atualizada por migrações.** Na primeira vez que o app abrir, ele registra o banco atual no novo sistema e **faz um backup automático antes**, em `%APPDATA%\gerencia-financas\data\backups`. Nenhum dado é apagado.
 
    **Para quem desenvolve:** acrescentar ou mudar um campo em `src/server/models` **não altera mais o banco sozinho**. É preciso criar uma migração. Veja [Alterando o banco de dados](#-alterando-o-banco-de-dados).
+6. **Valores em dinheiro agora ficam em centavos no banco.** Na primeira abertura, os valores existentes são convertidos automaticamente (com backup antes). Nada muda na tela.
+
+   **Para quem desenvolve:** as colunas passaram a ser `transactions.amountCents` e `banks.balanceCents` (inteiros; R$ 45,90 = `4590`). As telas continuam enviando e recebendo **reais** (`amount`, `balance`); a conversão é feita só nos controllers, com `toCents` e `fromCents` de [`src/server/money.js`](./src/server/money.js). Nunca grave reais direto nessas colunas.
 
 ---
 
@@ -82,8 +90,19 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 |---|---|
 | `npm test` | Executa todos os testes uma vez |
 | `npm run test:watch` | Executa os testes e repete automaticamente a cada alteração no código |
+| `npm run test:e2e` | Teste de interface: faz o build, abre o app e o usa sozinho |
 
 **Sobre as "falhas esperadas":** alguns bugs conhecidos estão documentados como testes marcados com `it.fails`. Eles falham de propósito e aparecem como *expected fail* no resultado, o que é normal. Quando um desses bugs for corrigido, o teste correspondente vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste.
+
+### Teste de interface (`npm run test:e2e`)
+
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato, confere os saldos em "Meus Bancos" e abre os três gráficos. Também cadastra um usuário e um banco a partir de um banco de dados vazio.
+
+- Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
+- A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
+- O resultado esperado termina com **`39 verificações ok, 0 falha(s)`**.
+- Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
+- O aviso `⚠️ Bug conhecido: logo do cabeçalho não carrega` é esperado até esse bug ser corrigido.
 
 ---
 

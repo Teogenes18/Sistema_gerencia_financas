@@ -1,4 +1,10 @@
 const { Bank } = require('../models');
+const { toCents, fromCents } = require('../money');
+
+// Formato devolvido às telas: saldo em reais.
+function toPublicBank(bank) {
+  return { id: bank.id, name: bank.name, balance: fromCents(bank.balanceCents), isActive: bank.isActive };
+}
 
 async function addBank(bank) {
   const { nome, saldo } = bank;
@@ -14,7 +20,7 @@ async function addBank(bank) {
 
   await Bank.create({
     name: nome.trim(),
-    balance: valorSaldo,
+    balanceCents: toCents(valorSaldo),
     isActive: true
   });
 
@@ -22,8 +28,8 @@ async function addBank(bank) {
 }
 
 async function listBanks() {
-  const banks = await Bank.findAll({ attributes: ['id', 'name', 'balance', 'isActive'], order: [['name', 'ASC']] });
-  return banks.map(b => b.get({ plain: true }));
+  const banks = await Bank.findAll({ attributes: ['id', 'name', 'balanceCents', 'isActive'], order: [['name', 'ASC']] });
+  return banks.map((b) => toPublicBank(b.get({ plain: true })));
 }
 
 async function setBankStatus(id) {
