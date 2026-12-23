@@ -8,6 +8,8 @@
     "dev": "concurrently \"npm run dev-parcel\" \"npm run start-electron\"",
     "build": "parcel build index.html --target renderer",
     "start": "npm run build && electron .",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "postinstall": "electron-rebuild"
   },
   "targets": {
@@ -47,6 +49,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "stream-browserify": "^3.0.0",
+    "vitest": "^5.1.2",
     "vm-browserify": "^1.1.2"
   },
   "staticFiles": {
