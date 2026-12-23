@@ -32,9 +32,12 @@ if (!process.env.FINANCE_DB_STORAGE) {
 const { initializeDatabase } = require('./src/server/database');
 const {
   bankController,
+  categoryController,
+  importController,
   transactionController,
   userController
 } = require('./src/server/controllers');
+const session = require('./src/server/session');
 
 let mainWindow;
 const dbReady = initializeDatabase();
@@ -61,86 +64,105 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
   }
 }
+/**
+ * Canais de IPC entre as telas e o back-end.
+ *
+ * De quem são os dados é decidido AQUI, pela sessão registrada no login
+ * (src/server/session.js). Identificadores de usuário enviados pelas telas
+ * (o antigo `userEmail`) são ignorados de propósito: uma tela não pode pedir
+ * os dados de outra pessoa.
+ */
 function registerIpcHandlers() {
-  ipcMain.handle('addTransaction', async (event, tx) => {
-    return transactionController.addTransaction(tx);
-  });
+  const current = () => session.requireSession();
 
-  ipcMain.handle('listTransactions', async (event, userEmail) => {
-    return transactionController.listTransactions(userEmail);
-  });
-
-  ipcMain.handle('delete-transaction', async (event, payload) => {
-    return transactionController.deleteTransaction(payload);
-  });
-
-  ipcMain.handle('addBank', async (event, bank) => {
-    return bankController.addBank(bank);
-  });
-
-  ipcMain.handle('listBanks', async () => {
-    const { bankController: bc } = require('./src/server/controllers');
-    return bc.listBanks();
-  });
-
+  // Conta e sessão
   ipcMain.handle('registerUser', async (event, user) => {
     return userController.registerUser(user);
   });
 
   ipcMain.handle('loginUser', async (event, credentials) => {
-    return userController.loginUser(credentials);
+    const result = await userController.loginUser(credentials);
+    if (!result.success) {
+      session.clearSession();
+      return result;
+    }
+    session.setSession({ userId: result.userId, workspaceId: result.workspaceId });
+    // O workspace fica só no processo principal; as telas não precisam dele.
+    const { workspaceId, ...forRenderer } = result;
+    return forRenderer;
+  });
+
+  ipcMain.handle('logoutUser', async () => {
+    session.clearSession();
+    return { success: true };
   });
 
   ipcMain.handle('checkUserExists', async () => {
     return userController.checkUserExists();
   });
 
+  // Categorias (padrão, comuns a todos)
   ipcMain.handle('listCategories', async () => {
-    const { categoryController } = require('./src/server/controllers');
-    return require('./src/server/controllers').categoryController.listCategories();
+    return categoryController.listCategories();
+  });
+
+  // Bancos
+  ipcMain.handle('addBank', async (event, bank) => {
+    return bankController.addBank(current(), bank);
+  });
+
+  ipcMain.handle('listBanks', async () => {
+    return bankController.listBanks(current());
   });
 
   ipcMain.handle('setBankStatus', async (event, id) => {
-    const { bankController } = require('./src/server/controllers');
-    return bankController.setBankStatus(id);
+    return bankController.setBankStatus(current(), id);
   });
 
-  ipcMain.handle('updateTransactionStatus', async (event, { id, userEmail, status }) => {
+  // Transações
+  ipcMain.handle('addTransaction', async (event, tx) => {
+    return transactionController.addTransaction(current(), tx);
+  });
+
+  ipcMain.handle('listTransactions', async () => {
+    return transactionController.listTransactions(current());
+  });
+
+  ipcMain.handle('delete-transaction', async (event, { id }) => {
+    return transactionController.deleteTransaction(current(), id);
+  });
+
+  ipcMain.handle('updateTransactionStatus', async (event, { id, status }) => {
     try {
-      const { transactionController } = require('./src/server/controllers');
-      const result = await transactionController.updateTransactionStatus(id, userEmail, status);
-      return result;
+      return await transactionController.updateTransactionStatus(current(), id, status);
     } catch (error) {
       console.error('Erro ao atualizar status:', error);
       return { success: false, message: 'Erro ao atualizar status.' };
     }
   });
 
-  ipcMain.handle('updateTransaction', async (event, { id, userEmail, updates }) => {
+  ipcMain.handle('updateTransaction', async (event, { id, updates }) => {
     try {
-      const { transactionController } = require('./src/server/controllers');
-      const result = await transactionController.updateTransaction(id, userEmail, updates);
-      return result;
+      return await transactionController.updateTransaction(current(), id, updates);
     } catch (error) {
       console.error('Erro ao atualizar transação:', error);
       return { success: false, message: 'Erro ao atualizar transação.' };
     }
   });
 
+  // Importação
   ipcMain.handle('validateImportFile', async (event, transactions) => {
     try {
-      const { importController } = require('./src/server/controllers');
-      return importController.validateImportFile(transactions);
+      return await importController.validateImportFile(transactions);
     } catch (error) {
       console.error('Erro ao validar arquivo:', error);
       return { success: false, message: 'Erro ao validar arquivo.' };
     }
   });
 
-  ipcMain.handle('importTransactions', async (event, { userEmail, transactions, bankId }) => {
+  ipcMain.handle('importTransactions', async (event, { transactions, bankId }) => {
     try {
-      const { importController } = require('./src/server/controllers');
-      return importController.importTransactions(userEmail, transactions, bankId);
+      return await importController.importTransactions(current(), transactions, bankId);
     } catch (error) {
       console.error('Erro ao importar transações:', error);
       return { success: false, message: 'Erro ao importar transações.' };

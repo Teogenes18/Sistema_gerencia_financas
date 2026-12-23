@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { setupDatabase, resetData, controllers, createBank, createUsers } from '../helpers/db.js';
+import { setupDatabase, resetData, controllers, createBank, createUser } from '../helpers/db.js';
 
 const { importController, transactionController } = controllers;
 
-const ANA = 'ana@exemplo.com';
+// Sessão da usuária de teste ({ userId, workspaceId }), recriada antes de cada teste.
+let ANA;
 
 const row = (overrides = {}) => ({
   amount: '100.00',
@@ -17,7 +18,7 @@ const row = (overrides = {}) => ({
 beforeAll(setupDatabase);
 beforeEach(async () => {
   await resetData();
-  await createUsers(ANA);
+  ANA = await createUser('ana@exemplo.com');
 });
 
 describe('validateImportFile', () => {
@@ -67,11 +68,28 @@ describe('importTransactions', () => {
   });
 
   it('vincula as transações ao banco escolhido', async () => {
-    const bank = await createBank('Nubank');
+    const bank = await createBank(ANA, 'Nubank');
     await importController.importTransactions(ANA, [row()], bank.id);
 
     const [tx] = await transactionController.listTransactions(ANA);
     expect(tx.bankId).toBe(bank.id);
+  });
+
+  it('recusa a importação para o banco de outro usuário', async () => {
+    const bruno = await createUser('bruno@exemplo.com');
+    const bancoDoBruno = await createBank(bruno, 'Itaú');
+
+    const result = await importController.importTransactions(ANA, [row()], bancoDoBruno.id);
+
+    expect(result.success).toBe(false);
+    expect(await transactionController.listTransactions(ANA)).toHaveLength(0);
+    expect(await transactionController.listTransactions(bruno)).toHaveLength(0);
+  });
+
+  it('grava as transações importadas no workspace da sessão, com o autor', async () => {
+    await importController.importTransactions(ANA, [row()]);
+    const [tx] = await transactionController.listTransactions(ANA);
+    expect(tx).toMatchObject({ workspaceId: ANA.workspaceId, userId: ANA.userId });
   });
 
   it('recusa a importação inteira se o banco não existe', async () => {

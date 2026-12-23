@@ -23,23 +23,28 @@ export async function setupDatabase() {
 
 // Apaga os dados criados pelos testes, mantendo as categorias padrão.
 export async function resetData() {
-  const { Transaction, Bank, User } = models;
-  await Transaction.destroy({ where: {}, truncate: true });
-  await Bank.destroy({ where: {}, truncate: true });
-  await User.destroy({ where: {}, truncate: true });
-}
-
-// As transações têm chave estrangeira para `users.email`, então o dono precisa existir.
-// O hash é fictício para não pagar o custo do bcrypt em cada teste.
-export async function createUsers(...emails) {
-  for (const email of emails) {
-    await models.User.create({ email, fullName: email.split('@')[0], passwordHash: 'hash-de-teste' });
+  const { Transaction, Bank, WorkspaceMember, Workspace, User } = models;
+  for (const model of [Transaction, Bank, WorkspaceMember, Workspace, User]) {
+    await model.destroy({ where: {}, truncate: true });
   }
 }
 
-export async function createBank(nome = 'Banco Teste', saldo = 0) {
-  await controllers.bankController.addBank({ nome, saldo });
-  const banks = await controllers.bankController.listBanks();
+/**
+ * Cria um usuário com seu workspace pessoal e devolve a sessão dele
+ * ({ userId, workspaceId }), no formato que o processo principal passa aos controllers.
+ * O hash é fictício para não pagar o custo do bcrypt em cada teste.
+ */
+export async function createUser(email = 'ana@exemplo.com') {
+  const { User, Workspace, WorkspaceMember } = models;
+  const user = await User.create({ email, fullName: email.split('@')[0], passwordHash: 'hash-de-teste' });
+  const workspace = await Workspace.create({ name: 'Pessoal' });
+  await WorkspaceMember.create({ workspaceId: workspace.id, userId: user.id, role: 'owner' });
+  return { userId: user.id, workspaceId: workspace.id };
+}
+
+export async function createBank(session, nome = 'Banco Teste', saldo = 0) {
+  await controllers.bankController.addBank(session, { nome, saldo });
+  const banks = await controllers.bankController.listBanks(session);
   return banks.find((b) => b.name === nome);
 }
 
@@ -51,7 +56,6 @@ export function txPayload(overrides = {}) {
     description: 'Mercado',
     categoryId: 3,
     bankId: null,
-    userEmail: 'ana@exemplo.com',
     status: 1,
     ...overrides
   };

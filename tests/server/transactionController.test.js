@@ -1,20 +1,21 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { setupDatabase, resetData, controllers, createBank, createUsers, txPayload } from '../helpers/db.js';
+import { setupDatabase, resetData, controllers, createBank, createUser, txPayload } from '../helpers/db.js';
 
 const { transactionController } = controllers;
 
-const ANA = 'ana@exemplo.com';
-const BRUNO = 'bruno@exemplo.com';
+let ana;
+let bruno;
 
 beforeAll(setupDatabase);
 beforeEach(async () => {
   await resetData();
-  await createUsers(ANA, BRUNO);
+  ana = await createUser('ana@exemplo.com');
+  bruno = await createUser('bruno@exemplo.com');
 });
 
 describe('addTransaction', () => {
-  it('cria a transação e a devolve com ID', async () => {
-    const result = await transactionController.addTransaction(txPayload());
+  it('cria a transação no workspace da sessão, com o autor', async () => {
+    const result = await transactionController.addTransaction(ana, txPayload());
 
     expect(result.success).toBe(true);
     expect(result.transaction).toMatchObject({
@@ -22,113 +23,132 @@ describe('addTransaction', () => {
       transactionType: 'despesa',
       amount: 50,
       occurredOn: '2026-01-10',
-      userEmail: ANA,
+      workspaceId: ana.workspaceId,
+      userId: ana.userId,
       status: 1
     });
   });
 
+  it('ignora qualquer usuário enviado junto com a transação', async () => {
+    const result = await transactionController.addTransaction(ana, txPayload({ userEmail: 'bruno@exemplo.com' }));
+    expect(result.transaction.workspaceId).toBe(ana.workspaceId);
+    expect(await transactionController.listTransactions(bruno)).toHaveLength(0);
+  });
+
   it('usa status 1 (efetuada) quando não informado e aceita pendente (0)', async () => {
     const { status, ...semStatus } = txPayload();
-    const padrao = await transactionController.addTransaction(semStatus);
-    const pendente = await transactionController.addTransaction(txPayload({ status: 0 }));
+    const padrao = await transactionController.addTransaction(ana, semStatus);
+    const pendente = await transactionController.addTransaction(ana, txPayload({ status: 0 }));
 
     expect(padrao.transaction.status).toBe(1);
     expect(pendente.transaction.status).toBe(0);
   });
 
   it('rejeita transação sem categoria', async () => {
-    const result = await transactionController.addTransaction(txPayload({ categoryId: null }));
+    const result = await transactionController.addTransaction(ana, txPayload({ categoryId: null }));
     expect(result).toEqual({ success: false, message: 'Categoria é obrigatório' });
+  });
+
+  it('não permite usar o banco de outro usuário', async () => {
+    const bancoDoBruno = await createBank(bruno, 'Itaú');
+    const result = await transactionController.addTransaction(ana, txPayload({ bankId: bancoDoBruno.id }));
+
+    expect(result).toEqual({ success: false, message: 'Banco não encontrado.' });
+    expect(await transactionController.listTransactions(ana)).toHaveLength(0);
+  });
+
+  it('exige uma sessão', async () => {
+    await expect(transactionController.addTransaction(null, txPayload())).rejects.toThrow(/Faça login/);
   });
 
   // BUG conhecido (auditoria): o back-end não valida tipo nem valor; só a tela valida.
   it.fails('rejeita tipo de transação inválido', async () => {
-    const result = await transactionController.addTransaction(txPayload({ transactionType: 'xyz' }));
+    const result = await transactionController.addTransaction(ana, txPayload({ transactionType: 'xyz' }));
     expect(result.success).toBe(false);
   });
 
   it.fails('rejeita valor negativo ou zero', async () => {
-    const result = await transactionController.addTransaction(txPayload({ amount: -10 }));
+    const result = await transactionController.addTransaction(ana, txPayload({ amount: -10 }));
     expect(result.success).toBe(false);
   });
 });
 
 describe('listTransactions', () => {
-  it('retorna somente as transações do usuário informado', async () => {
-    await transactionController.addTransaction(txPayload({ description: 'da Ana' }));
-    await transactionController.addTransaction(txPayload({ description: 'do Bruno', userEmail: BRUNO }));
+  it('retorna somente as transações do workspace da sessão', async () => {
+    await transactionController.addTransaction(ana, txPayload({ description: 'da Ana' }));
+    await transactionController.addTransaction(bruno, txPayload({ description: 'do Bruno' }));
 
-    const list = await transactionController.listTransactions(ANA);
+    const list = await transactionController.listTransactions(ana);
     expect(list.map((t) => t.description)).toEqual(['da Ana']);
   });
 
   it('ordena da data mais recente para a mais antiga', async () => {
-    await transactionController.addTransaction(txPayload({ occurredOn: '2026-01-05', description: 'a' }));
-    await transactionController.addTransaction(txPayload({ occurredOn: '2026-03-01', description: 'b' }));
-    await transactionController.addTransaction(txPayload({ occurredOn: '2026-02-15', description: 'c' }));
+    await transactionController.addTransaction(ana, txPayload({ occurredOn: '2026-01-05', description: 'a' }));
+    await transactionController.addTransaction(ana, txPayload({ occurredOn: '2026-03-01', description: 'b' }));
+    await transactionController.addTransaction(ana, txPayload({ occurredOn: '2026-02-15', description: 'c' }));
 
-    const list = await transactionController.listTransactions(ANA);
+    const list = await transactionController.listTransactions(ana);
     expect(list.map((t) => t.occurredOn)).toEqual(['2026-03-01', '2026-02-15', '2026-01-05']);
   });
 
   it('inclui os dados da categoria e do banco', async () => {
-    const bank = await createBank('Nubank');
-    await transactionController.addTransaction(txPayload({ bankId: bank.id, categoryId: 3 }));
+    const bank = await createBank(ana, 'Nubank');
+    await transactionController.addTransaction(ana, txPayload({ bankId: bank.id, categoryId: 3 }));
 
-    const [tx] = await transactionController.listTransactions(ANA);
+    const [tx] = await transactionController.listTransactions(ana);
     expect(tx.category).toEqual({ id: 3, name: 'Alimentação' });
     expect(tx.bank).toMatchObject({ id: bank.id, name: 'Nubank', isActive: true });
   });
 
   it('devolve banco nulo para transação sem banco', async () => {
-    await transactionController.addTransaction(txPayload({ bankId: null }));
-    const [tx] = await transactionController.listTransactions(ANA);
+    await transactionController.addTransaction(ana, txPayload({ bankId: null }));
+    const [tx] = await transactionController.listTransactions(ana);
     expect(tx.bank).toBeNull();
   });
 });
 
 describe('deleteTransaction', () => {
-  it('exclui a transação do próprio usuário', async () => {
-    const { transaction } = await transactionController.addTransaction(txPayload());
+  it('exclui a transação do próprio workspace', async () => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
 
-    const result = await transactionController.deleteTransaction({ id: transaction.id, userEmail: ANA });
+    const result = await transactionController.deleteTransaction(ana, transaction.id);
     expect(result).toEqual({ success: true });
-    expect(await transactionController.listTransactions(ANA)).toHaveLength(0);
+    expect(await transactionController.listTransactions(ana)).toHaveLength(0);
   });
 
   it('não permite excluir transação de outro usuário', async () => {
-    const { transaction } = await transactionController.addTransaction(txPayload());
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
 
-    const result = await transactionController.deleteTransaction({ id: transaction.id, userEmail: BRUNO });
+    const result = await transactionController.deleteTransaction(bruno, transaction.id);
     expect(result).toEqual({ success: false });
-    expect(await transactionController.listTransactions(ANA)).toHaveLength(1);
+    expect(await transactionController.listTransactions(ana)).toHaveLength(1);
   });
 });
 
 describe('updateTransactionStatus', () => {
-  it('altera o status da transação do próprio usuário', async () => {
-    const { transaction } = await transactionController.addTransaction(txPayload({ status: 1 }));
+  it('altera o status da transação do próprio workspace', async () => {
+    const { transaction } = await transactionController.addTransaction(ana, txPayload({ status: 1 }));
 
-    const result = await transactionController.updateTransactionStatus(transaction.id, ANA, 0);
+    const result = await transactionController.updateTransactionStatus(ana, transaction.id, 0);
     expect(result).toEqual({ success: true });
-    expect((await transactionController.listTransactions(ANA))[0].status).toBe(0);
+    expect((await transactionController.listTransactions(ana))[0].status).toBe(0);
   });
 
   it('não altera transação de outro usuário', async () => {
-    const { transaction } = await transactionController.addTransaction(txPayload({ status: 1 }));
+    const { transaction } = await transactionController.addTransaction(ana, txPayload({ status: 1 }));
 
-    const result = await transactionController.updateTransactionStatus(transaction.id, BRUNO, 0);
+    const result = await transactionController.updateTransactionStatus(bruno, transaction.id, 0);
     expect(result).toEqual({ success: false });
-    expect((await transactionController.listTransactions(ANA))[0].status).toBe(1);
+    expect((await transactionController.listTransactions(ana))[0].status).toBe(1);
   });
 });
 
 describe('updateTransaction', () => {
   it('atualiza descrição, valor, data, categoria e banco', async () => {
-    const bank = await createBank('Inter');
-    const { transaction } = await transactionController.addTransaction(txPayload());
+    const bank = await createBank(ana, 'Inter');
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
 
-    const result = await transactionController.updateTransaction(transaction.id, ANA, {
+    const result = await transactionController.updateTransaction(ana, transaction.id, {
       description: 'Feira',
       amount: 80.5,
       occurredOn: '2026-01-20',
@@ -137,7 +157,7 @@ describe('updateTransaction', () => {
     });
     expect(result.success).toBe(true);
 
-    const [tx] = await transactionController.listTransactions(ANA);
+    const [tx] = await transactionController.listTransactions(ana);
     expect(tx).toMatchObject({
       description: 'Feira',
       amount: 80.5,
@@ -148,28 +168,37 @@ describe('updateTransaction', () => {
   });
 
   it('mantém os campos que não foram enviados', async () => {
-    const { transaction } = await transactionController.addTransaction(txPayload());
-    await transactionController.updateTransaction(transaction.id, ANA, { description: 'Só a descrição' });
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
+    await transactionController.updateTransaction(ana, transaction.id, { description: 'Só a descrição' });
 
-    const [tx] = await transactionController.listTransactions(ANA);
+    const [tx] = await transactionController.listTransactions(ana);
     expect(tx).toMatchObject({ description: 'Só a descrição', amount: 50, occurredOn: '2026-01-10' });
   });
 
   it('não altera transação de outro usuário', async () => {
-    const { transaction } = await transactionController.addTransaction(txPayload());
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
 
-    const result = await transactionController.updateTransaction(transaction.id, BRUNO, { description: 'invasão' });
+    const result = await transactionController.updateTransaction(bruno, transaction.id, { description: 'invasão' });
     expect(result.success).toBe(false);
-    expect((await transactionController.listTransactions(ANA))[0].description).toBe('Mercado');
+    expect((await transactionController.listTransactions(ana))[0].description).toBe('Mercado');
+  });
+
+  it('não permite mover a transação para o banco de outro usuário', async () => {
+    const bancoDoBruno = await createBank(bruno, 'Itaú');
+    const { transaction } = await transactionController.addTransaction(ana, txPayload());
+
+    const result = await transactionController.updateTransaction(ana, transaction.id, { bankId: bancoDoBruno.id });
+    expect(result).toEqual({ success: false, message: 'Banco não encontrado.' });
+    expect((await transactionController.listTransactions(ana))[0].bankId).toBeNull();
   });
 
   // BUG conhecido (auditoria): `bankId || undefined` ignora o null, então não dá para desvincular o banco.
   it.fails('permite remover o banco da transação', async () => {
-    const bank = await createBank('Inter');
-    const { transaction } = await transactionController.addTransaction(txPayload({ bankId: bank.id }));
+    const bank = await createBank(ana, 'Inter');
+    const { transaction } = await transactionController.addTransaction(ana, txPayload({ bankId: bank.id }));
 
-    await transactionController.updateTransaction(transaction.id, ANA, { bankId: null });
-    const [tx] = await transactionController.listTransactions(ANA);
+    await transactionController.updateTransaction(ana, transaction.id, { bankId: null });
+    const [tx] = await transactionController.listTransactions(ana);
     expect(tx.bankId).toBeNull();
   });
 });

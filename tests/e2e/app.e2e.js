@@ -53,14 +53,18 @@ async function seedDatabase(dbPath) {
   await initializeDatabase();
   const email = 'ana.teste@exemplo.com';
   await c.userController.registerUser({ nome: 'Ana Teste', email, senha: 'senha1234' });
-  await c.bankController.addBank({ nome: 'Nubank', saldo: 1500 });
-  await c.bankController.addBank({ nome: 'Itaú', saldo: 300.5 });
-  await c.bankController.addBank({ nome: 'Carteira', saldo: 50 });
-  const banks = await c.bankController.listBanks();
+  // Os controllers recebem a sessão como o processo principal a monta no login.
+  const { userId, workspaceId } = await c.userController.loginUser({ email, senha: 'senha1234' });
+  const session = { userId, workspaceId };
+
+  await c.bankController.addBank(session, { nome: 'Nubank', saldo: 1500 });
+  await c.bankController.addBank(session, { nome: 'Itaú', saldo: 300.5 });
+  await c.bankController.addBank(session, { nome: 'Carteira', saldo: 50 });
+  const banks = await c.bankController.listBanks(session);
   const id = (name) => banks.find((b) => b.name === name).id;
 
   const add = (tx) =>
-    c.transactionController.addTransaction({ userEmail: email, status: 1, bankId: id('Nubank'), occurredOn: today, ...tx });
+    c.transactionController.addTransaction(session, { status: 1, bankId: id('Nubank'), occurredOn: today, ...tx });
   await add({ transactionType: 'receita', amount: 4200, description: 'Salário', categoryId: 1 });
   await add({ transactionType: 'despesa', amount: 1250, description: 'Aluguel', categoryId: 7 });
   await add({ transactionType: 'despesa', amount: 387.42, description: 'Supermercado', categoryId: 3, bankId: id('Itaú') });
@@ -68,14 +72,14 @@ async function seedDatabase(dbPath) {
   await add({ transactionType: 'despesa', amount: 32, description: 'Uber', categoryId: 5, bankId: id('Carteira') });
   await add({ transactionType: 'despesa', amount: 150, description: 'Dentista (agendado)', categoryId: 4, status: 0 });
   await c.importController.importTransactions(
-    email,
+    session,
     [
       { amount: '60,00', description: 'Cinema', transactionType: 'saída', occurredOn: today, categoryId: 6 },
       { amount: '200', description: 'Freela', transactionType: 'income', occurredOn: today, categoryId: 8 }
     ],
     id('Nubank')
   );
-  await c.bankController.setBankStatus(id('Carteira'));
+  await c.bankController.setBankStatus(session, id('Carteira'));
   await sequelize.close();
 }
 
@@ -267,6 +271,47 @@ async function runScenario(scenario, dbPath) {
     await page.getByRole('button', { name: 'Sair' }).click();
     await page.getByRole('button', { name: 'Entrar' }).waitFor();
     r.ok('Sair volta para o login');
+
+    if (scenario === 'dados') {
+      // Isolamento: outra pessoa no mesmo computador não vê nada da Ana.
+      // (O link "Cadastre-se" some quando já há usuários; a rota continua acessível.)
+      await page.evaluate(() => {
+        window.location.hash = '#/register';
+      });
+      await page.getByLabel('Nome').fill('Carla Outra');
+      await page.getByLabel('E-mail').fill('carla@exemplo.com');
+      await page.getByLabel('Senha').fill('senha1234');
+      await page.getByRole('button', { name: 'Cadastrar' }).click();
+      await page.getByText('Usuário cadastrado com sucesso.').waitFor();
+      await page.getByRole('button', { name: 'Entrar' }).waitFor();
+      await page.getByLabel('E-mail').fill('carla@exemplo.com');
+      await page.getByLabel('Senha').fill('senha1234');
+      await page.getByRole('button', { name: 'Entrar' }).click();
+      await page.getByText('Bem-vindo, Carla Outra').waitFor();
+      await expectSaldo('R$ 0,00', 'Outra pessoa: saldo zerado');
+      r.check(await page.getByText('Nenhuma transação cadastrada.').isVisible(), 'Outra pessoa: não vê as transações da Ana');
+
+      await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByText(/Nenhum banco encontrado/).waitFor();
+      r.ok('Outra pessoa: não vê os bancos da Ana');
+      await shot('08-outra-pessoa');
+
+      // Mesmo pedindo os dados da Ana pelo e-mail, direto pela API das telas, nada vem:
+      // o processo principal usa a sessão e ignora o usuário enviado.
+      const pedidoMalicioso = await page.evaluate(() => window.api.listTransactions('ana.teste@exemplo.com'));
+      r.check(Array.isArray(pedidoMalicioso) && pedidoMalicioso.length === 0, 'Pedir dados de outro e-mail pela API não devolve nada', `${pedidoMalicioso.length} transação(ões)`);
+
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByRole('button', { name: 'Sair' }).click();
+      await page.getByRole('button', { name: 'Entrar' }).waitFor();
+      const aposSair = await page.evaluate(() =>
+        window.api.listBanks().then(
+          () => 'respondeu',
+          (error) => String(error.message || error)
+        )
+      );
+      r.check(/Faça login/.test(aposSair), 'Depois de sair, o processo principal recusa responder', aposSair.slice(0, 90));
+    }
   } catch (error) {
     r.fail('Roteiro interrompido', error.message.split('\n')[0]);
     await shot('99-erro').catch(() => {});

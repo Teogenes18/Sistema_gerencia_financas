@@ -44,9 +44,15 @@ const Transaction = sequelize.define('Transaction', {
     onUpdate: 'CASCADE',
     onDelete: 'SET NULL'
  },
-  userEmail: {
-    type: DataTypes.STRING,
+  // Dono da transação: o workspace. As consultas sempre filtram por ele.
+  workspaceId: {
+    type: DataTypes.STRING(36),
     allowNull: false
+  },
+  // Quem lançou. Opcional: se um membro sair do workspace, a transação fica.
+  userId: {
+    type: DataTypes.STRING(36),
+    allowNull: true
   },
   status: {
     type: DataTypes.SMALLINT,

@@ -145,7 +145,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **103 testes aprovados e 6 falhas esperadas** (*expected fail*). As falhas esperadas documentam bugs já conhecidos e são normais.
+O resultado esperado é **129 testes aprovados e 5 falhas esperadas** (*expected fail*). As falhas esperadas documentam bugs já conhecidos e são normais.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -161,7 +161,7 @@ npm run test:watch
 npm run test:e2e
 ```
 
-Faz o build, abre o aplicativo e o usa sozinho (login, transações, filtros, bancos e gráficos), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`40 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+Faz o build, abre o aplicativo e o usa sozinho (login, transações, filtros, bancos e gráficos), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`45 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
 
 ---
 

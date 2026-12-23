@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **103 testes aprovados e 6 falhas esperadas** (veja [Testes](#-testes)).
+   O resultado esperado é **129 testes aprovados e 5 falhas esperadas** (veja [Testes](#-testes)).
 
    Para testar a interface (abre o app e clica nos botões sozinho, com dados temporários):
    ```bash
@@ -38,6 +38,12 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 6. **Valores em dinheiro agora ficam em centavos no banco.** Na primeira abertura, os valores existentes são convertidos automaticamente (com backup antes). Nada muda na tela.
 
    **Para quem desenvolve:** as colunas passaram a ser `transactions.amountCents` e `banks.balanceCents` (inteiros; R$ 45,90 = `4590`). As telas continuam enviando e recebendo **reais** (`amount`, `balance`); a conversão é feita só nos controllers, com `toCents` e `fromCents` de [`src/server/money.js`](./src/server/money.js). Nunca grave reais direto nessas colunas.
+7. **Cada usuário agora tem seus próprios bancos.** Antes, todos os usuários do computador viam todos os bancos. Na primeira abertura, os bancos existentes passam a pertencer ao usuário (com backup antes); se houver mais de um usuário, cada um fica com uma cópia dos bancos que via, apontando para as próprias transações. Os e-mails passam a ser gravados em minúsculas, e o login aceita o e-mail com maiúsculas ou minúsculas.
+
+   **Para quem desenvolve:**
+   - Usuários são identificados por um **UUID** (`users.id`), não mais pelo e-mail. Bancos e transações pertencem a um **workspace** (`workspaceId`); a transação também guarda o autor (`userId`). Hoje cada usuário tem um workspace pessoal; é a base do futuro plano Família.
+   - **A sessão fica no processo principal** ([`src/server/session.js`](./src/server/session.js)): é registrada no login e apagada no "Sair". Todo controller de bancos, transações e importação recebe a sessão como **primeiro parâmetro** e filtra pelo workspace dela.
+   - **O processo principal ignora qualquer identificador de usuário enviado pelas telas** (o antigo `userEmail` que as telas ainda passam). Não confie em dados de identidade vindos das telas.
 
 ---
 
@@ -96,11 +102,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato, confere os saldos em "Meus Bancos" e abre os três gráficos. Também cadastra um usuário e um banco a partir de um banco de dados vazio.
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato, confere os saldos em "Meus Bancos" e abre os três gráficos. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, e após o "Sair" o processo principal recusa responder. Por fim, cadastra um usuário e um banco a partir de um banco de dados vazio.
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`40 verificações ok, 0 falha(s)`**.
+- O resultado esperado termina com **`45 verificações ok, 0 falha(s)`**.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---

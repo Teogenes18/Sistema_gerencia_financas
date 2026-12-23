@@ -98,19 +98,72 @@ async function runMigrations(sequelize, { migrations, backupDir = null, keepBack
     backupPath = await backupDatabase(sequelize, backupDir, keepBackups);
   }
 
-  const queryInterface = sequelize.getQueryInterface();
   for (const migration of pending) {
-    await sequelize.transaction(async (transaction) => {
-      // Toda consulta da migração deve receber { transaction } para fazer parte dela.
-      await migration.up({ queryInterface, sequelize, transaction, logger });
-      await sequelize.query(`INSERT INTO ${MIGRATIONS_TABLE} (name, appliedAt) VALUES (?, ?)`, {
-        replacements: [migration.name, new Date().toISOString()],
-        transaction
-      });
-    });
+    if (migration.rebuildsTables) {
+      await runWithForeignKeysOff(sequelize, migration, logger);
+    } else {
+      await runInTransaction(sequelize, migration, logger);
+    }
   }
 
   return { applied: pending.map((m) => m.name), backupPath };
+}
+
+function recordMigration(sequelize, migration, transaction) {
+  return sequelize.query(`INSERT INTO ${MIGRATIONS_TABLE} (name, appliedAt) VALUES (?, ?)`, {
+    replacements: [migration.name, new Date().toISOString()],
+    transaction
+  });
+}
+
+async function runInTransaction(sequelize, migration, logger) {
+  const queryInterface = sequelize.getQueryInterface();
+  await sequelize.transaction(async (transaction) => {
+    // Toda consulta da migração deve receber { transaction } para fazer parte dela.
+    await migration.up({ queryInterface, sequelize, transaction, logger });
+    await recordMigration(sequelize, migration, transaction);
+  });
+}
+
+/**
+ * Para migrações que recriam tabelas (`rebuildsTables: true`), seguindo o procedimento
+ * oficial do SQLite (https://www.sqlite.org/lang_altertable.html#otheralter):
+ *
+ * 1. as chaves estrangeiras são desligadas FORA da transação (dentro dela o PRAGMA
+ *    não tem efeito). Com elas ligadas, apagar uma tabela dispararia os
+ *    ON DELETE SET NULL das tabelas que a referenciam e perderia vínculos;
+ * 2. tudo roda numa única transação na conexão principal (por isso a migração
+ *    recebe `transaction: undefined` e NÃO deve abrir transações próprias);
+ * 3. antes de gravar, PRAGMA foreign_key_check confere que nenhuma referência
+ *    ficou quebrada; se ficou, tudo é desfeito;
+ * 4. as chaves estrangeiras são religadas, com sucesso ou erro.
+ */
+async function runWithForeignKeysOff(sequelize, migration, logger) {
+  const queryInterface = sequelize.getQueryInterface();
+  await sequelize.query('PRAGMA foreign_keys = OFF');
+  try {
+    await sequelize.query('BEGIN IMMEDIATE');
+    try {
+      await migration.up({ queryInterface, sequelize, transaction: undefined, logger });
+
+      const [violations] = await sequelize.query('PRAGMA foreign_key_check');
+      if (violations.length > 0) {
+        const sample = violations
+          .slice(0, 3)
+          .map((v) => `${v.table} (linha ${v.rowid}) -> ${v.parent}`)
+          .join('; ');
+        throw new Error(`A migração ${migration.name} deixaria referências quebradas: ${sample}`);
+      }
+
+      await recordMigration(sequelize, migration, undefined);
+      await sequelize.query('COMMIT');
+    } catch (error) {
+      await sequelize.query('ROLLBACK').catch(() => {});
+      throw error;
+    }
+  } finally {
+    await sequelize.query('PRAGMA foreign_keys = ON');
+  }
 }
 
 module.exports = {

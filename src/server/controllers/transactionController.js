@@ -1,5 +1,7 @@
 const { Transaction, Category, Bank } = require('../models');
 const { toCents, fromCents } = require('../money');
+const { assertSession } = require('../session');
+const { findOwnBank } = require('./bankController');
 
 // Formato devolvido às telas: valor em reais (no banco fica em centavos).
 function toPublicTransaction(record) {
@@ -7,19 +9,34 @@ function toPublicTransaction(record) {
   return { ...rest, amount: fromCents(amountCents) };
 }
 
-async function addTransaction(tx) {
+const BANK_NOT_FOUND = { success: false, message: 'Banco não encontrado.' };
+
+/**
+ * Todas as funções recebem a sessão ({ userId, workspaceId }) do processo principal.
+ * As consultas filtram sempre pelo workspace da sessão: ninguém lê nem altera
+ * transações de outro workspace, nem vincula transações a bancos de outro workspace.
+ */
+
+async function addTransaction(session, tx) {
+  assertSession(session);
   if (tx.categoryId == null) {
     return { success: false, message: 'Categoria é obrigatório' };
   }
 
+  const bankId = tx.bankId === undefined || tx.bankId === '' ? null : tx.bankId;
+  if (bankId !== null && !(await findOwnBank(session, bankId))) {
+    return BANK_NOT_FOUND;
+  }
+
   const payload = {
+    workspaceId: session.workspaceId,
+    userId: session.userId,
     transactionType: tx.transactionType,
     amountCents: toCents(tx.amount),
     occurredOn: tx.occurredOn,
     description: tx.description || null,
     categoryId: tx.categoryId,
-    bankId: typeof tx.bankId !== 'undefined' ? tx.bankId : null,
-    userEmail: tx.userEmail,
+    bankId,
     status: typeof tx.status === 'number' ? tx.status : 1
   };
 
@@ -27,15 +44,17 @@ async function addTransaction(tx) {
   return { success: true, transaction: toPublicTransaction(created.get({ plain: true })) };
 }
 
-async function listTransactions(userEmail) {
+async function listTransactions(session) {
+  assertSession(session);
   const results = await Transaction.findAll({
-    where: { userEmail },
-    include:[{
+    where: { workspaceId: session.workspaceId },
+    include: [
+      {
         model: Category,
-        as: 'category', 
+        as: 'category',
         attributes: ['id', 'name']
-      }
-      ,{
+      },
+      {
         model: Bank,
         as: 'bank',
         attributes: ['id', 'name', 'isActive']
@@ -50,24 +69,21 @@ async function listTransactions(userEmail) {
   return results.map((record) => toPublicTransaction(record.get({ plain: true })));
 }
 
-async function deleteTransaction({ id, userEmail }) {
+async function deleteTransaction(session, id) {
+  assertSession(session);
   const deleted = await Transaction.destroy({
-    where: { id, userEmail }
+    where: { id, workspaceId: session.workspaceId }
   });
 
   return { success: deleted > 0 };
 }
 
-async function updateTransactionStatus(id, userEmail, newStatus) {
+async function updateTransactionStatus(session, id, newStatus) {
+  assertSession(session);
   try {
     const [updated] = await Transaction.update(
       { status: newStatus },
-      { 
-        where: { 
-          id, 
-          userEmail 
-        } 
-      }
+      { where: { id, workspaceId: session.workspaceId } }
     );
     return { success: updated > 0 };
   } catch (error) {
@@ -76,8 +92,13 @@ async function updateTransactionStatus(id, userEmail, newStatus) {
   }
 }
 
-async function updateTransaction(id, userEmail, updates) {
+async function updateTransaction(session, id, updates) {
+  assertSession(session);
   try {
+    if (updates.bankId && !(await findOwnBank(session, updates.bankId))) {
+      return BANK_NOT_FOUND;
+    }
+
     const [updated] = await Transaction.update(
       {
         description: updates.description || undefined,
@@ -86,12 +107,7 @@ async function updateTransaction(id, userEmail, updates) {
         categoryId: updates.categoryId || undefined,
         bankId: updates.bankId || undefined
       },
-      { 
-        where: { 
-          id, 
-          userEmail 
-        }
-      }
+      { where: { id, workspaceId: session.workspaceId } }
     );
     return { success: updated > 0, message: 'Transação atualizada com sucesso.' };
   } catch (error) {

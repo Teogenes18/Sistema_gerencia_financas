@@ -61,7 +61,14 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    // Encerra a sessão no processo principal; sem isso, ele continuaria
+    // respondendo como o último usuário conectado.
+    try {
+      await userService.logoutUser();
+    } catch (error) {
+      console.error('Erro ao encerrar a sessão:', error);
+    }
     setUser(null);
   };
 

@@ -7,6 +7,11 @@ const Bank = sequelize.define('Bank', {
     autoIncrement: true,
     primaryKey: true
   },
+  // Dono do banco. Cada usuário só vê os bancos do próprio workspace.
+  workspaceId: {
+    type: DataTypes.STRING(36),
+    allowNull: false
+  },
   name: {
     type: DataTypes.STRING,
     allowNull: false
