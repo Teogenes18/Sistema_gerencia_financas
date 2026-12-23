@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **492 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **533 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -47,7 +47,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    **Para quem desenvolve:** acrescentar ou mudar um campo em `src/server/models` **não altera mais o banco sozinho**. É preciso criar uma migração. Veja [Alterando o banco de dados](#-alterando-o-banco-de-dados).
 6. **Valores em dinheiro agora ficam em centavos no banco.** Na primeira abertura, os valores existentes são convertidos automaticamente (com backup antes). Nada muda na tela.
 
-   **Para quem desenvolve:** as colunas passaram a ser `transactions.amountCents` e `banks.balanceCents` (inteiros; R$ 45,90 = `4590`). As telas continuam enviando e recebendo **reais** (`amount`, `balance`); a conversão é feita só nos controllers, com `toCents` e `fromCents` de [`src/server/money.js`](./src/server/money.js). Nunca grave reais direto nessas colunas.
+   **Para quem desenvolve:** as colunas passaram a ser `transactions.amountCents` e `banks.balanceCents` (inteiros; R$ 45,90 = `4590`). As telas continuam enviando e recebendo **reais** (`amount`, `balance`); a conversão é feita só nas regras ([`src/core/rules/`](./src/core/rules)), com `toCents` e `fromCents` de [`src/server/money.js`](./src/server/money.js). Nunca grave reais direto nessas colunas.
 7. **Cada usuário agora tem seus próprios bancos.** Antes, todos os usuários do computador viam todos os bancos. Na primeira abertura, os bancos existentes passam a pertencer ao usuário (com backup antes); se houver mais de um usuário, cada um fica com uma cópia dos bancos que via, apontando para as próprias transações. Os e-mails passam a ser gravados em minúsculas, e o login aceita o e-mail com maiúsculas ou minúsculas.
 
    **Para quem desenvolve:**
@@ -101,7 +101,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - **Restaurar backup:** mostra o que o arquivo contém e o que a conta tem hoje, e pede confirmação. Então **substitui** os dados da conta pelos do backup, tudo ou nada. Antes, guarda automaticamente uma cópia completa do banco em `%APPDATA%\gerencia-financas\data\backups` (`finance-antes-restaurar-*.sqlite`, as 5 mais recentes). Um arquivo inválido ou alterado é recusado sem mudar nada.
    - O arquivo de backup **não é criptografado**: guarde-o num lugar seguro.
 
-   **Para quem desenvolve:** as regras estão em [`src/server/controllers/backupController.js`](./src/server/controllers/backupController.js) (formato `gerenciador-financas-backup`, versão 1, valores em centavos), e a leitura e gravação do arquivo em [`src/server/backupFile.js`](./src/server/backupFile.js). As janelas de escolha de arquivo são abertas pelo processo principal (`createBackup`, `chooseBackupToRestore`, `restoreBackup(token)`): as telas nunca informam caminhos. Na restauração, os registros ganham identificadores novos, mantendo os vínculos, para que o backup de uma conta possa ser restaurado em outra sem colisão.
+   **Para quem desenvolve:** as regras estão em [`src/core/rules/backup.js`](./src/core/rules/backup.js) (formato `gerenciador-financas-backup`, versão 1, valores em centavos), e a leitura e gravação do arquivo em [`src/server/backupFile.js`](./src/server/backupFile.js). As janelas de escolha de arquivo são abertas pelo processo principal (`createBackup`, `chooseBackupToRestore`, `restoreBackup(token)`): as telas nunca informam caminhos. Na restauração, os registros ganham identificadores novos, mantendo os vínculos, para que o backup de uma conta possa ser restaurado em outra sem colisão.
 16. **Os dados agora ficam criptografados no computador.** ⚠️ **Rode `npm install` de novo depois de baixar esta versão:** a biblioteca do banco de dados mudou (do `sqlite3` para o `better-sqlite3-multiple-ciphers`), e o `electron-rebuild` saiu do projeto. A instalação ficou mais simples: **não é preciso Visual Studio, Python nem recompilar nada**, porque a biblioteca já traz o binário pronto para Windows, macOS e Linux.
    - Na primeira abertura, o banco existente é **criptografado automaticamente**. Antes, o app guarda uma cópia (`backups/finance-antes-criptografia-*.sqlite`) e, depois, confere que nada se perdeu. As cópias de segurança antigas da pasta `backups` também são criptografadas.
    - A chave é gerada pelo app e fica em `%APPDATA%\gerencia-financas\data\chave.bin`, **protegida pela conta do Windows** (não há senha nova para lembrar). Sem ela, o arquivo do banco não abre. Ela protege os dados se o computador for perdido ou o arquivo for copiado; não protege contra um programa malicioso rodando na mesma conta do Windows.
@@ -138,6 +138,15 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - O [Manual de Uso](./usage.md) foi reescrito com todas as funções atuais.
 
    **Para quem desenvolve:** botão só com ícone precisa de `aria-label`; interruptor (`Switch`) precisa de nome em `slotProps.input` **junto com `role: 'switch'`** (sem ele, o MUI troca o papel do campo); use `component="h1"`/`"h2"` nos títulos e `component="p"` em textos que só parecem título. Não use `<Divider>` dentro de `<List>`: use a opção `divider` do `ListItem`.
+20. **As regras do app saíram do Sequelize** (início da Fase 2: web e celular). Nada muda no uso nem na instalação.
+
+   **Para quem desenvolve:**
+   - As regras de bancos, categorias, transações, importação, contas e backup ficam em [`src/core/rules/`](./src/core/rules), e não mais nos controllers. Elas não sabem onde os dados ficam: recebem um **armazenamento** ("store") com operações simples.
+   - No desktop, o armazenamento é o SQLite pelo Sequelize: [`src/server/store/sequelizeStore.js`](./src/server/store/sequelizeStore.js). Os arquivos de `src/server/controllers/` só ligam as regras a ele, com os mesmos nomes de antes: o `main.js` e as telas não mudaram.
+   - A web e o celular vão usar as mesmas regras com o seu armazenamento. O que um armazenamento precisa fazer está em [`src/core/rules/STORE.md`](./src/core/rules/STORE.md), e o **teste de contrato** ([`tests/helpers/storeContract.js`](./tests/helpers/storeContract.js)) confere.
+   - **Regra nova ou mudança de regra:** mexa em `src/core/rules/`, não no armazenamento. Consulta nova ao banco de dados: acrescente a operação no armazenamento, no `STORE.md` e no teste de contrato.
+   - Os IDs (UUID) são criados pelas regras (`src/core/ids.js`), não pelo banco de dados: um aparelho sem internet cria registros que não colidem com os de outro.
+   - Um teste confere que nada em `src/core/` importa arquivos de fora dele.
 
 ---
 

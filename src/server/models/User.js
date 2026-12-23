@@ -9,7 +9,7 @@ const User = sequelize.define('User', {
     allowNull: false,
     defaultValue: () => crypto.randomUUID()
   },
-  // Sempre gravado em minúsculas (veja userController.normalizeEmail).
+  // Sempre gravado em minúsculas (veja normalizeEmail em src/core/rules/users.js).
   email: {
     type: DataTypes.STRING,
     allowNull: false,
