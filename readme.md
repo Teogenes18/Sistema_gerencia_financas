@@ -21,6 +21,8 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```
    O resultado esperado é **188 testes aprovados e 3 falhas esperadas** (veja [Testes](#-testes)).
 
+   Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
+
    Para testar a interface (abre o app e clica nos botões sozinho, com dados temporários):
    ```bash
    npm run test:e2e
@@ -115,7 +117,7 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 **Sobre as "falhas esperadas":** alguns bugs conhecidos estão documentados como testes marcados com `it.fails`. Eles falham de propósito e aparecem como *expected fail* no resultado, o que é normal. Quando um desses bugs for corrigido, o teste correspondente vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste.
 
-**Se todos os arquivos falharem com `Vitest failed to find the runner`** (e o resultado for `no tests`), rode `npm test` de novo. É uma falha intermitente do próprio Vitest 5, que às vezes aparece logo depois de arquivos mudarem (por exemplo, após um `git pull`) e some na rodada seguinte. Não indica problema nos testes nem no código.
+**Rode os testes sempre por `npm test` ou `npm run test:watch`, e não com `npx vitest`.** No Windows, quando o terminal está numa pasta com a letra do disco minúscula (`d:\...`, como pode acontecer no terminal do VS Code), o Vitest carrega duas cópias de si mesmo e **todos** os arquivos falham com `Vitest failed to find the runner` ou `Cannot read properties of undefined (reading 'config')`, com o resultado `no tests`. É um bug conhecido do Vitest 4 e 5 ([vitest-dev/vitest#11872](https://github.com/vitest-dev/vitest/issues/11872)). Os scripts do `npm` iniciam o Vitest por [`scripts/vitest.mjs`](./scripts/vitest.mjs), que corrige o caminho antes. Argumentos continuam funcionando: `npm test -- tests/core` roda só aquela pasta.
 
 ### Teste de interface (`npm run test:e2e`)
 

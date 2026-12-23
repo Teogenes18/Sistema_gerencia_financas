@@ -8,8 +8,8 @@
     "dev": "concurrently \"npm run dev-parcel\" \"npm run start-electron\"",
     "build": "parcel build index.html --target renderer",
     "start": "npm run build && electron .",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "node scripts/vitest.mjs run",
+    "test:watch": "node scripts/vitest.mjs",
     "test:e2e": "npm run build && node tests/e2e/app.e2e.js",
     "postinstall": "electron-rebuild"
   },
