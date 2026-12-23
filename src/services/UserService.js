@@ -13,6 +13,10 @@ export class UserService {
     return this.repository.loginUser(credentials);
   }
 
+  async logoutUser() {
+    return this.repository.logoutUser();
+  }
+
   async checkUserExists() {
     return this.repository.checkUserExists();
   }

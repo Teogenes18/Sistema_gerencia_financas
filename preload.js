@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('__ELECTRON__', true);
 contextBridge.exposeInMainWorld('api', {
   registerUser: (user) => ipcRenderer.invoke('registerUser', user),
   loginUser: (credentials) => ipcRenderer.invoke('loginUser', credentials),
+  logoutUser: () => ipcRenderer.invoke('logoutUser'),
   checkUserExists: () => ipcRenderer.invoke('checkUserExists'),
   addTransaction: (tx) => ipcRenderer.invoke('addTransaction', tx),
   listTransactions: (userEmail) => ipcRenderer.invoke('listTransactions',userEmail),

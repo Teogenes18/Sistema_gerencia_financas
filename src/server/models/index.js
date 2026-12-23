@@ -2,18 +2,22 @@ const Bank = require('./Bank');
 const Transaction = require('./Transaction');
 const User = require('./User');
 const Category = require('./Category');
+const Workspace = require('./Workspace');
+const WorkspaceMember = require('./WorkspaceMember');
 
-Transaction.belongsTo(User, {
-  foreignKey: 'userEmail',
-  targetKey: 'email',
-  as: 'user'
-});
+// Participação nos workspaces
+WorkspaceMember.belongsTo(Workspace, { foreignKey: 'workspaceId', as: 'workspace' });
+WorkspaceMember.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+Workspace.hasMany(WorkspaceMember, { foreignKey: 'workspaceId', as: 'members' });
+User.hasMany(WorkspaceMember, { foreignKey: 'userId', as: 'memberships' });
 
-User.hasMany(Transaction, {
-  foreignKey: 'userEmail',
-  sourceKey: 'email',
-  as: 'transactions'
-});
+// Dono dos dados
+Bank.belongsTo(Workspace, { foreignKey: 'workspaceId', as: 'workspace' });
+Transaction.belongsTo(Workspace, { foreignKey: 'workspaceId', as: 'workspace' });
+
+// Autor da transação
+Transaction.belongsTo(User, { foreignKey: 'userId', as: 'author' });
+User.hasMany(Transaction, { foreignKey: 'userId', as: 'transactions' });
 
 Transaction.belongsTo(Category, {
   foreignKey: 'categoryId',
@@ -39,5 +43,7 @@ module.exports = {
   Bank,
   Transaction,
   User,
-  Category
+  Category,
+  Workspace,
+  WorkspaceMember
 };

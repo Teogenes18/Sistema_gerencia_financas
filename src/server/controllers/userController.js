@@ -1,16 +1,45 @@
 const bcrypt = require('bcryptjs');
-const { User } = require('../models');
+const { fn, col, where } = require('sequelize');
+const { sequelize } = require('../database');
+const { User, Workspace, WorkspaceMember } = require('../models');
 
 const emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+/** E-mails são comparados e gravados sem espaços e em minúsculas. */
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+/**
+ * Procura pelo e-mail normalizado. Bancos antigos podem ter contas cujo e-mail só
+ * difere em maiúsculas de outro (a migração 0004 as manteve como estavam); para
+ * elas, o e-mail digitado exatamente como foi cadastrado também é aceito.
+ */
+async function findUserByEmail(email) {
+  return (
+    (await User.findOne({ where: { email: normalizeEmail(email) } })) ||
+    (await User.findOne({ where: { email: String(email || '').trim() } }))
+  );
+}
+
+async function findPersonalWorkspaceId(userId) {
+  const membership = await WorkspaceMember.findOne({
+    where: { userId, role: 'owner' },
+    order: [['createdAt', 'ASC']]
+  });
+  return membership ? membership.workspaceId : null;
+}
+
 async function registerUser(user) {
-  const { nome, email, senha } = user;
+  const { nome, senha } = user;
+  const email = normalizeEmail(user.email);
 
   if (!nome || !email || !senha) {
     return { success: false, message: 'Preencha todos os campos.' };
   }
 
-  const existingUser = await User.findByPk(email);
+  // Comparação sem diferenciar maiúsculas, inclusive com contas antigas.
+  const existingUser = await User.findOne({ where: where(fn('lower', col('email')), email) });
   if (existingUser) {
     return { success: false, message: 'Este e-mail já está cadastrado.' };
   }
@@ -24,11 +53,21 @@ async function registerUser(user) {
   }
 
   const hash = bcrypt.hashSync(senha, 10);
-  await User.create({ fullName: nome, email, passwordHash: hash });
+
+  // Usuário e seu espaço financeiro pessoal são criados juntos, ou nenhum dos dois.
+  await sequelize.transaction(async (transaction) => {
+    const created = await User.create({ fullName: nome, email, passwordHash: hash }, { transaction });
+    const workspace = await Workspace.create({ name: 'Pessoal' }, { transaction });
+    await WorkspaceMember.create({ workspaceId: workspace.id, userId: created.id, role: 'owner' }, { transaction });
+  });
 
   return { success: true, message: 'Usuário cadastrado com sucesso.' };
 }
 
+/**
+ * Confere as credenciais. Em caso de sucesso devolve também o workspaceId, que o
+ * processo principal guarda na sessão (e não repassa às telas).
+ */
 async function loginUser(credentials) {
   const { email, senha } = credentials;
 
@@ -36,7 +75,7 @@ async function loginUser(credentials) {
     return { success: false, message: 'Preencha e-mail e senha.' };
   }
 
-  const user = await User.findByPk(email);
+  const user = await findUserByEmail(email);
   if (!user) {
     return { success: false, message: 'E-mail ou senha inválidos.' };
   }
@@ -46,10 +85,16 @@ async function loginUser(credentials) {
     return { success: false, message: 'E-mail ou senha inválidos.' };
   }
 
+  const workspaceId = await findPersonalWorkspaceId(user.id);
+  if (!workspaceId) {
+    return { success: false, message: 'Não foi possível abrir os dados desta conta.' };
+  }
+
   return {
     success: true,
     message: 'Login bem-sucedido.',
-    userId: user.email,
+    userId: user.id,
+    workspaceId,
     nome: user.fullName
   };
 }
@@ -60,6 +105,7 @@ async function checkUserExists() {
 }
 
 module.exports = {
+  normalizeEmail,
   registerUser,
   loginUser,
   checkUserExists

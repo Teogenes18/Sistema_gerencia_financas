@@ -1,10 +1,19 @@
+const crypto = require('crypto');
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../database');
 
 const User = sequelize.define('User', {
+  id: {
+    type: DataTypes.STRING(36),
+    primaryKey: true,
+    allowNull: false,
+    defaultValue: () => crypto.randomUUID()
+  },
+  // Sempre gravado em minúsculas (veja userController.normalizeEmail).
   email: {
     type: DataTypes.STRING,
-    primaryKey: true
+    allowNull: false,
+    unique: true
   },
   fullName: {
     type: DataTypes.STRING,

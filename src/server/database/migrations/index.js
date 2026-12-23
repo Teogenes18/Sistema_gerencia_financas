@@ -16,5 +16,6 @@
 module.exports = [
   require('./0001-esquema-inicial'),
   require('./0002-categorias-padrao'),
-  require('./0003-valores-em-centavos')
+  require('./0003-valores-em-centavos'),
+  require('./0004-usuarios-e-workspaces')
 ];

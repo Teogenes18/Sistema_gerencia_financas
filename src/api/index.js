@@ -74,6 +74,8 @@ const getFallbackApi = () => ({
     };
   },
 
+  logoutUser: async () => ({ success: true }),
+
   checkUserExists: async () => {
     const users = readStorage(STORAGE_KEYS.users);
     return { userExists: users.length > 0 };
@@ -175,6 +177,7 @@ const callPlatformApi = (methodName, args = []) => {
 export const apiClient = {
   registerUser: (user) => callPlatformApi('registerUser', [user]),
   loginUser: (credentials) => callPlatformApi('loginUser', [credentials]),
+  logoutUser: () => callPlatformApi('logoutUser'),
   checkUserExists: () => callPlatformApi('checkUserExists'),
   addTransaction: (tx) => callPlatformApi('addTransaction', [tx]),
   listTransactions: (userEmail) => callPlatformApi('listTransactions', [userEmail]),

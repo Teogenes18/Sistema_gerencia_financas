@@ -1,12 +1,20 @@
 const { Bank } = require('../models');
 const { toCents, fromCents } = require('../money');
+const { assertSession } = require('../session');
 
 // Formato devolvido às telas: saldo em reais.
 function toPublicBank(bank) {
   return { id: bank.id, name: bank.name, balance: fromCents(bank.balanceCents), isActive: bank.isActive };
 }
 
-async function addBank(bank) {
+/** Banco do workspace da sessão, ou null se não existir ou for de outro workspace. */
+async function findOwnBank(session, id) {
+  if (id === null || id === undefined || id === '') return null;
+  return Bank.findOne({ where: { id, workspaceId: session.workspaceId } });
+}
+
+async function addBank(session, bank) {
+  assertSession(session);
   const { nome, saldo } = bank;
 
   if (!nome || nome.trim() === '') {
@@ -19,6 +27,7 @@ async function addBank(bank) {
   }
 
   await Bank.create({
+    workspaceId: session.workspaceId,
     name: nome.trim(),
     balanceCents: toCents(valorSaldo),
     isActive: true
@@ -27,21 +36,27 @@ async function addBank(bank) {
   return { success: true, message: 'Banco cadastrado com sucesso.' };
 }
 
-async function listBanks() {
-  const banks = await Bank.findAll({ attributes: ['id', 'name', 'balanceCents', 'isActive'], order: [['name', 'ASC']] });
+async function listBanks(session) {
+  assertSession(session);
+  const banks = await Bank.findAll({
+    where: { workspaceId: session.workspaceId },
+    attributes: ['id', 'name', 'balanceCents', 'isActive'],
+    order: [['name', 'ASC']]
+  });
   return banks.map((b) => toPublicBank(b.get({ plain: true })));
 }
 
-async function setBankStatus(id) {
+async function setBankStatus(session, id) {
+  assertSession(session);
   try {
-    const bank = await Bank.findByPk(id);
+    const bank = await findOwnBank(session, id);
     if (!bank) {
       return { success: false, message: 'Banco não encontrado.' };
     }
-    
+
     bank.isActive = !bank.isActive;
     await bank.save();
-    
+
     const statusMsg = bank.isActive ? 'ativado' : 'desativado';
     return { success: true, message: `Banco ${statusMsg} com sucesso.` };
   } catch (error) {
@@ -53,5 +68,6 @@ async function setBankStatus(id) {
 module.exports = {
   addBank,
   listBanks,
-  setBankStatus
+  setBankStatus,
+  findOwnBank
 };

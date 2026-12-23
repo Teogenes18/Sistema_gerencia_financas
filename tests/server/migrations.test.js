@@ -85,7 +85,12 @@ describe('banco novo', () => {
     const db = openDatabase();
     const result = await migrate(db);
 
-    expect(result.applied).toEqual(['0001-esquema-inicial', '0002-categorias-padrao', '0003-valores-em-centavos']);
+    expect(result.applied).toEqual([
+      '0001-esquema-inicial',
+      '0002-categorias-padrao',
+      '0003-valores-em-centavos',
+      '0004-usuarios-e-workspaces'
+    ]);
     expect(await appliedNames(db)).toEqual(result.applied);
   });
 
@@ -357,5 +362,246 @@ describe('segurança do executor', () => {
     }
 
     expect(fs.readdirSync(backupDir)).toHaveLength(2);
+  });
+});
+
+describe('executor: migrações que recriam tabelas (rebuildsTables)', () => {
+  // Pai e filho com ON DELETE SET NULL, como transactions -> banks.
+  async function parentAndChild(db) {
+    await db.query('CREATE TABLE pai (id INTEGER PRIMARY KEY, nome TEXT)');
+    await db.query(
+      'CREATE TABLE filho (id INTEGER PRIMARY KEY, paiId INTEGER REFERENCES pai (id) ON DELETE SET NULL)'
+    );
+    await db.query("INSERT INTO pai VALUES (1, 'a'), (2, 'b')");
+    await db.query('INSERT INTO filho VALUES (10, 1), (20, 2)');
+  }
+
+  const rebuildParent = {
+    name: '0001-recria-pai',
+    rebuildsTables: true,
+    up: async ({ sequelize }) => {
+      await sequelize.query('CREATE TABLE pai_novo (id INTEGER PRIMARY KEY, nome TEXT NOT NULL)');
+      await sequelize.query('INSERT INTO pai_novo SELECT id, nome FROM pai');
+      await sequelize.query('DROP TABLE pai');
+      await sequelize.query('ALTER TABLE pai_novo RENAME TO pai');
+    }
+  };
+
+  it('recria uma tabela sem disparar o ON DELETE SET NULL das tabelas que a referenciam', async () => {
+    const db = openDatabase();
+    await parentAndChild(db);
+
+    await runMigrations(db, { migrations: [rebuildParent] });
+
+    const [rows] = await db.query('SELECT id, paiId FROM filho ORDER BY id');
+    expect(rows).toEqual([
+      { id: 10, paiId: 1 },
+      { id: 20, paiId: 2 }
+    ]);
+  });
+
+  it('religa as chaves estrangeiras ao terminar', async () => {
+    const db = openDatabase();
+    await parentAndChild(db);
+    await runMigrations(db, { migrations: [rebuildParent] });
+
+    const { foreign_keys } = await db.query('PRAGMA foreign_keys', { plain: true });
+    expect(foreign_keys).toBe(1);
+  });
+
+  it('desfaz tudo e religa as chaves estrangeiras se a migração falhar', async () => {
+    const db = openDatabase();
+    const failing = {
+      name: '0001-falha',
+      rebuildsTables: true,
+      up: async ({ sequelize }) => {
+        await sequelize.query('CREATE TABLE criada_antes_da_falha (id INTEGER PRIMARY KEY)');
+        throw new Error('falha simulada');
+      }
+    };
+
+    await expect(runMigrations(db, { migrations: [failing] })).rejects.toThrow('falha simulada');
+
+    expect(Object.keys(await tableSql(db))).toEqual([]);
+    expect(await appliedNames(db)).toEqual([]);
+    const { foreign_keys } = await db.query('PRAGMA foreign_keys', { plain: true });
+    expect(foreign_keys).toBe(1);
+  });
+
+  it('recusa gravar se a migração deixar referências quebradas', async () => {
+    const db = openDatabase();
+    await parentAndChild(db);
+    const breaksReferences = {
+      name: '0001-quebra',
+      rebuildsTables: true,
+      up: ({ sequelize }) => sequelize.query('DELETE FROM pai WHERE id = 1')
+    };
+
+    await expect(runMigrations(db, { migrations: [breaksReferences] })).rejects.toThrow(/referências quebradas/);
+
+    const [pais] = await db.query('SELECT id FROM pai ORDER BY id');
+    expect(pais.map((p) => p.id)).toEqual([1, 2]);
+    expect(await appliedNames(db)).toEqual([]);
+  });
+});
+
+describe('0004: usuários e workspaces', () => {
+  const stamp = (day) => `'2026-01-0${day} 10:00:00.000 +00:00'`;
+
+  /**
+   * Banco no esquema do sync (como as versões antigas deixavam), com usuários,
+   * bancos e transações. `orphans` são transações cujo e-mail não tem usuário.
+   */
+  async function seedSync(db, { users = [], banks = [], transactions = [], orphans = [] }) {
+    for (const sql of Object.values(SYNC_SCHEMA)) await db.query(sql);
+    await db.query(`INSERT INTO categories VALUES (3, 'Alimentação', ${NOW}, ${NOW})`);
+    for (const [i, email] of users.entries()) {
+      await db.query(`INSERT INTO users VALUES (?, ?, 'hash', ${stamp(i + 1)}, ${stamp(i + 1)})`, {
+        replacements: [email, email.split('@')[0]]
+      });
+    }
+    for (const [id, name, balance] of banks) {
+      await db.query(`INSERT INTO banks VALUES (?, ?, ?, 1, ${NOW}, ${NOW})`, { replacements: [id, name, balance] });
+    }
+    const insertTx = ([id, email, bankId, amount]) =>
+      db.query(
+        `INSERT INTO transactions VALUES (?, 'despesa', ?, '2026-01-05', ?, 3, ?, ?, 1, ${NOW}, ${NOW})`,
+        { replacements: [id, amount, `tx${id}`, bankId, email] }
+      );
+    for (const tx of transactions) await insertTx(tx);
+    if (orphans.length) {
+      await db.query('PRAGMA foreign_keys = OFF');
+      for (const tx of orphans) await insertTx(tx);
+      await db.query('PRAGMA foreign_keys = ON');
+    }
+  }
+
+  const one = async (db, sql) => (await db.query(sql))[0][0];
+  const all = async (db, sql) => (await db.query(sql))[0];
+
+  it('dá um UUID a cada usuário, grava o e-mail em minúsculas e cria o workspace pessoal', async () => {
+    const db = openDatabase();
+    await seedSync(db, { users: ['Ana@Exemplo.com'] });
+
+    await migrate(db);
+
+    const user = await one(db, 'SELECT * FROM users');
+    expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(user.email).toBe('ana@exemplo.com');
+    const member = await one(db, 'SELECT * FROM workspace_members');
+    expect(member).toMatchObject({ userId: user.id, role: 'owner' });
+    expect(await one(db, 'SELECT name FROM workspaces')).toEqual({ name: 'Pessoal' });
+  });
+
+  it('com um usuário, os bancos e transações passam a ser dele, mantendo os IDs e valores', async () => {
+    const db = openDatabase();
+    await seedSync(db, {
+      users: ['ana@exemplo.com'],
+      banks: [[7, 'Nubank', 100]],
+      transactions: [[42, 'ana@exemplo.com', 7, 45.9]]
+    });
+
+    await migrate(db);
+
+    const { id: userId } = await one(db, 'SELECT id FROM users');
+    const { workspaceId } = await one(db, 'SELECT workspaceId FROM workspace_members');
+    expect(await one(db, 'SELECT * FROM banks')).toMatchObject({ id: 7, workspaceId, name: 'Nubank', balanceCents: 10000 });
+    expect(await one(db, 'SELECT * FROM transactions')).toMatchObject({
+      id: 42,
+      workspaceId,
+      userId,
+      bankId: 7,
+      amountCents: 4590,
+      description: 'tx42'
+    });
+    expect(await db.getQueryInterface().describeTable('transactions')).not.toHaveProperty('userEmail');
+  });
+
+  it('com vários usuários, cada um fica com os mesmos bancos que via e as próprias transações', async () => {
+    const db = openDatabase();
+    await seedSync(db, {
+      users: ['ana@exemplo.com', 'bruno@exemplo.com'],
+      banks: [[1, 'Nubank', 100]],
+      transactions: [
+        [1, 'ana@exemplo.com', 1, 10],
+        [2, 'bruno@exemplo.com', 1, 20]
+      ]
+    });
+
+    await migrate(db);
+
+    const members = await all(
+      db,
+      'SELECT u.email, m.workspaceId FROM workspace_members m JOIN users u ON u.id = m.userId ORDER BY u.email'
+    );
+    const ws = Object.fromEntries(members.map((m) => [m.email.split('@')[0], m.workspaceId]));
+    expect(ws.ana).not.toBe(ws.bruno);
+
+    const banks = await all(db, 'SELECT id, workspaceId, name, balanceCents FROM banks ORDER BY id');
+    expect(banks).toHaveLength(2);
+    const bancoAna = banks.find((b) => b.workspaceId === ws.ana);
+    const bancoBruno = banks.find((b) => b.workspaceId === ws.bruno);
+    expect(bancoAna).toMatchObject({ id: 1, name: 'Nubank', balanceCents: 10000 });
+    expect(bancoBruno).toMatchObject({ name: 'Nubank', balanceCents: 10000 });
+
+    const txs = await all(db, 'SELECT id, workspaceId, bankId FROM transactions ORDER BY id');
+    expect(txs).toEqual([
+      { id: 1, workspaceId: ws.ana, bankId: bancoAna.id },
+      { id: 2, workspaceId: ws.bruno, bankId: bancoBruno.id }
+    ]);
+  });
+
+  it('mantém como estavam e-mails que só diferem em maiúsculas', async () => {
+    const db = openDatabase();
+    await seedSync(db, { users: ['Ana@Exemplo.com', 'ana@exemplo.com'] });
+
+    await migrate(db);
+
+    const emails = (await all(db, 'SELECT email FROM users ORDER BY email')).map((u) => u.email);
+    expect(emails).toEqual(['Ana@Exemplo.com', 'ana@exemplo.com']);
+    expect(silentLogger.warn).toHaveBeenCalledWith(expect.stringMatching(/maiúsculas/));
+  });
+
+  it('guarda transações sem usuário correspondente no workspace mais antigo, sem autor', async () => {
+    const db = openDatabase();
+    await seedSync(db, {
+      users: ['ana@exemplo.com'],
+      orphans: [[5, 'fantasma@exemplo.com', null, 30]]
+    });
+
+    await migrate(db);
+
+    const { workspaceId } = await one(db, 'SELECT workspaceId FROM workspace_members');
+    expect(await one(db, 'SELECT * FROM transactions')).toMatchObject({ id: 5, workspaceId, userId: null, amountCents: 3000 });
+    expect(silentLogger.warn).toHaveBeenCalledWith(expect.stringMatching(/sem usuário correspondente/));
+  });
+
+  it('guarda bancos existentes sem nenhum usuário num workspace sem membros', async () => {
+    const db = openDatabase();
+    await seedSync(db, { banks: [[1, 'Nubank', 10]] });
+
+    await migrate(db);
+
+    const workspace = await one(db, 'SELECT * FROM workspaces');
+    expect(workspace.name).toBe('Dados sem usuário');
+    expect(await one(db, 'SELECT workspaceId FROM banks')).toEqual({ workspaceId: workspace.id });
+    expect(await count(db, 'workspace_members')).toBe(0);
+  });
+
+  it('termina sem nenhuma referência quebrada', async () => {
+    const db = openDatabase();
+    await seedSync(db, {
+      users: ['ana@exemplo.com', 'bruno@exemplo.com'],
+      banks: [[1, 'Nubank', 100], [2, 'Itaú', 50]],
+      transactions: [
+        [1, 'ana@exemplo.com', 1, 10],
+        [2, 'bruno@exemplo.com', 2, 20],
+        [3, 'bruno@exemplo.com', null, 5]
+      ]
+    });
+
+    await migrate(db);
+
+    expect(await all(db, 'PRAGMA foreign_key_check')).toEqual([]);
   });
 });

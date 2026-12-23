@@ -5,25 +5,44 @@ import { setupDatabase, resetData, controllers, models } from '../helpers/db.js'
 const { userController } = controllers;
 
 const validUser = { nome: 'Ana Souza', email: 'ana@exemplo.com', senha: 'senha1234' };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+const findByEmail = (email) => models.User.findOne({ where: { email } });
 
 beforeAll(setupDatabase);
 beforeEach(resetData);
 
 describe('registerUser', () => {
-  it('cadastra um usuário válido', async () => {
+  it('cadastra um usuário válido, identificado por UUID', async () => {
     const result = await userController.registerUser(validUser);
     expect(result.success).toBe(true);
 
-    const stored = await models.User.findByPk(validUser.email);
+    const stored = await findByEmail(validUser.email);
     expect(stored.fullName).toBe('Ana Souza');
+    expect(stored.id).toMatch(UUID);
+  });
+
+  it('cria junto um workspace pessoal, do qual o usuário é dono', async () => {
+    await userController.registerUser(validUser);
+    const stored = await findByEmail(validUser.email);
+
+    const memberships = await models.WorkspaceMember.findAll({ where: { userId: stored.id } });
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0].role).toBe('owner');
+    expect(await models.Workspace.findByPk(memberships[0].workspaceId)).not.toBeNull();
   });
 
   it('guarda a senha como hash bcrypt, nunca em texto puro', async () => {
     await userController.registerUser(validUser);
-    const stored = await models.User.findByPk(validUser.email);
+    const stored = await findByEmail(validUser.email);
 
     expect(stored.passwordHash).not.toBe(validUser.senha);
     expect(bcrypt.compareSync(validUser.senha, stored.passwordHash)).toBe(true);
+  });
+
+  it('grava o e-mail sem espaços e em minúsculas', async () => {
+    await userController.registerUser({ ...validUser, email: '  Ana@Exemplo.COM ' });
+    expect(await findByEmail('ana@exemplo.com')).not.toBeNull();
   });
 
   it.each([
@@ -56,11 +75,16 @@ describe('registerUser', () => {
     expect(result).toEqual({ success: false, message: 'Este e-mail já está cadastrado.' });
   });
 
-  // BUG conhecido: o e-mail não é normalizado, então "Ana@..." e "ana@..." viram contas diferentes.
-  // Quando for corrigido, este teste passará a ser aprovado e o `.fails` deve ser removido.
-  it.fails('trata e-mail sem diferenciar maiúsculas de minúsculas', async () => {
+  // Era um bug conhecido (it.fails) até a migração 0004 normalizar os e-mails.
+  it('trata e-mail sem diferenciar maiúsculas de minúsculas', async () => {
     await userController.registerUser(validUser);
     const result = await userController.registerUser({ ...validUser, email: 'Ana@Exemplo.com' });
+    expect(result.success).toBe(false);
+  });
+
+  it('também reconhece contas antigas gravadas com maiúsculas', async () => {
+    await models.User.create({ email: 'Bia@Exemplo.com', fullName: 'Bia', passwordHash: 'x' });
+    const result = await userController.registerUser({ ...validUser, email: 'bia@exemplo.com' });
     expect(result.success).toBe(false);
   });
 });
@@ -70,9 +94,28 @@ describe('loginUser', () => {
     await userController.registerUser(validUser);
   });
 
-  it('autentica com credenciais corretas', async () => {
+  it('autentica e devolve o id e o workspace do usuário', async () => {
+    const stored = await findByEmail(validUser.email);
     const result = await userController.loginUser({ email: validUser.email, senha: validUser.senha });
-    expect(result).toMatchObject({ success: true, userId: validUser.email, nome: 'Ana Souza' });
+
+    expect(result).toMatchObject({ success: true, userId: stored.id, nome: 'Ana Souza' });
+    expect(result.workspaceId).toMatch(UUID);
+  });
+
+  it('aceita o e-mail com maiúsculas e espaços', async () => {
+    const result = await userController.loginUser({ email: ' ANA@exemplo.com ', senha: validUser.senha });
+    expect(result.success).toBe(true);
+  });
+
+  it('aceita o e-mail exato de contas antigas gravadas com maiúsculas', async () => {
+    const hash = bcrypt.hashSync('senha1234', 4);
+    await models.User.create({ email: 'Bia@Exemplo.com', fullName: 'Bia', passwordHash: hash }).then(async (u) => {
+      const ws = await models.Workspace.create({ name: 'Pessoal' });
+      await models.WorkspaceMember.create({ workspaceId: ws.id, userId: u.id, role: 'owner' });
+    });
+
+    const result = await userController.loginUser({ email: 'Bia@Exemplo.com', senha: 'senha1234' });
+    expect(result).toMatchObject({ success: true, nome: 'Bia' });
   });
 
   it('não informa se o erro foi no e-mail ou na senha', async () => {

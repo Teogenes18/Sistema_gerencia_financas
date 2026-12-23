@@ -1,5 +1,6 @@
 const { Transaction, Bank, Category } = require('../models');
 const { toCents } = require('../money');
+const { assertSession } = require('../session');
 
 async function validateImportFile(transactions) {
   if (!Array.isArray(transactions) || transactions.length === 0) {
@@ -21,7 +22,8 @@ async function validateImportFile(transactions) {
   return { valid: true, message: 'Arquivo válido.', count: transactions.length };
 }
 
-async function importTransactions(userEmail, transactions, selectedBankId) {
+async function importTransactions(session, transactions, selectedBankId) {
+  assertSession(session);
   if (!Array.isArray(transactions) || transactions.length === 0) {
     return { success: false, message: '❌ Nenhuma transação para importar.' };
   }
@@ -35,7 +37,8 @@ async function importTransactions(userEmail, transactions, selectedBankId) {
   try {
     let bankId = selectedBankId;
     if (bankId) {
-      const bank = await Bank.findByPk(bankId);
+      // Só aceita bancos do próprio workspace.
+      const bank = await Bank.findOne({ where: { id: bankId, workspaceId: session.workspaceId } });
       if (!bank) {
         return { success: false, message: '❌ Banco selecionado não encontrado.' };
       }
@@ -106,7 +109,8 @@ async function importTransactions(userEmail, transactions, selectedBankId) {
           description: normalizedDescription,
           categoryId: categoryId,
           bankId: bankId || null,
-          userEmail: userEmail,
+          workspaceId: session.workspaceId,
+          userId: session.userId,
           status: typeof tx.status === 'number' ? tx.status : 1
         });
 

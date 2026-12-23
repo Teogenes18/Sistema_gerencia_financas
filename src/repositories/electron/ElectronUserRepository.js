@@ -10,6 +10,10 @@ export class ElectronUserRepository extends UserRepository {
     return apiClient.loginUser(credentials);
   }
 
+  async logoutUser() {
+    return apiClient.logoutUser();
+  }
+
   async checkUserExists() {
     return apiClient.checkUserExists();
   }
