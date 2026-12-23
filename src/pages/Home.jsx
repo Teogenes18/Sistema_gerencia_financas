@@ -45,6 +45,8 @@ import 'jspdf-autotable';
 import React from 'react';
 import ImportModal from '../pages/ImportModal';
 import categoryService from '../services/CategoryService';
+import bankService from '../services/BankService';
+import transactionService from '../services/TransactionService';
 import { totalBalance } from '../core/balance';
 
 export default function Home() {
@@ -107,7 +109,7 @@ export default function Home() {
   const loadTransactions = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const data = await window.api.listTransactions(user.id);
+      const data = await transactionService.listTransactions();
       setTransactions(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error(err);
@@ -128,12 +130,8 @@ export default function Home() {
     loadCategories();
     async function loadBanks() {
       try {
-        if (window.api.listBanks) {
-          const bs = await window.api.listBanks();
-          setBanks(Array.isArray(bs) ? bs : []);
-        } else {
-          setBanks([]);
-        }
+        const bs = await bankService.listBanks();
+        setBanks(Array.isArray(bs) ? bs : []);
       } catch (e) {
         console.error('Erro ao carregar bancos', e);
         setBanks([]);
@@ -144,15 +142,14 @@ export default function Home() {
 
   const onSubmit = async (data) => {
     try {
-      const result = await window.api.addTransaction({
+      const result = await transactionService.addTransaction({
         transactionType: data.tipo,
         amount: parseFloat(data.valor),
         occurredOn: data.data,
         description: data.descricao.trim(),
         categoryId: data.categoryId || null,
         bankId: data.bankId || null,
-        status: parseInt(data.status, 10),
-        userEmail: user.id
+        status: parseInt(data.status, 10)
       });
 
       // O back-end valida e pode recusar; nesse caso, a janela fica aberta com o motivo.
@@ -175,7 +172,8 @@ export default function Home() {
     if (!confirmed) return;
 
     try {
-      await window.api.deleteTransaction(id, user.id);
+      const result = await transactionService.deleteTransaction(id);
+      if (!result?.success) alert('Não foi possível excluir a transação.');
       loadTransactions();
     } catch (err) {
       console.error('Erro ao excluir transação:', err);
@@ -225,7 +223,7 @@ export default function Home() {
 
   const onEditSubmit = async (data) => {
     try {
-      const result = await window.api.updateTransaction(editingTransaction.id, user.id, {
+      const result = await transactionService.updateTransaction(editingTransaction.id, {
         description: data.descricao.trim(),
         amount: parseFloat(data.valor),
         occurredOn: data.data,
@@ -286,7 +284,8 @@ const displayedTransactions = transactions.filter((t) => {
   const handleToggleStatus = async (id, currentStatus) => {
     try {
       const newStatus = currentStatus === 1 ? 0 : 1;
-      await window.api.updateTransactionStatus(id, user.id, newStatus);
+      const result = await transactionService.updateTransactionStatus(id, newStatus);
+      if (!result?.success) alert('Não foi possível atualizar o status da transação.');
       loadTransactions();
     } catch (error) {
       console.error('Erro ao atualizar status:', error);
@@ -1001,7 +1000,6 @@ const displayedTransactions = transactions.filter((t) => {
         open={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         banks={banks}
-        userEmail={user.id}
         onImportSuccess={loadTransactions}
       />
     </Container>

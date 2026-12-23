@@ -35,6 +35,7 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { useAuth } from '../context/AuthContext';
 import categoryService from '../services/CategoryService';
+import transactionService from '../services/TransactionService';
 import { expensesByCategory, sumValues, dailyTotals, cumulativeTotals } from '../core/reports';
 
 const COLORS = [
@@ -81,7 +82,7 @@ export default function Charts() {
   const loadData = async () => {
     if (!user?.id) return;
     try {
-      const data = await window.api.listTransactions(user.id);
+      const data = await transactionService.listTransactions();
       setTransactions(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Erro ao carregar transações', err);

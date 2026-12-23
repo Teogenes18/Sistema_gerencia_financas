@@ -1,13 +1,11 @@
+import { isElectronAvailable } from '../api';
 import { ElectronPlatformAdapter } from './electron/ElectronPlatformAdapter';
 import { WebPlatformAdapter } from './web/WebPlatformAdapter';
 
-const getPlatformAdapter = () => {
-  if (typeof window !== 'undefined' && window.__ELECTRON__) {
-    return new ElectronPlatformAdapter();
-  }
+/** O app está rodando dentro do Electron, com acesso ao banco de dados local? */
+export const isDesktopPlatform = () => isElectronAvailable();
 
-  return new WebPlatformAdapter();
-};
+const getPlatformAdapter = () => (isDesktopPlatform() ? new ElectronPlatformAdapter() : new WebPlatformAdapter());
 
 export function createUserRepository() {
   return getPlatformAdapter().createUserRepository();

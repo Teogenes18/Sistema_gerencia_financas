@@ -138,7 +138,10 @@ async function updateTransaction(session, id, updates) {
       },
       { where: { id, workspaceId: session.workspaceId } }
     );
-    return { success: updated > 0, message: 'Transação atualizada com sucesso.' };
+    // Antes, a mensagem de sucesso voltava mesmo quando nada era alterado, e a tela a mostrava como erro.
+    return updated > 0
+      ? { success: true, message: 'Transação atualizada com sucesso.' }
+      : { success: false, message: 'Transação não encontrada.' };
   } catch (error) {
     console.error('Erro ao atualizar transação:', error);
     throw error;

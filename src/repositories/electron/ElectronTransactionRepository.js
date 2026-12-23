@@ -2,24 +2,32 @@ import { TransactionRepository } from '../TransactionRepository';
 import { apiClient } from '../../api';
 
 export class ElectronTransactionRepository extends TransactionRepository {
+  async listTransactions() {
+    return apiClient.listTransactions();
+  }
+
   async addTransaction(transaction) {
     return apiClient.addTransaction(transaction);
   }
 
-  async listTransactions(userEmail) {
-    return apiClient.listTransactions(userEmail);
+  async updateTransaction(id, updates) {
+    return apiClient.updateTransaction(id, updates);
   }
 
-  async deleteTransaction(payload) {
-    return apiClient.deleteTransaction(payload.id, payload.userEmail);
+  async updateTransactionStatus(id, status) {
+    return apiClient.updateTransactionStatus(id, status);
   }
 
-  async updateTransactionStatus(id, userEmail, status) {
-    return apiClient.updateTransactionStatus(id, userEmail, status);
+  async deleteTransaction(id) {
+    return apiClient.deleteTransaction(id);
   }
 
-  async updateTransaction(id, userEmail, updates) {
-    return apiClient.updateTransaction(id, userEmail, updates);
+  async validateImportFile(transactions) {
+    return apiClient.validateImportFile(transactions);
+  }
+
+  async importTransactions(transactions, bankId) {
+    return apiClient.importTransactions(transactions, bankId);
   }
 }
 
