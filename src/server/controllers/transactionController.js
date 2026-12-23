@@ -1,5 +1,6 @@
 const { Transaction, Category, Bank } = require('../models');
 const { toCents, fromCents } = require('../money');
+const { validateTransaction } = require('../../core/validation');
 const { assertSession } = require('../session');
 const { findOwnBank } = require('./bankController');
 
@@ -23,6 +24,19 @@ async function addTransaction(session, tx) {
     return { success: false, message: 'Categoria é obrigatório' };
   }
 
+  // O back-end é quem decide: a validação das telas é só conforto para quem digita.
+  const validation = validateTransaction({
+    transactionType: tx.transactionType,
+    amount: tx.amount,
+    occurredOn: tx.occurredOn,
+    description: tx.description,
+    categoryId: tx.categoryId,
+    ...(tx.status !== undefined ? { status: tx.status } : {})
+  });
+  if (!validation.valid) {
+    return { success: false, message: validation.message, errors: validation.errors };
+  }
+
   const bankId = tx.bankId === undefined || tx.bankId === '' ? null : tx.bankId;
   if (bankId !== null && !(await findOwnBank(session, bankId))) {
     return BANK_NOT_FOUND;
@@ -34,7 +48,7 @@ async function addTransaction(session, tx) {
     transactionType: tx.transactionType,
     amountCents: toCents(tx.amount),
     occurredOn: tx.occurredOn,
-    description: tx.description || null,
+    description: String(tx.description).trim(),
     categoryId: tx.categoryId,
     bankId,
     status: typeof tx.status === 'number' ? tx.status : 1
@@ -97,6 +111,19 @@ async function updateTransactionStatus(session, id, newStatus) {
 async function updateTransaction(session, id, updates) {
   assertSession(session);
   try {
+    // Valida só os campos enviados. (Campos vazios continuam sendo ignorados abaixo.)
+    const validation = validateTransaction(
+      {
+        ...(updates.amount !== undefined ? { amount: updates.amount } : {}),
+        ...(updates.occurredOn ? { occurredOn: updates.occurredOn } : {}),
+        ...(updates.description !== undefined && updates.description !== '' ? { description: updates.description } : {})
+      },
+      { partial: true }
+    );
+    if (!validation.valid) {
+      return { success: false, message: validation.message, errors: validation.errors };
+    }
+
     if (updates.bankId && !(await findOwnBank(session, updates.bankId))) {
       return BANK_NOT_FOUND;
     }
