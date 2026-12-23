@@ -10,6 +10,7 @@
     "start": "npm run build && electron .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "npm run build && node tests/e2e/app.e2e.js",
     "postinstall": "electron-rebuild"
   },
   "targets": {
@@ -45,6 +46,7 @@
     "events": "^3.3.0",
     "parcel": "^2.16.1",
     "parcel-reporter-static-files-copy": "^1.5.3",
+    "playwright-core": "^1.66.1",
     "process": "^0.11.10",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

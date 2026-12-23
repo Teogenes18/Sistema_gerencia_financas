@@ -85,13 +85,13 @@ describe('banco novo', () => {
     const db = openDatabase();
     const result = await migrate(db);
 
-    expect(result.applied).toEqual(['0001-esquema-inicial', '0002-categorias-padrao']);
+    expect(result.applied).toEqual(['0001-esquema-inicial', '0002-categorias-padrao', '0003-valores-em-centavos']);
     expect(await appliedNames(db)).toEqual(result.applied);
   });
 
-  it('gera exatamente o mesmo esquema que o sync({ alter: true }) gerava', async () => {
+  it('a migração 0001 gera exatamente o mesmo esquema que o sync({ alter: true }) gerava', async () => {
     const db = openDatabase();
-    await migrate(db);
+    await migrate(db, { migrations: migrations.slice(0, 1) });
     expect(await tableSql(db)).toEqual(SYNC_SCHEMA);
   });
 
@@ -140,17 +140,29 @@ describe('modelos e migrações', () => {
 });
 
 describe('banco criado pelo sync (versões até 901e697)', () => {
-  it('preserva todos os dados e não altera a estrutura', async () => {
+  it('preserva todos os dados, com os valores convertidos para centavos', async () => {
     const db = openDatabase();
     await seedCurrentSchemaWithData(db);
 
     await migrate(db);
 
-    expect(await tableSql(db)).toEqual(SYNC_SCHEMA);
     const [[tx]] = await db.query('SELECT * FROM transactions');
-    expect(tx).toMatchObject({ description: 'Mercado', amount: 45.9, categoryId: 3, bankId: 1 });
+    expect(tx).toMatchObject({ description: 'Mercado', amountCents: 4590, categoryId: 3, bankId: 1 });
+    const [[bank]] = await db.query('SELECT * FROM banks');
+    expect(bank).toMatchObject({ name: 'Nubank', balanceCents: 10000 });
     expect(await count(db, 'users')).toBe(1);
     expect(await count(db, 'banks')).toBe(1);
+  });
+
+  it('fica com exatamente o mesmo esquema de um banco novo', async () => {
+    const upgraded = openDatabase('antigo.sqlite');
+    await seedCurrentSchemaWithData(upgraded);
+    await migrate(upgraded);
+
+    const fresh = openDatabase('novo.sqlite');
+    await migrate(fresh);
+
+    expect(await tableSql(upgraded)).toEqual(await tableSql(fresh));
   });
 
   it('completa as categorias padrão sem duplicar nem alterar as existentes', async () => {
@@ -195,8 +207,94 @@ describe('banco de versões antigas (nov/2025)', () => {
     expect(columns).toHaveProperty('bankId');
 
     const [[tx]] = await db.query('SELECT * FROM transactions');
-    expect(tx).toMatchObject({ description: 'Salário', amount: 3500, categoryId: null, bankId: null });
+    expect(tx).toMatchObject({ description: 'Salário', amountCents: 350000, categoryId: null, bankId: null });
     expect(silentLogger.warn).toHaveBeenCalledWith(expect.stringMatching(/transactions\.categoryId/));
+  });
+});
+
+describe('0003: valores em centavos', () => {
+  // Valores que, gravados como FLOAT, não têm representação exata em binário.
+  const CASES = [
+    [45.9, 4590],
+    [387.42, 38742],
+    [0.29, 29],
+    [1.15, 115],
+    [0.1 + 0.2, 30],
+    [1234.56, 123456],
+    [4200, 420000],
+    [0.01, 1],
+    [0, 0]
+  ];
+
+  async function oldSchemaWithAmounts(db, amounts, balance) {
+    for (const sql of Object.values(SYNC_SCHEMA)) await db.query(sql);
+    await db.query(`INSERT INTO users VALUES ('ana@exemplo.com', 'Ana', 'hash', ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO categories VALUES (3, 'Alimentação', ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO banks VALUES (1, 'Itaú', ?, 1, ${NOW}, ${NOW})`, { replacements: [balance] });
+    for (const [i, amount] of amounts.entries()) {
+      await db.query(
+        `INSERT INTO transactions VALUES (?, 'despesa', ?, '2026-01-05', 'x', 3, 1, 'ana@exemplo.com', 1, ${NOW}, ${NOW})`,
+        { replacements: [i + 1, amount] }
+      );
+    }
+  }
+
+  it('converte cada valor para o centavo exato', async () => {
+    const db = openDatabase();
+    await oldSchemaWithAmounts(db, CASES.map(([amount]) => amount), 0);
+
+    await migrate(db);
+
+    const [rows] = await db.query('SELECT amountCents FROM transactions ORDER BY id');
+    expect(rows.map((r) => r.amountCents)).toEqual(CASES.map(([, cents]) => cents));
+  });
+
+  it('converte saldos negativos', async () => {
+    const db = openDatabase();
+    await oldSchemaWithAmounts(db, [], -86.92);
+
+    await migrate(db);
+
+    const [[bank]] = await db.query('SELECT balanceCents FROM banks');
+    expect(bank.balanceCents).toBe(-8692);
+  });
+
+  it('a soma em centavos é exata, ao contrário da soma de reais em JavaScript', async () => {
+    const amounts = Array(10).fill(0.1);
+    // É assim que as telas somam hoje: o resultado não é 1.
+    expect(amounts.reduce((total, value) => total + value, 0)).toBe(0.9999999999999999);
+
+    const db = openDatabase();
+    await oldSchemaWithAmounts(db, amounts, 0);
+    await migrate(db);
+
+    const [rows] = await db.query('SELECT amountCents FROM transactions');
+    expect(rows.reduce((total, row) => total + row.amountCents, 0)).toBe(100);
+  });
+
+  it('remove as colunas antigas e grava centavos como INTEGER NOT NULL', async () => {
+    const db = openDatabase();
+    await migrate(db);
+    const queryInterface = db.getQueryInterface();
+
+    const transactions = await queryInterface.describeTable('transactions');
+    const banks = await queryInterface.describeTable('banks');
+    expect(transactions).not.toHaveProperty('amount');
+    expect(banks).not.toHaveProperty('balance');
+    expect(transactions.amountCents).toMatchObject({ type: 'INTEGER', allowNull: false });
+    expect(banks.balanceCents).toMatchObject({ type: 'INTEGER', allowNull: false });
+  });
+
+  it('não faz nada se o banco já estiver em centavos', async () => {
+    const db = openDatabase();
+    await migrate(db);
+    const centavos = migrations.find((m) => m.name === '0003-valores-em-centavos');
+
+    await db.transaction((transaction) =>
+      centavos.up({ sequelize: db, queryInterface: db.getQueryInterface(), transaction })
+    );
+
+    expect(await db.getQueryInterface().describeTable('transactions')).toHaveProperty('amountCents');
   });
 });
 

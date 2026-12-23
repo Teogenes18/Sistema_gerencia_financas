@@ -1,0 +1,300 @@
+/**
+ * Teste de interface (ponta a ponta): abre o aplicativo Electron de verdade e o
+ * usa como uma pessoa usaria, com o Playwright clicando nos botões.
+ *
+ * Uso: npm run test:e2e   (faz o build antes)
+ *
+ * Usa sempre bancos de dados temporários: nunca toca nos dados reais em %APPDATA%.
+ * Capturas de tela e o resultado ficam em tests/e2e/output/ (ignorado pelo Git).
+ *
+ * Cenários:
+ *  - "dados": banco com usuária, bancos e transações criados pelos controllers;
+ *    confere saldos, CRUD de transação, filtro, bancos e gráficos.
+ *  - "novo": banco vazio; cadastro de usuário e de banco pela interface.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { _electron } = require('playwright-core');
+
+const PROJECT_DIR = path.resolve(__dirname, '../..');
+const OUTPUT_DIR = path.join(__dirname, 'output');
+const ELECTRON = require(path.join(PROJECT_DIR, 'node_modules/electron'));
+
+// Bug conhecido (pré-existente): o logo do cabeçalho tenta carregar "dist/[object Object]".
+const KNOWN_FAILED_REQUESTS = [/\/dist\/\[object%20Object\]$/];
+
+const today = (() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+})();
+
+const norm = (s) => (s || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+
+function createReporter(scenario) {
+  const results = [];
+  const log = (icon, step, detail = '') => {
+    results.push({ scenario, icon, step, detail });
+    console.log(`${icon} [${scenario}] ${step}${detail ? ' — ' + detail : ''}`);
+  };
+  return {
+    results,
+    ok: (step, detail) => log('✅', step, detail),
+    fail: (step, detail) => log('❌', step, detail),
+    warn: (step, detail) => log('⚠️ ', step, detail),
+    check(cond, step, detail) {
+      (cond ? this.ok : this.fail)(step, detail);
+    }
+  };
+}
+
+async function seedDatabase(dbPath) {
+  process.env.FINANCE_DB_STORAGE = dbPath;
+  const { initializeDatabase, sequelize } = require(path.join(PROJECT_DIR, 'src/server/database'));
+  const c = require(path.join(PROJECT_DIR, 'src/server/controllers'));
+
+  await initializeDatabase();
+  const email = 'ana.teste@exemplo.com';
+  await c.userController.registerUser({ nome: 'Ana Teste', email, senha: 'senha1234' });
+  await c.bankController.addBank({ nome: 'Nubank', saldo: 1500 });
+  await c.bankController.addBank({ nome: 'Itaú', saldo: 300.5 });
+  await c.bankController.addBank({ nome: 'Carteira', saldo: 50 });
+  const banks = await c.bankController.listBanks();
+  const id = (name) => banks.find((b) => b.name === name).id;
+
+  const add = (tx) =>
+    c.transactionController.addTransaction({ userEmail: email, status: 1, bankId: id('Nubank'), occurredOn: today, ...tx });
+  await add({ transactionType: 'receita', amount: 4200, description: 'Salário', categoryId: 1 });
+  await add({ transactionType: 'despesa', amount: 1250, description: 'Aluguel', categoryId: 7 });
+  await add({ transactionType: 'despesa', amount: 387.42, description: 'Supermercado', categoryId: 3, bankId: id('Itaú') });
+  await add({ transactionType: 'despesa', amount: 89.9, description: 'Internet', categoryId: 2 });
+  await add({ transactionType: 'despesa', amount: 32, description: 'Uber', categoryId: 5, bankId: id('Carteira') });
+  await add({ transactionType: 'despesa', amount: 150, description: 'Dentista (agendado)', categoryId: 4, status: 0 });
+  await c.importController.importTransactions(
+    email,
+    [
+      { amount: '60,00', description: 'Cinema', transactionType: 'saída', occurredOn: today, categoryId: 6 },
+      { amount: '200', description: 'Freela', transactionType: 'income', occurredOn: today, categoryId: 8 }
+    ],
+    id('Nubank')
+  );
+  await c.bankController.setBankStatus(id('Carteira'));
+  await sequelize.close();
+}
+
+function readAmountCents(dbPath, description) {
+  const sqlite3 = require('sqlite3');
+  return new Promise((resolve, reject) => {
+    const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READONLY);
+    db.get('SELECT amountCents FROM transactions WHERE description = ?', [description], (err, row) => {
+      db.close();
+      err ? reject(err) : resolve(row && row.amountCents);
+    });
+  });
+}
+
+async function runScenario(scenario, dbPath) {
+  const r = createReporter(scenario);
+  const env = { ...process.env, FINANCE_DB_STORAGE: dbPath };
+  delete env.NODE_ENV;
+
+  const app = await _electron.launch({ executablePath: ELECTRON, args: [PROJECT_DIR], cwd: PROJECT_DIR, env });
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(15000);
+
+  const consoleErrors = [];
+  const failedRequests = [];
+  page.on('console', (m) => m.type() === 'error' && !/ERR_FILE_NOT_FOUND/.test(m.text()) && consoleErrors.push(m.text()));
+  page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
+  page.on('requestfailed', (req) => failedRequests.push(req.url()));
+  page.on('dialog', (d) => d.accept());
+
+  const shot = (name) => page.screenshot({ path: path.join(OUTPUT_DIR, `${scenario}-${name}.png`) });
+  const dialog = () => page.getByRole('dialog');
+  const pick = async (combobox, option) => {
+    await combobox.click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  const saldoTotal = async () =>
+    norm(await page.getByText('Saldo Total').locator('xpath=following-sibling::*[1]').textContent());
+  const expectSaldo = async (expected, step) => {
+    await page.waitForTimeout(500);
+    const value = await saldoTotal();
+    r.check(value === expected, step, `${value} (esperado ${expected})`);
+  };
+
+  try {
+    await page.getByRole('button', { name: 'Entrar' }).waitFor({ timeout: 30000 });
+    r.ok('Tela de login abriu');
+    await shot('01-login');
+
+    let email = 'ana.teste@exemplo.com';
+    const senha = 'senha1234';
+
+    if (scenario === 'novo') {
+      email = 'bruno.novo@exemplo.com';
+      await page.getByRole('link', { name: 'Cadastre-se' }).click();
+      await page.getByLabel('Nome').fill('Bruno Novo');
+      await page.getByLabel('E-mail').fill(email);
+      await page.getByLabel('Senha').fill(senha);
+      await page.getByRole('button', { name: 'Cadastrar' }).click();
+      await page.getByText('Usuário cadastrado com sucesso.').waitFor();
+      r.ok('Cadastro de usuário');
+      await page.getByRole('button', { name: 'Entrar' }).waitFor();
+    }
+
+    await page.getByLabel('E-mail').fill(email);
+    await page.getByLabel('Senha').fill('senha-errada1');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.getByText('E-mail ou senha inválidos.').waitFor();
+    r.ok('Login com senha errada é recusado');
+
+    await page.getByLabel('Senha').fill(senha);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.getByText(/Bem-vindo,/).waitFor();
+    r.ok('Login', norm(await page.getByText(/Bem-vindo,/).textContent()));
+    // Bug conhecido (pré-existente): Login.jsx agenda navigate('/home') 1 s após o login.
+    // Quem troca de tela nesse intervalo é levado de volta à tela inicial. Espera o
+    // redirecionamento atrasado acontecer antes de seguir.
+    await page.waitForTimeout(1200);
+    await shot('02-inicio');
+
+    const banco = scenario === 'dados' ? 'Nubank' : 'Banco Novo';
+    if (scenario === 'novo') {
+      await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByRole('button', { name: 'Novo Banco' }).click();
+      await page.getByLabel('Nome do Banco').fill(banco);
+      await page.getByLabel('Saldo Inicial').fill('1000');
+      await page.getByRole('button', { name: 'Salvar Conta' }).click();
+      await page.getByText('Banco cadastrado com sucesso!').waitFor();
+      // A janela de cadastro fecha sozinha após a mensagem; espera ela sumir de fato.
+      await dialog().waitFor({ state: 'detached' });
+      await page.getByText(banco, { exact: true }).waitFor();
+      r.ok('Cadastro de banco');
+      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByText(/Bem-vindo,/).waitFor();
+    }
+
+    const saldoInicial = scenario === 'dados' ? 'R$ 4.413,18' : 'R$ 1.000,00';
+    await expectSaldo(saldoInicial, 'Saldo Total inicial');
+
+    if (scenario === 'dados') {
+      const descricoes = ['Salário', 'Aluguel', 'Supermercado', 'Internet', 'Uber', 'Dentista (agendado)', 'Cinema', 'Freela'];
+      const faltando = [];
+      for (const d of descricoes) if (!(await page.getByText(`- ${d}`).first().isVisible())) faltando.push(d);
+      r.check(faltando.length === 0, 'As 8 transações aparecem no extrato', faltando.join(', '));
+    }
+
+    // Criar, editar, marcar como pendente e excluir uma transação
+    const desc = 'Farmácia teste E2E';
+    const item = () => page.locator('li', { hasText: desc });
+    await page.getByRole('button', { name: 'Adicionar Transação' }).click();
+    await pick(dialog().getByRole('combobox', { name: 'Tipo' }), 'Despesa');
+    await dialog().getByLabel('Valor').fill('45.90');
+    await dialog().getByLabel('Descrição').fill(desc);
+    await pick(dialog().getByRole('combobox', { name: 'Categoria' }), 'Saúde');
+    await pick(dialog().getByRole('combobox', { name: 'Banco' }), banco);
+    await shot('03-nova-transacao');
+    await dialog().getByRole('button', { name: 'Salvar Transação' }).click();
+    await page.getByText(desc).waitFor();
+    await expectSaldo(scenario === 'dados' ? 'R$ 4.367,28' : 'R$ 954,10', 'Criar transação atualiza o saldo');
+    const cents = await readAmountCents(dbPath, desc);
+    r.check(cents === 4590, 'Valor gravado no banco em centavos', `amountCents = ${cents} (esperado 4590)`);
+
+    await item().getByTitle('Editar transação').click();
+    await dialog().getByLabel('Valor').fill('50');
+    await dialog().getByRole('button', { name: 'Atualizar Transação' }).click();
+    await page.getByText('- R$ 50,00').waitFor();
+    await expectSaldo(scenario === 'dados' ? 'R$ 4.363,18' : 'R$ 950,00', 'Editar transação atualiza o saldo');
+
+    await item().getByRole('switch').click();
+    await expectSaldo(saldoInicial, 'Marcar como pendente tira do saldo');
+
+    await item().getByRole('button').last().click();
+    await page.getByText(desc).waitFor({ state: 'detached' });
+    r.ok('Excluir transação (com confirmação)');
+
+    if (scenario === 'dados') {
+      await page.getByRole('button', { name: 'Filtrar' }).click();
+      await pick(dialog().getByRole('combobox').nth(1), 'Itaú');
+      await dialog().getByRole('button', { name: 'Aplicar' }).click();
+      await page.waitForTimeout(500);
+      const supermercado = await page.getByText('- Supermercado').isVisible();
+      const aluguel = await page.getByText('- Aluguel').isVisible();
+      r.check(supermercado && !aluguel, 'Filtro por banco (Itaú)', 'só Supermercado aparece');
+      await shot('04-filtro');
+      await page.getByRole('button', { name: 'Filtrar' }).click();
+      await dialog().getByRole('button', { name: 'Limpar Filtros' }).click();
+    }
+
+    await page.getByRole('button', { name: 'Meus Bancos' }).click();
+    await page.getByText('Saldo Atual:').first().waitFor();
+    await page.waitForTimeout(500);
+    if (scenario === 'dados') {
+      const lista = norm(await page.locator('ul').first().innerText());
+      r.check(lista.includes('Nubank') && lista.includes('R$ 4.500,10'), 'Saldo do Nubank', 'R$ 4.500,10');
+      r.check(lista.includes('Itaú') && lista.includes('-R$ 86,92'), 'Saldo do Itaú', '-R$ 86,92');
+      r.check(lista.includes('Carteira') && lista.includes('Inativa') && lista.includes('R$ 18,00'), 'Carteira inativa', 'R$ 18,00');
+    }
+    await shot('05-bancos');
+    await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+
+    await page.getByRole('button', { name: 'Gráficos' }).click();
+    await page.getByText('Painel de Gráficos').waitFor();
+    await page.waitForTimeout(1500);
+    if (scenario === 'dados') {
+      r.check(await page.locator('.recharts-surface').first().isVisible(), 'Gráfico de barras');
+    } else {
+      r.check(await page.getByText('Sem dados para exibir').isVisible(), 'Gráfico de barras sem dados mostra aviso');
+    }
+    await shot('06-grafico-barras');
+    await pick(page.getByRole('combobox', { name: 'Tipo de Gráfico' }), 'Gráfico de Linha');
+    await page.waitForTimeout(1000);
+    r.check(await page.locator('.recharts-surface').first().isVisible(), 'Gráfico de linha');
+    await pick(page.getByRole('combobox', { name: 'Tipo de Gráfico' }), 'Gráfico de Pizza');
+    await page.waitForTimeout(3500); // espera a animação terminar antes da captura
+    const pizza = norm(await page.getByText(/Gastos por Categoria/).textContent());
+    const totalPizza = scenario === 'dados' ? 'R$ 1.819,32' : 'R$ 0,00';
+    r.check(pizza.includes(totalPizza), 'Gráfico de pizza: total de gastos', pizza);
+    await shot('07-grafico-pizza');
+    await page.getByRole('button', { name: 'Voltar' }).click();
+
+    await page.getByRole('button', { name: 'Sair' }).click();
+    await page.getByRole('button', { name: 'Entrar' }).waitFor();
+    r.ok('Sair volta para o login');
+  } catch (error) {
+    r.fail('Roteiro interrompido', error.message.split('\n')[0]);
+    await shot('99-erro').catch(() => {});
+  } finally {
+    const unknownFailures = failedRequests.filter((url) => !KNOWN_FAILED_REQUESTS.some((re) => re.test(url)));
+    r.check(unknownFailures.length === 0, 'Nenhum arquivo da interface faltando', unknownFailures.join(', '));
+    if (failedRequests.length > unknownFailures.length) r.warn('Bug conhecido: logo do cabeçalho não carrega');
+    r.check(consoleErrors.length === 0, 'Sem erros no console da interface', consoleErrors.slice(0, 3).join(' | '));
+    await app.close();
+  }
+  return r.results;
+}
+
+(async () => {
+  fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
+  fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-e2e-'));
+  const results = [];
+
+  try {
+    const dadosDb = path.join(tmp, 'dados.sqlite');
+    await seedDatabase(dadosDb);
+    results.push(...(await runScenario('dados', dadosDb)));
+    results.push(...(await runScenario('novo', path.join(tmp, 'novo.sqlite'))));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'resultado.json'), JSON.stringify(results, null, 2));
+  const failures = results.filter((r) => r.icon === '❌');
+  console.log(`\n${results.length - failures.length} verificações ok, ${failures.length} falha(s). Capturas em tests/e2e/output/`);
+  process.exit(failures.length ? 1 : 0);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

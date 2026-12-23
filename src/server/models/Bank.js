@@ -11,8 +11,9 @@ const Bank = sequelize.define('Bank', {
     type: DataTypes.STRING,
     allowNull: false
   },
-  balance: {
-    type: DataTypes.FLOAT,
+  // Saldo inicial em centavos inteiros (ex.: R$ 150,75 = 15075). Veja src/server/money.js.
+  balanceCents: {
+    type: DataTypes.INTEGER,
     allowNull: false
   },
   isActive: {

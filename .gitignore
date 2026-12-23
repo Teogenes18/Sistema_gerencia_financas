@@ -14,3 +14,6 @@ finance.sqlite-shm
 finance.sqlite-wal
 
 .parcel-cache
+
+# Capturas de tela e resultado do teste de interface (npm run test:e2e)
+tests/e2e/output/

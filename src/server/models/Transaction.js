@@ -11,8 +11,9 @@ const Transaction = sequelize.define('Transaction', {
     type: DataTypes.STRING,
     allowNull: false
   },
-  amount: {
-    type: DataTypes.FLOAT,
+  // Valor em centavos inteiros (ex.: R$ 45,90 = 4590). Veja src/server/money.js.
+  amountCents: {
+    type: DataTypes.INTEGER,
     allowNull: false
   },
   occurredOn: {
