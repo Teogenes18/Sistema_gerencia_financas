@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **602 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **687 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -163,6 +163,12 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - Regras de conflito: registro novo entra; **a exclusão vence**; versão em dia entra; versão desatualizada: vence a alteração mais recente (no empate, fica a da nuvem).
    - **Toda tabela nova na nuvem precisa de Row Level Security**: um teste reprova se faltar. Ninguém apaga linhas de verdade.
    - Mudou um campo sincronizado no aparelho? Mude também a nuvem (migração nova em `supabase/migrations/`): um teste compara as duas.
+23. **O motor de sincronização está pronto e testado** (etapa 2.4). Nada muda no app ainda: o botão de sincronizar chega na etapa 2.5. O nome de um banco agora tem no máximo **255 caracteres**, o mesmo limite da nuvem (um nome maior nunca sincronizaria).
+
+   **Para quem desenvolve:**
+   - O motor ([`src/core/sync/engine.js`](./src/core/sync/engine.js)) envia as pendências, recebe o que mudou e tem o "reenviar tudo para a nuvem" (`resendAll`). A conversão de campos entre o aparelho e a nuvem fica em [`src/core/sync/fields.js`](./src/core/sync/fields.js). Como funciona e o que acontece em cada conflito: [`supabase/README.md`](./supabase/README.md#como-o-aparelho-sincroniza).
+   - O armazenamento ganhou `sync.applyRemote` (grava o que veio da nuvem sem passar por cima de alteração local não enviada) e `sync.markAllForResend`, descritos em [`STORE.md`](./src/core/rules/STORE.md).
+   - Os testes simulam vários aparelhos com um armazenamento em memória ([`tests/helpers/memoryStore.js`](./tests/helpers/memoryStore.js)), que passa pelo mesmo teste de contrato do SQLite. Há também um teste com o SQLite de verdade e um **teste de convergência** com operações aleatórias (`tests/sync/`).
 
 ---
 

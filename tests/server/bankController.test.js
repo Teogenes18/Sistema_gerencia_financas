@@ -30,6 +30,14 @@ describe('addBank', () => {
     expect(banks.find((b) => b.name === 'Poupança').balance).toBe(200.5);
   });
 
+  it('rejeita nome com mais de 255 caracteres (o limite da nuvem), ao cadastrar e ao renomear', async () => {
+    const message = 'O nome do banco deve ter no máximo 255 caracteres.';
+    expect(await bankController.addBank(ana, { nome: 'x'.repeat(256), saldo: 0 })).toEqual({ success: false, message });
+    expect((await bankController.addBank(ana, { nome: 'x'.repeat(255), saldo: 0 })).success).toBe(true);
+    const [bank] = await bankController.listBanks(ana);
+    expect(await bankController.updateBank(ana, bank.id, { nome: 'y'.repeat(256) })).toEqual({ success: false, message });
+  });
+
   it.each([
     ['vazio', ''],
     ['só com espaços', '   '],

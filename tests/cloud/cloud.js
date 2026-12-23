@@ -22,8 +22,7 @@ export async function createCloud() {
     db,
 
     /** Cria uma conta (auth.users) e devolve o id. */
-    async createUser(email = `pessoa${++n}@exemplo.com`) {
-      const id = globalThis.crypto.randomUUID();
+    async createUser(email = `pessoa${++n}@exemplo.com`, id = globalThis.crypto.randomUUID()) {
       await db.query('insert into auth.users (id, email) values ($1, $2)', [id, email]);
       return id;
     },
