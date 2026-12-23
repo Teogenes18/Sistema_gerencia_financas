@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **555 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **602 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -155,6 +155,14 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - **Não apague registros de verdade** (`force: true`, `DELETE`): a exclusão precisa virar pendência (`deletedAt`) para chegar aos outros aparelhos. Por isso a restauração de backup passou a excluir logicamente os dados antigos.
    - O armazenamento ganhou `sync.listPending`, `sync.markSynced` e o cursor (`sync.getCursor`/`setCursor`, tabela `sync_state`), descritos em [`STORE.md`](./src/core/rules/STORE.md) e conferidos pelo teste de contrato. As leituras normais não mostram essas colunas.
    - Dados que já existiam ficam pendentes (vão para a nuvem na primeira sincronização), menos os já excluídos e as 8 categorias padrão.
+22. **O banco na nuvem está pronto e testado** (etapa 2.3). Nada muda no app ainda: ele só passa a usar a nuvem na etapa 2.5. **Não é preciso conta no Supabase** para desenvolver nem para rodar os testes.
+
+   **Para quem desenvolve:**
+   - O esquema, as regras de acesso e a API da sincronização (`create_workspace`, `sync_push`, `sync_pull`) estão em [`supabase/migrations/`](./supabase/migrations), explicados em [`supabase/README.md`](./supabase/README.md).
+   - Os testes da nuvem ([`tests/cloud/`](./tests/cloud)) rodam no `npm test` num PostgreSQL embutido (PGlite, instalado pelo `npm install`).
+   - Regras de conflito: registro novo entra; **a exclusão vence**; versão em dia entra; versão desatualizada: vence a alteração mais recente (no empate, fica a da nuvem).
+   - **Toda tabela nova na nuvem precisa de Row Level Security**: um teste reprova se faltar. Ninguém apaga linhas de verdade.
+   - Mudou um campo sincronizado no aparelho? Mude também a nuvem (migração nova em `supabase/migrations/`): um teste compara as duas.
 
 ---
 
@@ -203,12 +211,13 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 - **Vitest** – Testes automatizados
 - **Playwright** – Teste de interface (abre o app e o usa sozinho)
 - **axe-core** – Auditoria de acessibilidade das telas
+- **PGlite** – PostgreSQL embutido, para testar o banco na nuvem sem conta no Supabase
 
 ---
 
 ## 🧪 Testes
 
-Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (usuários, bancos, categorias, transações, importação e migrações do banco), do core compartilhado (validação, saldos e gráficos) e da ligação das telas com o back-end (serviços e `preload.js`). Eles usam um banco SQLite temporário em memória, então **não alteram o seu `finance.sqlite`**.
+Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (usuários, bancos, categorias, transações, importação e migrações do banco), do core compartilhado (validação, saldos e gráficos) e da ligação das telas com o back-end (serviços e `preload.js`), além do banco na nuvem (esquema, regras de acesso e sincronização, num PostgreSQL embutido). Eles usam um banco SQLite temporário em memória, então **não alteram o seu `finance.sqlite`**.
 
 | Comando | O que faz |
 |---|---|
