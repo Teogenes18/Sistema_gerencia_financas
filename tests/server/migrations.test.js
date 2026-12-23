@@ -95,7 +95,8 @@ describe('banco novo', () => {
       '0003-valores-em-centavos',
       '0004-usuarios-e-workspaces',
       '0005-uuid-e-exclusao-logica',
-      '0006-categorias-por-workspace'
+      '0006-categorias-por-workspace',
+      '0007-preparar-sincronizacao'
     ]);
     expect(await appliedNames(db)).toEqual(result.applied);
   });
@@ -697,7 +698,8 @@ describe('0005: UUID e exclusão lógica', () => {
     const db = openDatabase();
     await migrate(db);
     const indexes = (await all(db, "SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map((i) => i.name);
-    expect(indexes).toEqual(['banks_workspace', 'categories_workspace', 'transactions_workspace_date']);
+    // Os índices *_pendentes são da 0007 (sincronização).
+    expect(indexes.filter((name) => !name.endsWith('_pendentes'))).toEqual(['banks_workspace', 'categories_workspace', 'transactions_workspace_date']);
   });
 });
 
@@ -747,5 +749,113 @@ describe('0006: categorias por workspace', () => {
     await expect(
       db.query(`INSERT INTO categories (id, name, workspaceId, createdAt, updatedAt) VALUES ('c1', 'Pets', 'nao-existe', ${NOW}, ${NOW})`)
     ).rejects.toThrow(/FOREIGN KEY/);
+  });
+});
+
+describe('0007: preparar a sincronização', () => {
+  const all = async (db, sql) => (await db.query(sql))[0];
+  const TABLES = ['categories', 'banks', 'transactions'];
+
+  /** Banco migrado até a 0006, com dados: um de cada, mais um banco e uma transação já excluídos. */
+  async function seedUntil0006(db) {
+    await migrate(db, { migrations: upTo('0006-categorias-por-workspace') });
+    await db.query(`INSERT INTO users (id, email, fullName, passwordHash, createdAt, updatedAt) VALUES ('u1', 'a@b.com', 'A', 'x', ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO workspaces (id, name, createdAt, updatedAt) VALUES ('w1', 'A', ${NOW}, ${NOW})`);
+    await db.query(`INSERT INTO categories (id, name, workspaceId, createdAt, updatedAt) VALUES ('c1', 'Pets', 'w1', ${NOW}, ${NOW})`);
+    await db.query(
+      `INSERT INTO banks (id, workspaceId, name, balanceCents, isActive, createdAt, updatedAt, deletedAt)
+       VALUES ('b1', 'w1', 'Nubank', 100, 1, ${NOW}, ${NOW}, NULL), ('b2', 'w1', 'Antigo', 0, 1, ${NOW}, ${NOW}, ${NOW})`
+    );
+    await db.query(
+      `INSERT INTO transactions (id, workspaceId, userId, transactionType, amountCents, occurredOn, description, categoryId, bankId, status, createdAt, updatedAt, deletedAt)
+       VALUES ('t1', 'w1', 'u1', 'despesa', 1000, '2026-01-10', 'Mercado', 'c1', 'b1', 1, ${NOW}, ${NOW}, NULL),
+              ('t2', 'w1', 'u1', 'despesa', 500, '2026-01-11', 'Excluída', '${CATEGORY[3]}', NULL, 1, ${NOW}, ${NOW}, ${NOW})`
+    );
+  }
+
+  const revisions = (db, table) => all(db, `SELECT id, version, localRevision, syncedRevision FROM ${table} ORDER BY id`);
+
+  it('dados existentes ficam pendentes de envio; excluídos e categorias padrão não', async () => {
+    const db = openDatabase();
+    await seedUntil0006(db);
+    await migrate(db);
+
+    expect(await revisions(db, 'banks')).toEqual([
+      { id: 'b1', version: 0, localRevision: 1, syncedRevision: 0 },
+      { id: 'b2', version: 0, localRevision: 0, syncedRevision: 0 }
+    ]);
+    expect(await revisions(db, 'transactions')).toEqual([
+      { id: 't1', version: 0, localRevision: 1, syncedRevision: 0 },
+      { id: 't2', version: 0, localRevision: 0, syncedRevision: 0 }
+    ]);
+    const categories = await all(db, 'SELECT id, workspaceId, localRevision FROM categories');
+    expect(categories.filter((c) => c.workspaceId === null).every((c) => c.localRevision === 0)).toBe(true);
+    expect(categories.find((c) => c.id === 'c1').localRevision).toBe(1);
+  });
+
+  it('preserva os dados', async () => {
+    const db = openDatabase();
+    await seedUntil0006(db);
+    await migrate(db);
+    expect(await all(db, 'SELECT id, amountCents, categoryId, bankId, deletedAt IS NOT NULL AS deleted FROM transactions ORDER BY id')).toEqual([
+      { id: 't1', amountCents: 1000, categoryId: 'c1', bankId: 'b1', deleted: 0 },
+      { id: 't2', amountCents: 500, categoryId: CATEGORY[3], bankId: null, deleted: 1 }
+    ]);
+    expect(await count(db, 'categories')).toBe(9);
+  });
+
+  it.each(TABLES)('em %s, toda alteração local sobe o localRevision (inclusive excluir)', async (table) => {
+    const db = openDatabase();
+    await seedUntil0006(db);
+    await migrate(db);
+    const id = { categories: 'c1', banks: 'b1', transactions: 't1' }[table];
+
+    await db.query(`UPDATE ${table} SET updatedAt = ${NOW} WHERE id = '${id}'`);
+    await db.query(`UPDATE ${table} SET updatedAt = ${NOW} WHERE id = '${id}'`);
+    await db.query(`UPDATE ${table} SET deletedAt = ${NOW} WHERE id = '${id}'`);
+    const [row] = await all(db, `SELECT localRevision, syncedRevision, version FROM ${table} WHERE id = '${id}'`);
+    expect(row).toEqual({ localRevision: 4, syncedRevision: 0, version: 0 });
+  });
+
+  it.each(TABLES)('em %s, gravações da sincronização (version ou syncedRevision) não contam como alteração local', async (table) => {
+    const db = openDatabase();
+    await seedUntil0006(db);
+    await migrate(db);
+    const id = { categories: 'c1', banks: 'b1', transactions: 't1' }[table];
+
+    await db.query(`UPDATE ${table} SET version = 7, syncedRevision = 1 WHERE id = '${id}'`);
+    let [row] = await all(db, `SELECT localRevision, syncedRevision, version FROM ${table} WHERE id = '${id}'`);
+    expect(row).toEqual({ localRevision: 1, syncedRevision: 1, version: 7 });
+
+    await db.query(`UPDATE ${table} SET version = 8, updatedAt = ${NOW} WHERE id = '${id}'`);
+    [row] = await all(db, `SELECT localRevision, version FROM ${table} WHERE id = '${id}'`);
+    expect(row).toEqual({ localRevision: 1, version: 8 });
+  });
+
+  it('cria sync_state, ligada ao workspace', async () => {
+    const db = openDatabase();
+    await seedUntil0006(db);
+    await migrate(db);
+    await db.query('PRAGMA foreign_keys = ON');
+    await db.query("INSERT INTO sync_state (workspaceId) VALUES ('w1')");
+    expect(await all(db, 'SELECT workspaceId, cursor, lastSyncedAt FROM sync_state')).toEqual([{ workspaceId: 'w1', cursor: 0, lastSyncedAt: null }]);
+    await expect(db.query("INSERT INTO sync_state (workspaceId) VALUES ('nao-existe')")).rejects.toThrow(/FOREIGN KEY/);
+    // Excluir um workspace apaga o estado da sincronização dele (w2: sem dados).
+    await db.query(`INSERT INTO workspaces (id, name, createdAt, updatedAt) VALUES ('w2', 'B', ${NOW}, ${NOW})`);
+    await db.query("INSERT INTO sync_state (workspaceId, cursor) VALUES ('w2', 5)");
+    await db.query("DELETE FROM workspaces WHERE id = 'w2'");
+    expect(await all(db, 'SELECT workspaceId FROM sync_state')).toEqual([{ workspaceId: 'w1' }]);
+  });
+
+  it('banco novo e banco migrado ficam com os mesmos gatilhos', async () => {
+    const fresh = openDatabase('novo.sqlite');
+    await migrate(fresh);
+    const old = openDatabase('antigo.sqlite');
+    await seedUntil0006(old);
+    await migrate(old);
+    const triggers = async (db) => all(db, "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name");
+    const freshTriggers = await triggers(fresh);
+    expect(freshTriggers.map((t) => t.name)).toEqual(['banks_alteracao_local', 'categories_alteracao_local', 'transactions_alteracao_local']);
+    expect(await triggers(old)).toEqual(freshTriggers);
   });
 });

@@ -7,6 +7,9 @@ import { setupDatabase, resetData, controllers, models, createUser, createBank, 
 
 const require = createRequire(import.meta.url);
 const { writeBackupFile, readBackupFile, suggestedBackupName, MAX_BACKUP_BYTES } = require('../../src/server/backupFile');
+const migrations = require('../../src/server/database/migrations');
+// O backup registra a última migração do banco.
+const LATEST_SCHEMA = migrations[migrations.length - 1].name;
 
 const { backupController, transactionController, categoryController, bankController } = controllers;
 
@@ -57,7 +60,7 @@ describe('exportWorkspace', () => {
     await createBank(bruno, 'Banco do Bruno');
     const backup = await backupOf(ana);
 
-    expect(backup).toMatchObject({ format: 'gerenciador-financas-backup', version: 1, schema: '0006-categorias-por-workspace' });
+    expect(backup).toMatchObject({ format: 'gerenciador-financas-backup', version: 1, schema: LATEST_SCHEMA });
     expect(backup.data.categories.map((c) => c.name)).toEqual(['Pets']);
     expect(backup.data.banks.map((b) => [b.name, b.balanceCents, b.isActive])).toEqual([
       ['Carteira', 5025, false],

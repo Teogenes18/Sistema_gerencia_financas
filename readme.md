@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **533 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **555 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -147,6 +147,14 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - **Regra nova ou mudança de regra:** mexa em `src/core/rules/`, não no armazenamento. Consulta nova ao banco de dados: acrescente a operação no armazenamento, no `STORE.md` e no teste de contrato.
    - Os IDs (UUID) são criados pelas regras (`src/core/ids.js`), não pelo banco de dados: um aparelho sem internet cria registros que não colidem com os de outro.
    - Um teste confere que nada em `src/core/` importa arquivos de fora dele.
+21. **O banco local ficou pronto para sincronizar** (etapa 2.2). Nada muda no uso. Na primeira vez que o app abrir, o banco recebe a migração 0007, **com backup automático antes**.
+
+   **Para quem desenvolve:**
+   - Categorias próprias, bancos e transações ganharam `version` (versão confirmada pela nuvem), `localRevision` (sobe a cada alteração neste aparelho) e `syncedRevision` (última alteração já enviada). Um registro está **pendente de envio** quando `localRevision > syncedRevision`.
+   - Quem sobe o `localRevision` é um **gatilho do SQLite** (`*_alteracao_local`, na [migração 0007](./src/server/database/migrations/0007-preparar-sincronizacao.js)): nenhuma alteração escapa, venha do Sequelize ou de SQL direto. Uma gravação que muda `version` ou `syncedRevision` é tratada como vinda da sincronização e não conta como alteração local.
+   - **Não apague registros de verdade** (`force: true`, `DELETE`): a exclusão precisa virar pendência (`deletedAt`) para chegar aos outros aparelhos. Por isso a restauração de backup passou a excluir logicamente os dados antigos.
+   - O armazenamento ganhou `sync.listPending`, `sync.markSynced` e o cursor (`sync.getCursor`/`setCursor`, tabela `sync_state`), descritos em [`STORE.md`](./src/core/rules/STORE.md) e conferidos pelo teste de contrato. As leituras normais não mostram essas colunas.
+   - Dados que já existiam ficam pendentes (vão para a nuvem na primeira sincronização), menos os já excluídos e as 8 categorias padrão.
 
 ---
 

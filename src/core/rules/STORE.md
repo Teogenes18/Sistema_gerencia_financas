@@ -28,6 +28,10 @@ Um armazenamento novo só está pronto quando passa no **teste de contrato**
   para que a mesma lista apareça igual em todas as plataformas.
 - **Tudo ou nada.** As operações marcadas com ⚛ alteram várias coisas e precisam
   ser atômicas (uma transação no SQLite, uma função no Postgres).
+- **Pendências de sincronização.** Toda alteração local (criar, alterar, excluir,
+  mover transações, restaurar backup) deixa o registro pendente de envio, inclusive
+  as exclusões. As leituras normais não mostram as colunas de controle disso
+  (`version`, `localRevision`, `syncedRevision`): só as operações de `sync`.
 - **Tipos.** Valores em centavos inteiros (`amountCents`, `balanceCents`), datas das
   transações como texto `AAAA-MM-DD`, `isActive` booleano, `createdAt` como `Date`
   ou texto ISO.
@@ -77,7 +81,32 @@ As categorias padrão não têm dono (`workspaceId` `null`) e são visíveis par
 - `safetyCopy(prefix)` → guarda uma cópia de segurança antes de restaurar um
   backup e devolve onde ficou, ou `null` se a plataforma não fizer cópia.
 - ⚛ `replaceData(workspaceId, { categories, banks, transactions })` → troca os dados
-  próprios do workspace pelos recebidos.
+  próprios do workspace pelos recebidos. Os antigos são **excluídos logicamente**
+  (não apagados), para a exclusão chegar aos outros aparelhos.
+
+### `sync` (sincronização entre aparelhos)
+Cada registro de categoria própria, banco e transação tem:
+
+| Coluna | O que é |
+|---|---|
+| `version` | última versão do registro confirmada pela nuvem (0 = nunca enviado) |
+| `localRevision` | sobe a cada alteração feita neste aparelho |
+| `syncedRevision` | última alteração deste aparelho que a nuvem já recebeu |
+
+O registro está **pendente** quando `localRevision > syncedRevision`. As categorias
+padrão nunca ficam pendentes.
+
+- `listPending(workspaceId)` → `{ categories, banks, transactions }`: os registros
+  pendentes do workspace, completos (com `deletedAt` e as três colunas), inclusive
+  os excluídos.
+- `markSynced(workspaceId, table, id, { localRevision, version })` → a nuvem recebeu
+  a alteração `localRevision` e deu ao registro a versão `version`. Se o registro
+  mudou de novo depois de lido, continua pendente (já com a versão nova); uma
+  confirmação atrasada nunca esconde uma alteração mais nova. Não muda o
+  `updatedAt`. Devolve 1, ou 0 se o registro não é do workspace. `table` é
+  `categories`, `banks` ou `transactions`.
+- `getCursor(workspaceId)` / `setCursor(workspaceId, cursor)` → até onde este
+  aparelho já recebeu as mudanças da nuvem (inteiro; 0 = nada ainda).
 
 ### `schemaName()`
 Versão do esquema de dados, gravada nos arquivos de backup.

@@ -9,9 +9,20 @@ const { User, Workspace, WorkspaceMember, Category, Bank, Transaction } = requir
  * Implementa o contrato de src/core/rules/STORE.md: devolve objetos simples (sem
  * métodos do Sequelize), nunca devolve registros excluídos (exclusão lógica,
  * deletedAt) e faz as operações compostas numa transação do banco de dados.
+ *
+ * Toda alteração local fica pendente de sincronização sem que este arquivo faça
+ * nada: um gatilho do SQLite sobe o localRevision (veja a migração 0007).
  */
 
-const plain = (record) => (record ? record.get({ plain: true }) : null);
+// Colunas da sincronização (migração 0007): só as operações de `sync` as mostram.
+const SYNC_COLUMNS = ['version', 'localRevision', 'syncedRevision'];
+
+function plain(record) {
+  if (!record) return null;
+  const row = record.get({ plain: true });
+  for (const column of SYNC_COLUMNS) delete row[column];
+  return row;
+}
 const plainAll = (records) => records.map(plain);
 
 /** As 8 categorias padrão (sem dono) e as do workspace. */
@@ -150,15 +161,16 @@ const workspaces = {
 
   /**
    * Troca as categorias próprias, os bancos e as transações do workspace pelos
-   * recebidos, numa única transação. Os antigos são apagados de verdade
-   * (inclusive os já excluídos logicamente).
+   * recebidos, numa única transação. Os antigos são excluídos logicamente (e
+   * não apagados de verdade), para que a exclusão chegue aos outros aparelhos
+   * quando houver sincronização.
    */
   async replaceData(workspaceId, data) {
     const filter = { workspaceId };
     await sequelize.transaction(async (transaction) => {
-      await Transaction.destroy({ where: filter, force: true, transaction });
-      await Bank.destroy({ where: filter, force: true, transaction });
-      await Category.destroy({ where: filter, force: true, transaction });
+      await Transaction.destroy({ where: filter, transaction });
+      await Bank.destroy({ where: filter, transaction });
+      await Category.destroy({ where: filter, transaction });
       await Category.bulkCreate(data.categories, { transaction });
       await Bank.bulkCreate(data.banks, { transaction });
       await Transaction.bulkCreate(data.transactions, { transaction });
@@ -166,7 +178,81 @@ const workspaces = {
   }
 };
 
+const SYNC_MODELS = { categories: Category, banks: Bank, transactions: Transaction };
+
+function syncModel(table) {
+  const model = SYNC_MODELS[table];
+  if (!model) throw new Error(`Tabela sem sincronização: ${table}`);
+  return model;
+}
+
+/** Registro completo, com deletedAt e as colunas da sincronização. */
+const syncRow = (record) => {
+  const row = record.get({ plain: true });
+  if ('isActive' in row) row.isActive = Boolean(row.isActive);
+  return row;
+};
+
+const pendingFilter = (workspaceId) => ({
+  workspaceId,
+  [Op.and]: [where(col('localRevision'), Op.gt, col('syncedRevision'))]
+});
+
+/**
+ * Operações da sincronização. As alterações locais são registradas pelo gatilho
+ * da migração 0007; aqui só se lê o que está pendente, confirma o que a nuvem
+ * recebeu e guarda até onde já se recebeu da nuvem.
+ */
+const sync = {
+  /** Registros do workspace alterados aqui e ainda não enviados, inclusive os excluídos. */
+  async listPending(workspaceId) {
+    const options = { where: pendingFilter(workspaceId), paranoid: false, order: [['localRevision', 'ASC'], ['id', 'ASC']] };
+    const [pendingCategories, pendingBanks, pendingTransactions] = await Promise.all([
+      Category.findAll(options),
+      Bank.findAll(options),
+      Transaction.findAll(options)
+    ]);
+    return {
+      categories: pendingCategories.map(syncRow),
+      banks: pendingBanks.map(syncRow),
+      transactions: pendingTransactions.map(syncRow)
+    };
+  },
+
+  /**
+   * A nuvem recebeu a alteração localRevision do registro e lhe deu a versão
+   * `version`. Se o registro mudou de novo depois de lido, continua pendente
+   * (mas já com a versão nova). Não mexe no updatedAt.
+   * @returns {Promise<number>} 1 se o registro existe no workspace, 0 se não
+   */
+  async markSynced(workspaceId, table, id, { localRevision, version }) {
+    if (!Number.isSafeInteger(localRevision) || !Number.isSafeInteger(version)) {
+      throw new Error('markSynced precisa de localRevision e version inteiros.');
+    }
+    const [updated] = await syncModel(table).update(
+      { version, syncedRevision: fn('MAX', col('syncedRevision'), localRevision) },
+      { where: { id, workspaceId }, paranoid: false, silent: true }
+    );
+    return updated;
+  },
+
+  /** Até onde este aparelho já recebeu as mudanças da nuvem (0 = nada ainda). */
+  async getCursor(workspaceId) {
+    const [rows] = await sequelize.query('SELECT `cursor` FROM `sync_state` WHERE `workspaceId` = ?', { replacements: [workspaceId] });
+    return rows.length ? Number(rows[0].cursor) : 0;
+  },
+
+  async setCursor(workspaceId, cursor) {
+    if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error('O cursor precisa ser um inteiro positivo.');
+    await sequelize.query(
+      `INSERT INTO \`sync_state\` (\`workspaceId\`, \`cursor\`, \`lastSyncedAt\`) VALUES (?, ?, ?)
+       ON CONFLICT (\`workspaceId\`) DO UPDATE SET \`cursor\` = excluded.\`cursor\`, \`lastSyncedAt\` = excluded.\`lastSyncedAt\``,
+      { replacements: [workspaceId, cursor, new Date().toISOString()] }
+    );
+  }
+};
+
 /** Nome da última migração: vai no backup para dizer de que versão do banco ele veio. */
 const schemaName = () => migrations[migrations.length - 1].name;
 
-module.exports = { users, categories, banks, transactions, workspaces, schemaName };
+module.exports = { users, categories, banks, transactions, workspaces, sync, schemaName };
