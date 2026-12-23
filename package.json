@@ -6,7 +6,7 @@
     "dev-parcel": "cross-env NODE_ENV=development parcel serve index.html --target renderer",
     "start-electron": "cross-env NODE_ENV=development electron .",
     "dev": "concurrently \"npm run dev-parcel\" \"npm run start-electron\"",
-    "build": "parcel build index.html --target renderer",
+    "build": "parcel build index.html --target renderer && node scripts/csp.mjs",
     "start": "npm run build && electron .",
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",

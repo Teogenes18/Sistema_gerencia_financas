@@ -19,7 +19,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **448 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **470 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -101,6 +101,17 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - Quem desenvolve e ainda tem o `finance.sqlite` antigo na raiz do projeto (item 4): ele continua **sem criptografia**. Depois de conferir que os dados aparecem no app, apague-o.
 
    **Para quem desenvolve:** o Sequelize usa o driver [`src/server/database/sqliteDriver.js`](./src/server/database/sqliteDriver.js), que imita a interface do `sqlite3` por cima do `better-sqlite3-multiple-ciphers` (`dialectModule`). A chave é criada e lida por [`encryptionKey.js`](./src/server/database/encryptionKey.js) com o `safeStorage` do Electron, e a migração dos bancos antigos fica em [`encryption.js`](./src/server/database/encryption.js). Para abrir um banco do app fora dele, use o mesmo driver e `PRAGMA key` com a chave; ferramentas comuns de SQLite não abrem o arquivo. O comando `node-gyp` de [`scripts/node-gyp-prebuilt`](./scripts/node-gyp-prebuilt/index.js), com o `.npmrc`, contorna um bug do npm ([npm/cli#9837](https://github.com/npm/cli/issues/9837)) que, sem ele, tentaria compilar a biblioteca e faria o `npm install` falhar no Windows.
+17. **O aplicativo ficou mais protegido (Electron).** Nada muda no uso. No app compilado (`npm start`):
+   - as telas rodam isoladas do sistema (*sandbox*) e não conseguem navegar para outros endereços nem abrir janelas novas;
+   - uma política de segurança de conteúdo (CSP) impede rodar código injetado;
+   - nenhuma permissão do navegador é concedida (câmera, microfone, notificações...);
+   - só as telas do app falam com o processo principal;
+   - abrir o app de novo com ele já aberto só traz a janela existente para a frente.
+
+   **Para quem desenvolve:**
+   - No app compilado, **as ferramentas de desenvolvimento (DevTools) e o menu padrão ficam desligados**. Para depurar, use `npm run dev`, que continua com DevTools e recarga automática.
+   - A CSP é gravada no `dist/index.html` ao final do `npm run build` por [`scripts/csp.mjs`](./scripts/csp.mjs), com o hash do único script embutido que o Parcel gera. Não acrescente scripts embutidos, `eval` nem endereços externos às telas: eles serão bloqueados (e aparecem como erro no console). Estilos embutidos continuam permitidos, porque o MUI depende deles.
+   - As proteções estão em [`src/desktop/security.js`](./src/desktop/security.js). Todo canal novo de IPC deve ser registrado com `handle(...)` no `main.js`, e não com `ipcMain.handle`: é o que confere a origem do pedido. Um teste acusa se isso não for seguido.
 
 ---
 
@@ -163,11 +174,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Confere que o banco antigo foi criptografado na primeira abertura (com as cópias de segurança), que o banco novo já nasce criptografado e que, sem a chave, o arquivo não abre. Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Confere as proteções do Electron (janelas novas e navegação externa bloqueadas, CSP contra código injetado, permissões negadas, sem DevTools no app compilado, uma instância só). Confere que o banco antigo foi criptografado na primeira abertura (com as cópias de segurança), que o banco novo já nasce criptografado e que, sem a chave, o arquivo não abre. Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo".
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`116 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`123 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ---
