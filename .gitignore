@@ -7,6 +7,14 @@ npm-debug.log*
 
 dist/
 dist-web/
+# Android: as telas e a configuração copiadas pelo "npx cap sync" (geradas a cada build).
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+tests/android/output/
+# A chave da equipe para assinar o app Android NUNCA vai para o repositório.
+*.jks
+*.keystore
 release/
 
 financas.db
