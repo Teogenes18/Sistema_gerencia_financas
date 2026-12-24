@@ -75,6 +75,8 @@ máquina do GitHub ao fim do build.
   com o celular bloqueado.
 - **Permissões:** só acesso à internet. Um teste reprova se aparecer outra.
 - **Ferramentas de depuração do WebView** desligadas no app.
+- **Barras do sistema** no modo `native` (`SystemBars.insetsHandling`), o recomendado pelo Capacitor: o conteúdo fica sempre fora da barra de status e da barra de gestos, sem CSS injetado.
+  O modo padrão do Capacitor 8 (`css`) às vezes falhava ao abrir o app ("Error injecting safe area CSS").
 - O botão "voltar" do Android volta para a tela anterior, e na primeira tela fecha o app
   ([`src/platform/web/nativeShell.js`](../src/platform/web/nativeShell.js)).
 

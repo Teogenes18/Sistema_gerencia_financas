@@ -25,6 +25,15 @@ describe('projeto Android', () => {
     expect(capacitor.android.allowMixedContent).toBe(false);
   });
 
+  it('barras do sistema no modo "native" (o recomendado): sem CSS injetado, conteúdo sempre na área visível', () => {
+    // O modo padrão do Capacitor 8 ("css") às vezes tenta injetar o CSS antes de a página
+    // existir ("Error injecting safe area CSS"). O "native" é o padrão do Capacitor 9.
+    expect(capacitor.plugins.SystemBars.insetsHandling).toBe('native');
+    expect(read('index.html')).not.toMatch(/viewport-fit=cover/);
+    // Sem a tag viewport, o celular abre a página encolhida, como numa tela de computador.
+    expect(read('index.html')).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1">/);
+  });
+
   it('o Android não copia os dados do app para backups nem para outro celular', () => {
     expect(manifest).toMatch(/android:allowBackup="false"/);
     expect(manifest).toMatch(/android:fullBackupContent="false"/);

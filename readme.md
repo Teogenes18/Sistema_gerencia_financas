@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **753 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **766 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -194,6 +194,14 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - O `npm run build:web` grava, além da CSP, o `dist-web/config.json` com o projeto da nuvem ([`scripts/web-config.mjs`](./scripts/web-config.mjs)).
    - O teste de interface serve o site no mesmo caminho do GitHub Pages (`/Sistema_gerencia_financas/`), e não na raiz.
    - O GitHub Pages não permite cabeçalhos de segurança próprios: a CSP vai no próprio HTML, e o `frame-ancestors` (contra páginas que embutem o site) não vale assim. Não há senhas nem dados no HTML: o login e os dados passam pela API do Supabase.
+27. **App Android** (etapa 2.7). É a versão web dentro de um app, gerada pelo GitHub (ninguém precisa instalar o Android Studio). Como gerar, instalar no celular e a chave da equipe: [`android/README.md`](./android/README.md). **Nada novo para instalar** além do `npm install`.
+
+   **Para quem desenvolve:**
+   - Capacitor 8 ([`capacitor.config.json`](./capacitor.config.json)), com o mesmo identificador do desktop. O Capacitor 9 exige o Node.js 24, e o projeto usa o 22.
+   - [`.github/workflows/android.yml`](./.github/workflows/android.yml): roda os testes, gera o APK (assinado com a chave da equipe na `main`, conferido pelo `apksigner`) e **testa o app num emulador Android** ([`tests/android/smoke.mjs`](./tests/android/smoke.mjs)).
+   - O Android não copia os dados do app para backups nem para outro celular. O app só pede acesso à internet, e o botão "voltar" volta para a tela anterior.
+   - **A chave da equipe nunca vai para o repositório** (`*.jks` e `*.keystore` estão no `.gitignore`). Ela fica nos segredos do GitHub e com a equipe.
+   - O `index.html` ganhou a tag `viewport`. Sem ela, o celular abria a página encolhida, como numa tela de computador (980 px). O teste de interface agora simula um celular de verdade e reprova se a tag sumir.
 
 ---
 
@@ -270,7 +278,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`164 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`165 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste do app empacotado (`npm run test:pacote`)
