@@ -1,0 +1,95 @@
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { BottomNavigation, BottomNavigationAction, Divider, ListItemIcon, Menu, MenuItem, Paper } from '@mui/material';
+import {
+  AccountBalance,
+  BarChart as BarChartIcon,
+  Backup as BackupIcon,
+  Category as CategoryIcon,
+  CloudSync,
+  Home as HomeIcon,
+  Logout,
+  MoreHoriz
+} from '@mui/icons-material';
+import { useAuth } from '../context/AuthContext';
+
+const PAGES = [
+  { path: '/home', label: 'Início', icon: <HomeIcon /> },
+  { path: '/bank', label: 'Bancos', icon: <AccountBalance /> },
+  { path: '/categories', label: 'Categorias', icon: <CategoryIcon /> },
+  { path: '/charts', label: 'Gráficos', icon: <BarChartIcon /> }
+];
+const MORE = ['/sincronizacao', '/backup'];
+
+/** Altura da barra (sem a área segura do aparelho): o conteúdo precisa desse espaço embaixo. */
+export const MOBILE_NAV_HEIGHT = 64;
+
+/**
+ * Barra de navegação inferior do celular: as telas principais ao alcance do polegar e,
+ * em "Mais", Sincronização, Backup e Sair.
+ */
+export default function MobileNav() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { logout } = useAuth();
+  const [moreAnchor, setMoreAnchor] = useState(null);
+
+  const current = PAGES.some((p) => p.path === pathname) ? pathname : MORE.includes(pathname) ? 'mais' : false;
+
+  const go = (path) => {
+    setMoreAnchor(null);
+    navigate(path);
+  };
+
+  const leave = async () => {
+    setMoreAnchor(null);
+    const result = await logout();
+    navigate('/login', { state: result && result.message ? { notice: result.message } : undefined });
+  };
+
+  return (
+    <Paper
+      component="nav"
+      aria-label="Navegação principal"
+      elevation={8}
+      sx={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: (theme) => theme.zIndex.appBar, pb: 'env(safe-area-inset-bottom)' }}
+    >
+      <BottomNavigation
+        showLabels
+        value={current}
+        onChange={(event, value) => {
+          if (value === 'mais') setMoreAnchor(event.currentTarget);
+          else go(value);
+        }}
+        sx={{ height: MOBILE_NAV_HEIGHT }}
+      >
+        {PAGES.map((page) => (
+          <BottomNavigationAction key={page.path} value={page.path} label={page.label} icon={page.icon} sx={{ minWidth: 0, px: 0.5 }} />
+        ))}
+        <BottomNavigationAction value="mais" label="Mais" icon={<MoreHoriz />} aria-haspopup="menu" sx={{ minWidth: 0, px: 0.5 }} />
+      </BottomNavigation>
+
+      <Menu
+        anchorEl={moreAnchor}
+        open={Boolean(moreAnchor)}
+        onClose={() => setMoreAnchor(null)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <MenuItem onClick={() => go('/sincronizacao')} sx={{ minHeight: 48 }}>
+          <ListItemIcon><CloudSync fontSize="small" /></ListItemIcon>
+          Sincronização
+        </MenuItem>
+        <MenuItem onClick={() => go('/backup')} sx={{ minHeight: 48 }}>
+          <ListItemIcon><BackupIcon fontSize="small" /></ListItemIcon>
+          Backup
+        </MenuItem>
+        <Divider />
+        <MenuItem onClick={leave} sx={{ minHeight: 48, color: 'error.main' }}>
+          <ListItemIcon><Logout fontSize="small" color="error" /></ListItemIcon>
+          Sair
+        </MenuItem>
+      </Menu>
+    </Paper>
+  );
+}

@@ -17,7 +17,8 @@ import {
   Search,
   Close,
   Backup as BackupIcon,
-  CloudSync
+  CloudSync,
+  Add as AddIcon
 } from '@mui/icons-material';
 import {
   Avatar,
@@ -25,7 +26,6 @@ import {
   Button,
   Chip,
   Container,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -39,8 +39,12 @@ import {
   TextField,
   Typography,
   Switch,
-  InputAdornment
+  InputAdornment,
+  Fab
 } from '@mui/material';
+import ResponsiveDialog from '../components/ResponsiveDialog';
+import TransactionRowMobile from '../components/TransactionRowMobile';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { useAuth } from '../context/AuthContext';
 // No Parcel 2, `import logo from '...png'` não devolve o endereço da imagem (vira um objeto vazio
 // e o logo não aparece). new URL(..., import.meta.url) é a forma padrão e funciona em outros empacotadores.
@@ -57,6 +61,7 @@ import { totalBalance } from '../core/balance';
 export default function Home() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [banks, setBanks] = useState([]);
@@ -375,7 +380,8 @@ export default function Home() {
               </Typography>
             </Box>
           </Stack>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="center">
+          {/* No celular, Sincronização, Backup e Sair ficam na barra inferior, em "Mais". */}
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="center" sx={{ display: { xs: 'none', sm: 'flex' } }}>
             <Button variant="outlined" startIcon={<CloudSync />} onClick={() => navigate('/sincronizacao')}>
               Sincronização
             </Button>
@@ -401,6 +407,7 @@ export default function Home() {
           startIcon={<AddCircleOutline fontSize="large" />}
           size="large"
           sx={{
+            display: { xs: 'none', sm: 'inline-flex' },
             flexGrow: { xs: 1, md: 1.4 },
             py: 1.5,
             fontSize: '1rem'
@@ -413,7 +420,7 @@ export default function Home() {
           variant="contained"
           startIcon={<AccountBalance />}
           onClick={goToBank}
-          sx={{ flexGrow: 1 }}
+          sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexGrow: 1 }}
         >
           Meus Bancos
         </Button>
@@ -421,7 +428,7 @@ export default function Home() {
           variant="contained"
           startIcon={<CategoryIcon />}
           onClick={() => navigate('/categories')}
-          sx={{ flexGrow: 1 }}
+          sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexGrow: 1 }}
         >
           Categorias
         </Button>
@@ -430,7 +437,7 @@ export default function Home() {
           color="info"
           startIcon={<BarChartIcon />}
           onClick={() => navigate('/charts')}
-          sx={{ flexGrow: 1 }}
+          sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexGrow: 1 }}
         >
           Gráficos
         </Button>
@@ -539,7 +546,7 @@ export default function Home() {
           }}
         />
 
-        <Dialog open={isFilterModalOpen} onClose={() => setIsFilterModalOpen(false)} fullWidth maxWidth="sm">
+        <ResponsiveDialog open={isFilterModalOpen} onClose={() => setIsFilterModalOpen(false)} fullWidth maxWidth="sm">
           <DialogTitle>Filtrar Transações</DialogTitle>
           <DialogContent>
             <TextField
@@ -632,9 +639,9 @@ export default function Home() {
               Aplicar
             </Button>
           </DialogActions>
-        </Dialog>
+        </ResponsiveDialog>
 
-        <Dialog open={isExportModalOpen} onClose={() => setIsExportModalOpen(false)} fullWidth maxWidth="sm">
+        <ResponsiveDialog open={isExportModalOpen} onClose={() => setIsExportModalOpen(false)} fullWidth maxWidth="sm">
           <DialogTitle>Exportar Transações</DialogTitle>
           <DialogContent>
             <TextField
@@ -684,7 +691,7 @@ export default function Home() {
               Exportar
             </Button>
           </DialogActions>
-        </Dialog>
+        </ResponsiveDialog>
 
         {displayedTransactions.length === 0 ? (
           isFiltered ? (
@@ -712,6 +719,25 @@ export default function Home() {
               const description = t.description?.trim() || 'Sem descrição';
               const categoryName = t.category?.name || 'Sem categoria';
               const bankName = t.bank?.name || 'Sem banco';
+
+              // Celular: linha compacta (tocar edita, deslizar para a esquerda exclui, "⋮" tem as ações).
+              if (isMobile) {
+                return (
+                  <TransactionRowMobile
+                    key={t.id || index}
+                    transaction={t}
+                    description={description}
+                    date={`${dia}/${mes}/${ano}`}
+                    details={`${categoryName} · ${bankName}`}
+                    amountText={`${prefix} ${formattedAmount}`}
+                    amountColor={amountColor}
+                    divider={index < displayedTransactions.length - 1}
+                    onEdit={() => openEditModal(t)}
+                    onToggleStatus={() => handleToggleStatus(t.id, t.status)}
+                    onDelete={() => handleDelete(t.id)}
+                  />
+                );
+              }
 
               return (
                 <React.Fragment key={t.id || index}>
@@ -791,7 +817,7 @@ export default function Home() {
         )}
       </Paper>
 
-      <Dialog open={isModalOpen} onClose={closeTransactionModal} fullWidth maxWidth="sm">
+      <ResponsiveDialog open={isModalOpen} onClose={closeTransactionModal} fullWidth maxWidth="sm">
         <Box component="form" onSubmit={handleSubmit(onSubmit)}>
           <DialogTitle>Nova Transação</DialogTitle>
           <DialogContent dividers>
@@ -816,7 +842,7 @@ export default function Home() {
               type="number"
               fullWidth
               margin="normal"
-              inputProps={{ step: '0.01', min: '0.01' }}
+              inputProps={{ step: '0.01', min: '0.01', inputMode: 'decimal' }}
               {...register('valor', {
                 required: 'Por favor, preencha o valor',
                 min: {
@@ -940,9 +966,9 @@ export default function Home() {
             </Button>
           </DialogActions>
         </Box>
-      </Dialog>
+      </ResponsiveDialog>
 
-      <Dialog open={isEditModalOpen} onClose={closeEditModal} fullWidth maxWidth="sm">
+      <ResponsiveDialog open={isEditModalOpen} onClose={closeEditModal} fullWidth maxWidth="sm">
         <Box component="form" onSubmit={editHandleSubmit(onEditSubmit)}>
           <DialogTitle>Editar Transação</DialogTitle>
           <DialogContent dividers>
@@ -988,7 +1014,7 @@ export default function Home() {
               type="number"
               fullWidth
               margin="normal"
-              inputProps={{ step: '0.01', min: '0.01' }}
+              inputProps={{ step: '0.01', min: '0.01', inputMode: 'decimal' }}
               {...editRegister('valor', {
                 required: 'Por favor, preencha o valor',
                 min: {
@@ -1092,7 +1118,7 @@ export default function Home() {
             </Button>
           </DialogActions>
         </Box>
-      </Dialog>
+      </ResponsiveDialog>
 
       <ImportModal
         open={isImportModalOpen}
@@ -1100,6 +1126,21 @@ export default function Home() {
         banks={banks}
         onImportSuccess={loadTransactions}
       />
+
+      {/* Celular: espaço no fim da tela, para a última transação rolar acima do botão "+". */}
+      {isMobile && <Box aria-hidden="true" sx={{ height: 88 }} />}
+
+      {/* Celular: lançar uma transação pelo botão "+", acima da barra de navegação. */}
+      {isMobile && (
+        <Fab
+          color="secondary"
+          aria-label="Adicionar transação"
+          onClick={openTransactionModal}
+          sx={{ position: 'fixed', right: 16, bottom: 'calc(80px + env(safe-area-inset-bottom))', zIndex: (theme) => theme.zIndex.appBar + 1 }}
+        >
+          <AddIcon />
+        </Fab>
+      )}
     </Container>
   );
 }

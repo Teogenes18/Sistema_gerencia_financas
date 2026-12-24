@@ -21,6 +21,7 @@ import {
   Tooltip,
   Typography
 } from '@mui/material';
+import ResponsiveDialog from '../components/ResponsiveDialog';
 import { Add, ArrowBack, Category as CategoryIcon, Delete, Edit } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { categoryService } from '../services/CategoryService';
@@ -198,7 +199,7 @@ function RenameDialog({ category, onClose, onDone }) {
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>Renomear Categoria</DialogTitle>
       <form onSubmit={save} noValidate>
         <DialogContent dividers>
@@ -210,7 +211,7 @@ function RenameDialog({ category, onClose, onDone }) {
           <Button type="submit" variant="contained" disabled={!name.trim()}>Salvar</Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 

@@ -155,6 +155,19 @@ O app também abre num navegador, no computador ou no celular: **https://teogene
 - **Sair:** use **Sair** na tela inicial, principalmente num computador que não é seu. Os seus dados são apagados do navegador, e continuam na nuvem e nos seus computadores. Se ainda houver alterações sem enviar (sem internet), elas ficam guardadas no navegador até você entrar de novo, e o app avisa.
 - **Backup**, na web, baixa o arquivo pelo navegador, e a restauração pede que você escolha o arquivo.
 
+## No celular
+
+No celular (no navegador ou no app Android), as telas se ajustam ao tamanho da tela:
+
+- **Barra embaixo:** Início, Bancos, Categorias, Gráficos e **Mais** (Sincronização, Backup e Sair).
+- **Botão "+"**, acima da barra, para lançar uma transação. As janelas de lançar e editar ocupam a tela inteira, e o campo **Valor** abre o teclado numérico.
+- **No extrato:**
+  - **toque** numa transação para editá-la;
+  - **deslize para a esquerda** para excluí-la (o app sempre pede confirmação);
+  - o botão **⋮** de cada linha tem as mesmas ações, para quem preferir não usar gestos: Editar, Marcar como pendente/efetuada e Excluir.
+- No app Android, o botão **voltar** do celular volta para a tela anterior.
+- Com o celular deitado, ou num tablet, aparecem as telas de computador.
+
 ---
 
 # 14. Segurança e privacidade
@@ -170,4 +183,5 @@ O app também abre num navegador, no computador ou no celular: **https://teogene
 
 - Todas as telas podem ser usadas pelo **teclado**: Tab avança, Shift+Tab volta, Enter confirma e Esc fecha as janelas.
 - Botões e interruptores têm nomes descritivos para **leitores de tela** (por exemplo, "Excluir Mercado").
+- No celular, todo gesto tem um botão que faz o mesmo (o **⋮** de cada transação), e os botões têm tamanho bom para o dedo (ao menos 48 px).
 - Nos gráficos, as cores foram escolhidas para quem tem daltonismo, e a identificação não depende só da cor: há legenda com nomes e valores, linha tracejada e barras com hachura nas despesas.
