@@ -51,6 +51,12 @@ describe('backup diário da nuvem (GitHub Actions)', () => {
     expect(commands).toMatch(/-lt 20/);
   });
 
+  it('tira espaços e quebras de linha do endereço colado no segredo', () => {
+    expect(commands).toMatch(/DB_URL="\$\(printf '%s' "\$SUPABASE_DB_URL" \| tr -d '\[:space:\]'\)"/);
+    expect(commands.match(/"\$PG_DUMP" "\$DB_URL"/g)).toHaveLength(2);
+    expect(commands).not.toMatch(/"\$PG_DUMP" "\$SUPABASE_DB_URL"/);
+  });
+
   it('guarda as cópias por no máximo 30 dias e falha se nada for gerado', () => {
     const days = Number((workflow.match(/retention-days: (\d+)/) || [])[1]);
     expect(days).toBeGreaterThan(0);

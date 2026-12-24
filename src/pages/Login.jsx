@@ -1,6 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { useState } from 'react';
-import { useNavigate, Link as RouterLink } from 'react-router-dom';
+import { useNavigate, useLocation, Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -20,6 +20,8 @@ export default function Login() {
   const [messageSeverity, setMessageSeverity] = useState('info');
   const { login, userExists } = useAuth();
   const navigate = useNavigate();
+  // Aviso deixado pelo "Sair" (na web: alterações guardadas no navegador sem enviar).
+  const notice = useLocation().state?.notice;
 
   const onSubmit = async (data) => {
     try {
@@ -94,6 +96,12 @@ export default function Login() {
               {isSubmitting ? 'Entrando...' : 'Entrar'}
             </Button>
           </Box>
+
+          {notice && !apiMessage && (
+            <Alert severity="warning" variant="outlined">
+              {notice}
+            </Alert>
+          )}
 
           {apiMessage && (
             <Alert severity={messageSeverity} variant="outlined">

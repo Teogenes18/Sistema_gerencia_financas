@@ -117,6 +117,13 @@ describe('CSP do app compilado', () => {
     expect(applyCsp(once).html.match(/Content-Security-Policy/g)).toHaveLength(1);
   });
 
+  it('o desktop não se conecta a nada; a web, só ao projeto do Supabase', () => {
+    expect(buildPolicy([])).toMatch(/connect-src 'self' blob: data:;/);
+    const web = buildPolicy([], { connect: ['https://projeto.supabase.co'] });
+    expect(web).toMatch(/connect-src 'self' blob: data: https:\/\/projeto\.supabase\.co;/);
+    expect(web).not.toMatch(/connect-src[^;]*\*/);
+  });
+
   it('não libera nada além do necessário', () => {
     const policy = buildPolicy(['abc']);
     expect(policy).toMatch(/default-src 'none'/);

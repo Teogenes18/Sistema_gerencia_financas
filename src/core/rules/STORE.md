@@ -6,9 +6,9 @@ As regras do app (`src/core/rules`) não sabem onde os dados ficam. Elas recebem
 | Plataforma | Armazenamento |
 |---|---|
 | Desktop (Electron) | SQLite pelo Sequelize: `src/server/store/sequelizeStore.js` |
-| Web | (Fase 2) |
+| Web | em memória, guardado no IndexedDB: `src/core/store/memoryStore.js` (veja `src/platform/web`) |
 | Celular | (Fase 2) |
-| Testes (aparelhos simulados) | em memória: `tests/helpers/memoryStore.js` |
+| Testes (aparelhos simulados) | o mesmo armazenamento em memória |
 
 Um armazenamento novo só está pronto quando passa no **teste de contrato**
 (`tests/helpers/storeContract.js`). Veja como o desktop o usa em

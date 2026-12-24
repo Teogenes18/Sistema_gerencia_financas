@@ -36,7 +36,7 @@ export async function startFakeSupabase({ publishableKey = 'sb_publishable_teste
     created_at: account.createdAt,
     updated_at: account.createdAt,
     app_metadata: { provider: 'email', providers: ['email'] },
-    user_metadata: {},
+    user_metadata: account.metadata || {},
     identities: [{ identity_id: account.id, id: account.id, user_id: account.id, provider: 'email', identity_data: { email: account.email, sub: account.id } }]
   });
 
@@ -52,8 +52,16 @@ export async function startFakeSupabase({ publishableKey = 'sb_publishable_teste
   const accountById = (id) => [...accounts.values()].find((a) => a.id === id);
   const strong = (password) => typeof password === 'string' && password.length >= 8 && /[A-Za-z]/.test(password) && /[0-9]/.test(password);
 
+  // Como o Supabase: o navegador (outra origem, a do site) pode chamar a API (CORS).
+  const CORS = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'access-control-expose-headers': 'x-supabase-api-version, content-range'
+  };
+
   function send(res, status, body) {
-    res.writeHead(status, { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' });
+    res.writeHead(status, { ...CORS, 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' });
     res.end(body === undefined ? '' : JSON.stringify(body));
   }
   const authError = (res, status, code, msg) => send(res, status, { code, error_code: code, msg });
@@ -77,7 +85,8 @@ export async function startFakeSupabase({ publishableKey = 'sb_publishable_teste
       if (accounts.has(email)) return authError(res, 422, 'user_already_exists', 'User already registered');
       if (!strong(body.password)) return send(res, 422, { code: 'weak_password', error_code: 'weak_password', msg: 'Password is too weak', weak_password: { reasons: ['characters'] } });
       const id = await cloud.createUser(email);
-      const account = { id, email, password: body.password, createdAt: new Date().toISOString() };
+      // Os dados extras do cadastro (options.data) ficam em user_metadata, como no Supabase.
+      const account = { id, email, password: body.password, metadata: body.data || {}, createdAt: new Date().toISOString() };
       accounts.set(email, account);
       return send(res, 200, newSession(account));
     }
@@ -113,7 +122,7 @@ export async function startFakeSupabase({ publishableKey = 'sb_publishable_teste
     }
     if (route === '/logout' && req.method === 'POST') {
       tokens.delete((req.headers.authorization || '').replace(/^Bearer /, ''));
-      res.writeHead(204);
+      res.writeHead(204, CORS);
       return res.end();
     }
     return authError(res, 404, 'not_found', `Rota falsa não implementada: ${req.method} ${route}`);
@@ -147,6 +156,10 @@ export async function startFakeSupabase({ publishableKey = 'sb_publishable_teste
     if (offline) {
       req.socket.destroy();
       return;
+    }
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, CORS);
+      return res.end();
     }
     calls.push(`${req.method} ${url.pathname}`);
     if (req.headers.apikey !== publishableKey) return send(res, 401, { message: 'Chave inválida' });

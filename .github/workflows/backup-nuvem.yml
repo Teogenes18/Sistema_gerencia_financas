@@ -59,10 +59,13 @@ jobs:
           umask 077
           PG_DUMP=/usr/lib/postgresql/17/bin/pg_dump
           stamp="$(date -u +%Y-%m-%d)"
+          # Um endereço colado com Enter ou espaço no fim quebra a conexão
+          # ("database postgres<quebra de linha> does not exist"); um endereço nunca tem espaços.
+          DB_URL="$(printf '%s' "$SUPABASE_DB_URL" | tr -d '[:space:]')"
           # Tabelas, regras de acesso e funções do app (schemas public e private).
-          "$PG_DUMP" "$SUPABASE_DB_URL" --format=custom --no-owner --no-privileges --schema=public --schema=private --file=app.dump
+          "$PG_DUMP" "$DB_URL" --format=custom --no-owner --no-privileges --schema=public --schema=private --file=app.dump
           # As contas da nuvem (para os membros dos workspaces continuarem ligados às contas).
-          "$PG_DUMP" "$SUPABASE_DB_URL" --format=custom --no-owner --no-privileges --data-only --table=auth.users --file=contas.dump
+          "$PG_DUMP" "$DB_URL" --format=custom --no-owner --no-privileges --data-only --table=auth.users --file=contas.dump
           tar -cf backup.tar app.dump contas.dump
           gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
             --output "financas-nuvem-$stamp.tar.gpg" backup.tar 3<<< "$BACKUP_PASSPHRASE"
@@ -71,7 +74,7 @@ jobs:
           ls -l financas-nuvem-*.tar.gpg
 
       - name: Guardar a cópia criptografada (30 dias)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: financas-nuvem-${{ github.run_id }}
           path: financas-nuvem-*.tar.gpg

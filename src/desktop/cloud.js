@@ -1,5 +1,14 @@
 const { createSyncEngine } = require('../core/sync/engine');
-const { normalizeEmail, isValidEmail, isStrongPassword } = require('../core/rules/users');
+const {
+  friendlyCloudError,
+  checkCredentials,
+  createCloudApi,
+  listMemberships,
+  chooseWorkspace,
+  syncMessage,
+  changeCloudPassword,
+  pendingCount
+} = require('../core/sync/cloudAccount');
 
 /**
  * Sincronização do desktop com a nuvem (Supabase). Roda no processo principal:
@@ -12,6 +21,9 @@ const { normalizeEmail, isValidEmail, isStrongPassword } = require('../core/rule
  *   se juntam.
  * - Conectado, sincroniza ao entrar no app, alguns segundos depois de cada
  *   alteração e a cada 5 minutos, além do "Sincronizar agora".
+ *
+ * O que é igual na versão web (mensagens, escolha do workspace, troca de senha)
+ * fica em src/core/sync/cloudAccount.js.
  *
  * @param {object} deps
  * @param {Function} deps.createClient createClient do @supabase/supabase-js
@@ -72,51 +84,9 @@ function createCloudSync({
     return data && data.session ? data.session.user : null;
   }
 
-  function apiFor(userId) {
-    const client = clientFor(userId);
-    const rpc = async (fn, args) => {
-      const { data, error } = await client.rpc(fn, args);
-      if (error) throw Object.assign(new Error(error.message || 'Erro na nuvem.'), { code: error.code, cloud: true });
-      return data;
-    };
-    return {
-      async ensureWorkspace(workspaceId) {
-        const workspace = await store.workspaces.get(workspaceId);
-        return rpc('create_workspace', { p_id: workspaceId, p_name: workspace ? workspace.name : 'Pessoal' });
-      },
-      push: (workspaceId, changes) => rpc('sync_push', { p_workspace: workspaceId, p_changes: changes }),
-      pull: (workspaceId, since, limit) => rpc('sync_pull', { p_workspace: workspaceId, p_since: since, p_limit: limit })
-    };
-  }
-
   function engineFor(userId) {
-    if (!engines.has(userId)) engines.set(userId, createSyncEngine({ store, api: apiFor(userId) }));
+    if (!engines.has(userId)) engines.set(userId, createSyncEngine({ store, api: createCloudApi(clientFor(userId), store) }));
     return engines.get(userId);
-  }
-
-  /** Mensagem para a pessoa, em português, a partir de um erro da nuvem ou da rede. */
-  function friendly(error, context) {
-    const code = error && error.code;
-    const text = String((error && error.message) || '');
-    if (error && (error.name === 'AuthRetryableFetchError' || /fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network/i.test(text))) {
-      return 'Sem conexão com a nuvem. Confira a internet e tente de novo.';
-    }
-    if (code === 'user_already_exists' || code === 'email_exists') {
-      return 'Este e-mail já tem conta na nuvem: use "Entrar". Se não foi você quem a criou, fale com a equipe do app.';
-    }
-    if (code === 'invalid_credentials') return context === 'password' ? 'A senha atual está incorreta.' : 'E-mail ou senha da nuvem incorretos.';
-    if (code === 'weak_password') return 'Senha fraca: use ao menos 8 caracteres, com letras e números.';
-    if (code === 'same_password') return 'A nova senha é igual à atual.';
-    if (code === 'email_address_invalid' || code === 'validation_failed') return 'E-mail inválido.';
-    if (code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit') return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
-    if (code === 'email_not_confirmed') return 'Confirme o e-mail antes de entrar.';
-    if (code === 'signup_disabled') return 'A criação de contas na nuvem está desativada.';
-    if (code === 'WORKSPACE_IN_USE') return 'Esta conta da nuvem já está ligada a outra conta deste computador.';
-    if (/pertence a outra conta/.test(text)) {
-      return 'Os dados deste computador já estão ligados a outra conta da nuvem. Entre com aquela conta.';
-    }
-    if (error && error.cloud && text) return text;
-    return 'Não foi possível falar com a nuvem. Tente de novo.';
   }
 
   async function runSync(local, { resend = false } = {}) {
@@ -131,7 +101,7 @@ function createCloudSync({
       if (report.failed.length) logger.warn('Alterações recusadas pela nuvem:', report.failed);
       return report;
     } catch (error) {
-      state.lastError = friendly(error);
+      state.lastError = friendlyCloudError(error);
       throw error;
     } finally {
       state.syncing = false;
@@ -145,18 +115,11 @@ function createCloudSync({
    */
   async function link(local, user) {
     const client = clientFor(local.userId);
-    const { data: memberships, error } = await client
-      .from('workspace_members')
-      .select('workspace_id, role, created_at')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: true });
-    if (error) throw Object.assign(new Error(error.message), { code: error.code, cloud: true });
-
-    if (!memberships.length || memberships.some((m) => m.workspace_id === local.workspaceId)) {
-      await apiFor(local.userId).ensureWorkspace(local.workspaceId);
+    const target = chooseWorkspace(await listMemberships(client, user.id), local.workspaceId);
+    if (target === null || target === local.workspaceId) {
+      await createCloudApi(client, store).ensureWorkspace(local.workspaceId);
       return { workspaceId: local.workspaceId, joined: false };
     }
-    const target = (memberships.find((m) => m.role === 'owner') || memberships[0]).workspace_id;
     await store.workspaces.adopt(local.workspaceId, target);
     setWorkspace(local.userId, target);
     return { workspaceId: target, joined: true };
@@ -191,7 +154,7 @@ function createCloudSync({
     cloudUser(local.userId)
       .then((user) => (user ? runSync(local) : null))
       .catch((error) => {
-        if (!/Sem conexão/.test(friendly(error))) logger.warn('Erro na sincronização automática:', error.message);
+        if (!/Sem conexão/.test(friendlyCloudError(error))) logger.warn('Erro na sincronização automática:', error.message);
       });
   }
 
@@ -200,11 +163,6 @@ function createCloudSync({
     intervalTimer = setInterval(backgroundSync, intervalMs);
     if (intervalTimer.unref) intervalTimer.unref();
   }
-
-  const pendingCount = async (workspaceId) => {
-    const pending = await store.sync.listPending(workspaceId);
-    return pending.categories.length + pending.banks.length + pending.transactions.length;
-  };
 
   /** Situação da sincronização da conta local, para a tela. */
   async function status(local) {
@@ -219,7 +177,7 @@ function createCloudSync({
       lastSyncAt: state.lastSyncAt,
       lastError: state.lastError,
       failed: state.failed,
-      pending: user ? await pendingCount(local.workspaceId) : 0
+      pending: user ? await pendingCount(store, local.workspaceId) : 0
     };
   }
 
@@ -229,11 +187,9 @@ function createCloudSync({
    */
   async function connect(local, credentials, { create = false } = {}) {
     if (!available) return fail('A sincronização não está disponível nesta versão do app.');
-    const email = normalizeEmail(credentials && credentials.email);
-    const senha = credentials && credentials.senha;
-    if (!isValidEmail(email)) return fail('E-mail inválido.');
-    if (!senha) return fail('Digite a senha da nuvem.');
-    if (create && !isStrongPassword(senha)) return fail('Senha fraca: use ao menos 8 caracteres, com letras e números.');
+    const checked = checkCredentials(credentials, { create });
+    if (checked.error) return fail(checked.error);
+    const { email, senha } = checked;
 
     const client = clientFor(local.userId);
     const { data, error } = create
@@ -241,7 +197,7 @@ function createCloudSync({
       : await client.auth.signInWithPassword({ email, password: senha });
     if (error) {
       await disconnect(local.userId);
-      return fail(friendly(error));
+      return fail(friendlyCloudError(error));
     }
     if (!data.session) {
       await disconnect(local.userId);
@@ -260,7 +216,7 @@ function createCloudSync({
       return { success: true, joined, message: `Conectado como ${email}. ${what}`, report };
     } catch (error) {
       await disconnect(local.userId);
-      return fail(friendly(error));
+      return fail(friendlyCloudError(error));
     }
   }
 
@@ -268,29 +224,16 @@ function createCloudSync({
     if (!(await cloudUser(local.userId))) return fail('Conecte-se à nuvem primeiro.');
     try {
       const report = await runSync(local, { resend });
-      const parts = [];
-      if (report.sent) parts.push(`${report.sent} alteração(ões) enviada(s)`);
-      if (report.received) parts.push(`${report.received} recebida(s)`);
-      if (report.failed.length) parts.push(`${report.failed.length} recusada(s) pela nuvem`);
-      const done = resend ? 'Tudo reenviado para a nuvem' : 'Sincronizado';
-      return { success: true, message: parts.length ? `${done}: ${parts.join(', ')}.` : `${done}. Nada mudou.`, report };
+      return { success: true, message: syncMessage(report, { resend }), report };
     } catch (error) {
-      return fail(friendly(error));
+      return fail(friendlyCloudError(error));
     }
   }
 
-  /** Troca a senha da nuvem sem e-mail: confere a senha atual e grava a nova. */
-  async function changePassword(local, { atual, nova } = {}) {
+  async function changePassword(local, passwords) {
     const user = await cloudUser(local.userId);
     if (!user) return fail('Conecte-se à nuvem primeiro.');
-    if (!atual) return fail('Digite a senha atual.');
-    if (!isStrongPassword(nova)) return fail('Senha fraca: use ao menos 8 caracteres, com letras e números.');
-    const client = clientFor(local.userId);
-    const check = await client.auth.signInWithPassword({ email: user.email, password: atual });
-    if (check.error) return fail(friendly(check.error, 'password'));
-    const { error } = await client.auth.updateUser({ password: nova, current_password: atual });
-    if (error) return fail(friendly(error, 'password'));
-    return { success: true, message: 'Senha da nuvem trocada.' };
+    return changeCloudPassword(clientFor(local.userId), user.email, passwords);
   }
 
   async function signOut(local) {

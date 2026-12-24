@@ -84,7 +84,7 @@ describe('configuração', () => {
   });
 
   it('nenhuma chave secreta no app', () => {
-    const files = ['src/desktop/cloudConfig.js', 'src/desktop/cloud.js', 'main.js'].map((f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8'));
+    const files = ['src/core/cloudProject.js', 'src/desktop/cloudConfig.js', 'src/desktop/cloud.js', 'src/core/sync/cloudAccount.js', 'src/platform/web/webRuntime.js', 'src/platform/web/runtime.js', 'main.js'].map((f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8'));
     for (const source of files) {
       expect(source).not.toMatch(/sb_secret_/);
       expect(source).not.toMatch(/service_role/);

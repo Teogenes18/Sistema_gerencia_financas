@@ -189,8 +189,8 @@ export default function Home() {
   };
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login');
+    const result = await logout();
+    navigate('/login', { state: result && result.message ? { notice: result.message } : undefined });
   };
 
   const goToBank = () => {
@@ -363,8 +363,8 @@ export default function Home() {
   };
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 4 }, px: { xs: 2, sm: 3 } }}>
+      <Paper elevation={2} sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center" justifyContent="space-between">
           <Stack direction="row" spacing={2} alignItems="center">
             <Avatar src={logo} alt="Gerenciador de Finanças" sx={{ width: 56, height: 56 }} />
@@ -375,7 +375,7 @@ export default function Home() {
               </Typography>
             </Box>
           </Stack>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="center">
             <Button variant="outlined" startIcon={<CloudSync />} onClick={() => navigate('/sincronizacao')}>
               Sincronização
             </Button>
@@ -447,15 +447,15 @@ export default function Home() {
       <Paper
         elevation={2}
         sx={{
-          p: 3,
+          p: { xs: 2, sm: 3 },
           minHeight: 480,
           display: 'flex',
           flexDirection: 'column'
         }}
       >
-        <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2} flexWrap="wrap" useFlexGap gap={1}>
           <Typography variant="h6" component="h2">Extrato</Typography>
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             <Chip
               label={isFiltered ? `${displayedTransactions.length} de ${transactions.length} item(s)` : `${transactions.length} item(s)`}
               color="primary"
