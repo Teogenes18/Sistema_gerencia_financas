@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gerenciador de Finanças</string>
+    <string name="title_activity_main">Gerenciador de Finanças</string>
+    <string name="package_name">io.github.teogenes18.gerenciadorfinancas</string>
+    <string name="custom_url_scheme">io.github.teogenes18.gerenciadorfinancas</string>
+</resources>

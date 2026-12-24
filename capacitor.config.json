@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.teogenes18.gerenciadorfinancas",
+  "appName": "Gerenciador de Finanças",
+  "webDir": "dist-web",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native"
+    }
+  }
+}

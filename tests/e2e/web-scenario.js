@@ -72,7 +72,15 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     await page.screenshot({ path: path.join(OUTPUT_DIR, `${scenario}-${name}.png`), timeout: 10000 }).catch((error) => r.warn(`Captura "${name}" não foi feita`, error.message.split('\n')[0]));
     await audit(page, scenario, name, r);
   };
-  const resize = (width, height) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size.width, size.height), { width, height });
+  // Um celular de verdade (a emulação de aparelho móvel do Chromium respeita a tag
+  // viewport do HTML, como o navegador do celular). Só redimensionar a janela não pega
+  // uma página sem essa tag, que no celular abriria encolhida, com 980 px de largura.
+  let cdp = null;
+  const mobile = async (on) => {
+    cdp = cdp || (await page.context().newCDPSession(page));
+    if (on) await cdp.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
+    else await cdp.send('Emulation.clearDeviceMetricsOverride');
+  };
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const login = async (email, senha) => {
     await page.getByLabel('E-mail').fill(email);
@@ -128,9 +136,11 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     r.check(inCloud === 1, 'O que foi lançado na web chegou à nuvem');
     await shot('03-sincronizacao');
 
-    // Telas numa largura de celular: nada pode passar da tela para os lados.
-    await resize(375, 812);
+    // Telas num celular: a página usa a largura do aparelho e nada passa da tela para os lados.
+    await mobile(true);
     await page.waitForTimeout(400);
+    const layoutWidth = await page.evaluate(() => window.innerWidth);
+    r.check(layoutWidth === 375, 'Celular: a página usa a largura do aparelho (tag viewport), e não a de um computador', `${layoutWidth}px`);
     const screens = [
       ['Sincronização', null],
       ['Início', async () => page.getByRole('button', { name: 'Voltar para o Dashboard' }).click()],
@@ -155,7 +165,7 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
       r.check(extra <= 0, `Celular (375 px): "${name}" cabe na tela, sem rolagem para os lados`, `${extra}px a mais`);
       await shot(`04-celular-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`);
     }
-    await resize(1000, 760);
+    await mobile(false);
 
     await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
     await page.getByRole('button', { name: 'Sair' }).click();
