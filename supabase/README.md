@@ -8,7 +8,7 @@ internet: a nuvem só recebe e repassa as alterações.
   (PostgreSQL 15 ou mais recente).
 - Testes: [`tests/cloud/`](../tests/cloud), rodados pelo `npm test` num PostgreSQL embutido
   ([PGlite](https://pglite.dev)), **sem precisar de conta no Supabase**.
-- O projeto no Supabase só é criado na etapa 2.5 (sincronização no desktop).
+- O projeto no Supabase: veja [Projeto e migrações aplicadas](#projeto-e-migrações-aplicadas).
 
 ## Tabelas
 
@@ -130,6 +130,99 @@ a nuvem intacta, nada muda.
 O teste de convergência (`tests/sync/convergence.test.js`) faz três aparelhos
 executarem centenas de operações aleatórias, com sementes fixas, e confere que no fim
 todos mostram exatamente a mesma coisa que a nuvem.
+
+## Projeto e migrações aplicadas
+
+| | |
+|---|---|
+| Projeto | `gerenciador-financas` (plano Free), região South America (São Paulo) |
+| URL | `https://yzlnjqjeljrfzxfmvzno.supabase.co` (pública, está no app) |
+| Chave publishable | em [`src/desktop/cloudConfig.js`](../src/desktop/cloudConfig.js) (pública) |
+
+As migrações são aplicadas **à mão**, no **SQL Editor** do painel: abra o arquivo, copie
+tudo, cole numa query nova e clique em **Run**. Por isso o painel mostra "No migrations";
+é normal. Registre aqui cada migração aplicada:
+
+| Migração | Aplicada em |
+|---|---|
+| `20261223120000_sincronizacao.sql` | 2026-12-23 |
+
+Depois de aplicar, confira as tabelas e as regras de acesso com:
+
+```sql
+select c.relname as tabela, c.relrowsecurity as protegida
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind = 'r' order by 1;
+```
+
+## Contas da nuvem (sem e-mail)
+
+O envio de e-mails grátis do Supabase só funciona para os membros da equipe do projeto
+(2 por hora), e mandar e-mail para qualquer pessoa exigiria um domínio próprio. Por isso
+o login da nuvem é por **e-mail e senha, sem e-mail de confirmação**. Configuração em
+**Authentication → Sign In / Providers**:
+
+| Opção | Valor |
+|---|---|
+| Confirm email | **desligado** |
+| Email provider → Secure password change | desligado (exigiria um código por e-mail) |
+| Email provider → Require current password when updating | **ligado** |
+| Prevent use of leaked passwords | desligado (só existe no plano Pro) |
+| Allow anonymous sign-ins | desligado |
+
+Proteções no app: senha de ao menos 8 caracteres com letras e números, troca de senha
+que exige a senha atual, e mensagens claras. Os limites de tentativas do Supabase
+continuam ligados. Quem cria uma conta com o e-mail de outra pessoa **não vê dado
+nenhum**: os dados só aparecem para os membros do workspace.
+
+**Atendimento: "alguém criou conta com o meu e-mail".** No painel, em
+**Authentication → Users**, procure o e-mail e use **Delete user**. A pessoa dona do
+e-mail pode então criar a conta dela. Os workspaces da conta apagada ficam sem membros
+e ninguém mais os acessa.
+
+**Esqueceu a senha da nuvem?** Não há e-mail de recuperação. Crie outra conta no app e use
+**Reenviar tudo para a nuvem**: os dados estão no computador, nada se perde.
+
+**Quando houver domínio próprio ou receita:** configure um SMTP (Authentication →
+Emails) e ligue o "Confirm email". As contas que já existem continuam funcionando.
+
+## Backup diário
+
+O plano grátis não faz backup. O workflow
+[`.github/workflows/backup-nuvem.yml`](../.github/workflows/backup-nuvem.yml) faz, de
+graça:
+- copia o banco todo dia, com as tabelas, as funções do app e as contas;
+- criptografa a cópia com AES-256;
+- guarda a cópia por 30 dias nos artefatos da execução, em **Actions → Backup da nuvem**.
+
+Como ele roda todo dia, também evita que o projeto grátis pause por falta de uso.
+
+**Configurar** (uma vez, por quem administra o repositório, em **Settings → Secrets and
+variables → Actions → New repository secret**):
+
+1. `SUPABASE_DB_URL`:
+   - No Supabase, clique em **Connect** e copie o endereço do **Session pooler**. O "Direct connection" não funciona no GitHub, que não tem IPv6.
+   - Troque `[YOUR-PASSWORD]` pela senha do banco.
+2. `BACKUP_PASSPHRASE`: uma senha longa (20 caracteres ou mais), guardada num
+   gerenciador de senhas por **mais de uma pessoa** da equipe. Sem ela, as cópias não abrem.
+3. Em **Actions → Backup da nuvem → Run workflow**, rode uma vez para conferir.
+
+Esses dois valores **nunca** vão para o código nem para conversas. O repositório é
+público: qualquer pessoa conectada ao GitHub consegue baixar os artefatos. Por isso a
+cópia é sempre criptografada. Em repositório público, o GitHub desliga workflows
+agendados após 60 dias sem atividade no repositório (e avisa por e-mail); basta religar
+em **Actions**.
+
+**Restaurar** (só se a nuvem perder tudo; antes disso, prefira "Reenviar tudo" nos computadores):
+
+1. **Baixe a cópia:** pegue o artefato do dia, descompacte e abra a cópia:
+   `gpg --decrypt financas-nuvem-AAAA-MM-DD.tar.gpg > backup.tar` e depois `tar -xf backup.tar`.
+2. **Prepare o projeto novo:** aplique as migrações em ordem.
+3. **Restaure os dados**, primeiro as contas e depois os dados do app:
+   `pg_restore --data-only --no-owner --dbname "<Session pooler>" contas.dump` e
+   `pg_restore --data-only --no-owner --dbname "<Session pooler>" app.dump`.
+4. **Atualize o app:** troque a URL e a chave publishable em `src/desktop/cloudConfig.js`, se o projeto mudou.
+5. **Em cada computador:** use **Reenviar tudo para a nuvem**. Isso recomeça o recebimento do zero e envia o que for mais novo que a cópia.
 
 ## Como testar
 

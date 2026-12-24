@@ -119,19 +119,42 @@ Em **Backup**:
 - **Fazer backup:** salva num arquivo as suas transações, bancos e categorias próprias. Guarde-o num lugar seguro (um pen drive ou uma nuvem): quem tiver o arquivo consegue ver os seus dados.
 - **Restaurar backup:** escolha o arquivo; o aplicativo mostra o que ele contém e pede confirmação antes de **substituir** os seus dados atuais. Antes de restaurar, ele guarda sozinho uma cópia de segurança.
 
-O backup também é o jeito de levar os seus dados para outro computador.
+O backup também é um jeito de levar os seus dados para outro computador (o outro é a sincronização, seção 12).
 
 ---
 
-# 12. Segurança e privacidade
+# 12. Sincronização entre computadores
 
-- Os dados ficam **só no seu computador**, em `%APPDATA%\gerencia-financas\data`, e funcionam sem internet.
+Em **Sincronização** (botão no topo da tela inicial), você usa os mesmos dados em mais de um computador. É grátis e opcional: sem conectar, nada sai do seu computador.
+
+- **Criar conta na nuvem:** digite um e-mail e uma senha (ao menos 8 caracteres, com letras e números) e clique em **Criar conta na nuvem**. Os dados deste computador são enviados para a nuvem.
+- **No outro computador:** entre no app com a conta dele, abra **Sincronização** e clique em **Entrar** com o mesmo e-mail e a mesma senha da nuvem. Os dados dos dois computadores **se juntam**.
+- **Depois disso, é automático:** o app sincroniza ao abrir, alguns segundos depois de cada alteração e a cada 5 minutos. Também há o botão **Sincronizar agora**.
+- **Sem internet**, tudo continua funcionando no computador; as alterações vão para a nuvem quando a conexão voltar.
+- **Se a mesma transação for alterada nos dois computadores**, vale a alteração feita por último. Uma transação excluída num computador fica excluída nos dois.
+
+⚠️ **Guarde bem a senha da nuvem.** A nuvem não envia e-mails, então não existe "esqueci a senha". Se esquecer, crie outra conta e use **Reenviar tudo para a nuvem**: nada se perde, porque os dados estão no seu computador.
+
+Outras opções, com a conta conectada:
+
+- **Trocar senha da nuvem:** pede a senha atual e a nova.
+- **Reenviar tudo para a nuvem:** manda de novo todos os dados deste computador. Use se a nuvem tiver perdido dados ou se você criou outra conta. Nada fica duplicado.
+- **Desconectar:** para a sincronização. Os dados continuam no computador.
+
+Se aparecer **"Este e-mail já tem conta na nuvem"** e não foi você quem a criou, fale com a equipe do app.
+
+---
+
+# 13. Segurança e privacidade
+
+- Os dados ficam **no seu computador**, em `%APPDATA%\gerencia-financas\data`, e funcionam sem internet. Só vão para a nuvem se você conectar a sincronização (seção 12); aí viajam por conexão segura, e só a sua conta tem acesso a eles.
+- O login da nuvem também fica no computador, protegido pela sua conta do Windows.
 - O arquivo dos dados é **criptografado**. A chave fica protegida pela sua conta do Windows: sem ela, o arquivo não abre.
 - ⚠️ Se a conta do Windows for recriada ou você trocar de computador, a chave não vem junto. Por isso, **faça backups com frequência** (seção 11).
 
 ---
 
-# 13. Acessibilidade
+# 14. Acessibilidade
 
 - Todas as telas podem ser usadas pelo **teclado**: Tab avança, Shift+Tab volta, Enter confirma e Esc fecha as janelas.
 - Botões e interruptores têm nomes descritivos para **leitores de tela** (por exemplo, "Excluir Mercado").

@@ -19,6 +19,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { _electron } = require('playwright-core');
+const { runCloudScenario } = require('./cloud-scenario');
 
 const PROJECT_DIR = path.resolve(__dirname, '../..');
 const OUTPUT_DIR = path.join(__dirname, 'output');
@@ -112,6 +113,29 @@ async function seedDatabase(dbPath) {
   await sequelize.close();
 }
 
+// Todos os cenários apontam o app para um Supabase falso (tests/helpers/fakeSupabase.js):
+// nenhum teste fala com a nuvem de verdade.
+let cloudEnv = {};
+
+/** Auditoria de acessibilidade (axe-core) de uma tela; problemas graves reprovam. */
+async function auditPage(page, scenario, name, r) {
+  try {
+    await page.locator('.MuiPopover-root').first().waitFor({ state: 'detached', timeout: 1500 }).catch(() => {});
+    await page.evaluate(AXE_SOURCE);
+    const violations = await page.evaluate(async () => {
+      const result = await window.axe.run(document, { resultTypes: ['violations'] });
+      return result.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, count: v.nodes.length, targets: v.nodes.slice(0, 4).map((n) => n.target.join(' ')) }));
+    });
+    for (const v of violations) a11yFindings.push({ scenario, screen: name, ...v });
+    const graves = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    if (graves.length) r.fail(`Acessibilidade: problemas graves em "${name}"`, graves.map((v) => `${v.id} (${v.count})`).join(', '));
+    const leves = violations.filter((v) => !graves.includes(v));
+    if (leves.length) r.warn(`Acessibilidade: avisos em "${name}"`, leves.map((v) => `${v.id} (${v.count})`).join(', '));
+  } catch (error) {
+    r.warn(`Auditoria de acessibilidade "${name}" não foi feita`, error.message.split('\n')[0]);
+  }
+}
+
 // O banco é criptografado: as leituras diretas usam a chave do app (obtida pelo cofre do Electron).
 // Com o mesmo nome, vem o registro ativo; o excluído só se não houver outro. A restauração de
 // backup exclui logicamente os antigos (para a sincronização), então pode haver os dois.
@@ -143,7 +167,7 @@ function readAmountCents(dbPath, description) {
 
 async function runScenario(scenario, dbPath) {
   const r = createReporter(scenario);
-  const env = { ...process.env, FINANCE_DB_STORAGE: dbPath };
+  const env = { ...process.env, ...cloudEnv, FINANCE_DB_STORAGE: dbPath };
   delete env.NODE_ENV;
 
   const app = await _electron.launch({ executablePath: ELECTRON, args: [PROJECT_DIR], cwd: PROJECT_DIR, env });
@@ -1038,6 +1062,9 @@ async function runBrowserScenario() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-e2e-'));
   const results = [];
+  const { startFakeSupabase } = await import(require('url').pathToFileURL(path.join(__dirname, '../helpers/fakeSupabase.js')).href);
+  const fake = await startFakeSupabase();
+  cloudEnv = { FINANCE_CLOUD_URL: fake.url, FINANCE_CLOUD_KEY: fake.publishableKey };
 
   try {
     const dadosDb = path.join(tmp, 'dados.sqlite');
@@ -1047,8 +1074,15 @@ async function runBrowserScenario() {
     fs.copyFileSync(dadosDb, path.join(tmp, 'backups', 'finance-antes-migracao-antiga.sqlite'));
     results.push(...(await runScenario('dados', dadosDb)));
     results.push(...(await runScenario('novo', path.join(tmp, 'novo.sqlite'))));
+    // Os cenários anteriores não conectam à nuvem: nada deve ter chegado a ela.
+    const before = fake.calls.length;
+    results.push(...(await runCloudScenario({ tmp, fake, env: cloudEnv, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createReporter, audit: auditPage })));
+    const quiet = createReporter('nuvem');
+    quiet.check(before === 0, 'Quem não conecta à nuvem não faz nenhuma chamada a ela', `${before} chamada(s)`);
+    results.push(...quiet.results);
     results.push(...(await runBrowserScenario()));
   } finally {
+    await fake.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 

@@ -3,6 +3,7 @@ import { ElectronBankRepository } from '../../repositories/electron/ElectronBank
 import { ElectronCategoryRepository } from '../../repositories/electron/ElectronCategoryRepository';
 import { ElectronTransactionRepository } from '../../repositories/electron/ElectronTransactionRepository';
 import { ElectronBackupRepository } from '../../repositories/electron/ElectronBackupRepository';
+import { ElectronCloudRepository } from '../../repositories/electron/ElectronCloudRepository';
 import { PlatformAdapter } from '../PlatformAdapter';
 
 export class ElectronPlatformAdapter extends PlatformAdapter {
@@ -24,6 +25,10 @@ export class ElectronPlatformAdapter extends PlatformAdapter {
 
   createBackupRepository() {
     return new ElectronBackupRepository();
+  }
+
+  createCloudRepository() {
+    return new ElectronCloudRepository();
   }
 }
 

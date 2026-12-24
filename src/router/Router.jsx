@@ -6,6 +6,7 @@ import Bank from '../pages/Bank';
 import Charts from '../pages/Charts';
 import Categories from '../pages/Categories';
 import Backup from '../pages/Backup';
+import Sync from '../pages/Sync';
 import PlatformUnavailable from '../pages/PlatformUnavailable';
 import { isDesktopPlatform } from '../platform/RepositoryFactory';
 import { AuthProvider, useAuth } from '../context/AuthContext';
@@ -103,6 +104,15 @@ export default function Router() {
             element={
               <ProtectedRoute>
                 <Backup />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/sincronizacao"
+            element={
+              <ProtectedRoute>
+                <Sync />
               </ProtectedRoute>
             }
           />

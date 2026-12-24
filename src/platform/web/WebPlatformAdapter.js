@@ -5,6 +5,7 @@ import { BankRepository } from '../../repositories/BankRepository';
 import { CategoryRepository } from '../../repositories/CategoryRepository';
 import { TransactionRepository } from '../../repositories/TransactionRepository';
 import { BackupRepository } from '../../repositories/BackupRepository';
+import { CloudRepository } from '../../repositories/CloudRepository';
 
 /**
  * Fora do Electron ainda não há back-end: a versão web (Fase 2) vai trocar
@@ -46,6 +47,10 @@ export class WebPlatformAdapter extends PlatformAdapter {
 
   createBackupRepository() {
     return unavailable(BackupRepository);
+  }
+
+  createCloudRepository() {
+    return unavailable(CloudRepository);
   }
 }
 

@@ -104,7 +104,8 @@ describe('configuração do instalador (electron-builder.yml)', () => {
   });
 
   it('só o que o processo principal usa fica em dependencies (as telas vão compiladas no dist)', () => {
-    expect(Object.keys(pkg.dependencies).sort()).toEqual(['bcryptjs', 'better-sqlite3-multiple-ciphers', 'electron-updater', 'sequelize']);
+    // @supabase/supabase-js: a sincronização com a nuvem roda no processo principal (src/desktop/cloud.js).
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(['@supabase/supabase-js', 'bcryptjs', 'better-sqlite3-multiple-ciphers', 'electron-updater', 'sequelize']);
   });
 
   it('o build limpa a pasta dist e não gera mapas de código', () => {

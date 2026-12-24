@@ -27,4 +27,8 @@ export function createBackupRepository() {
   return getPlatformAdapter().createBackupRepository();
 }
 
+export function createCloudRepository() {
+  return getPlatformAdapter().createCloudRepository();
+}
+
 export default createUserRepository;

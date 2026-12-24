@@ -49,7 +49,14 @@ export const apiClient = {
   restoreBackup: (token) => call('restoreBackup', token),
   validateImportFile: (transactions) => call('validateImportFile', transactions),
   checkImportDuplicates: (transactions, bankId) => call('checkImportDuplicates', transactions, bankId),
-  importTransactions: (transactions, bankId, options) => call('importTransactions', transactions, bankId, options)
+  importTransactions: (transactions, bankId, options) => call('importTransactions', transactions, bankId, options),
+  cloudStatus: () => call('cloudStatus'),
+  cloudSignUp: (credentials) => call('cloudSignUp', credentials),
+  cloudSignIn: (credentials) => call('cloudSignIn', credentials),
+  cloudSignOut: () => call('cloudSignOut'),
+  cloudSyncNow: () => call('cloudSyncNow'),
+  cloudResendAll: () => call('cloudResendAll'),
+  cloudChangePassword: (passwords) => call('cloudChangePassword', passwords)
 };
 
 export default apiClient;

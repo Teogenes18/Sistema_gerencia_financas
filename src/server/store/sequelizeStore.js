@@ -150,6 +150,37 @@ const transactions = {
 };
 
 const workspaces = {
+  /** { id, name } do workspace, ou null. */
+  async get(workspaceId) {
+    const workspace = await Workspace.findByPk(workspaceId, { attributes: ['id', 'name'] });
+    return workspace ? { id: workspace.id, name: workspace.name } : null;
+  },
+
+  /**
+   * Passa tudo o que é do workspace `fromId` (categorias próprias, bancos,
+   * transações, inclusive as excluídas, e os membros) para um workspace novo com o
+   * ID `toId`, e apaga o antigo, numa transação só. Serve para um aparelho passar a
+   * usar o workspace que já existe na nuvem: os dados daqui ficam pendentes e vão
+   * para lá na próxima sincronização.
+   * @throws {Error} code WORKSPACE_IN_USE se já houver um workspace `toId` neste aparelho
+   */
+  async adopt(fromId, toId) {
+    if (fromId === toId) return;
+    await sequelize.transaction(async (transaction) => {
+      if (await Workspace.findByPk(toId, { transaction })) {
+        throw Object.assign(new Error('Este workspace já está em uso por outra conta deste aparelho.'), { code: 'WORKSPACE_IN_USE' });
+      }
+      const from = await Workspace.findByPk(fromId, { transaction });
+      if (!from) throw new Error('Workspace não encontrado.');
+      await Workspace.create({ id: toId, name: from.name }, { transaction });
+      for (const model of [Category, Bank, Transaction]) {
+        await model.update({ workspaceId: toId }, { where: { workspaceId: fromId }, paranoid: false, transaction });
+      }
+      await WorkspaceMember.update({ workspaceId: toId }, { where: { workspaceId: fromId }, transaction });
+      await from.destroy({ transaction });
+    });
+  },
+
   async counts(workspaceId) {
     const filter = { where: { workspaceId } };
     const [categoryCount, bankCount, transactionCount] = await Promise.all([Category.count(filter), Bank.count(filter), Transaction.count(filter)]);
