@@ -89,6 +89,11 @@ describe('workflow do app Android', () => {
     expect(workflow).toMatch(/script: node tests\/android\/smoke\.mjs apk/);
   });
 
+  it('confere a assinatura do APK oficial com o apksigner e guarda o certificado', () => {
+    expect(commands).toMatch(/if \[ "\$kind" = release \]; then[\s\S]*apksigner"? verify --verbose --print-certs/);
+    expect(commands).toMatch(/ASSINATURA\.txt/);
+  });
+
   it('publica o APK com a soma SHA-256 (para conferir o download)', () => {
     expect(commands).toMatch(/sha256sum \*\.apk \| tee SHA256SUMS\.txt/);
   });

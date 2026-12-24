@@ -83,6 +83,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/apk"
           cp "app/build/outputs/apk/$kind/"*.apk "$RUNNER_TEMP/apk/Gerenciador-de-Financas-$version$suffix.apk"
           rm -f "$RUNNER_TEMP/equipe.jks"
+          if [ "$kind" = release ]; then
+            # Confere a assinatura com a ferramenta oficial do Android e guarda a impressão
+            # digital (pública) do certificado da equipe, para quem quiser conferir o app.
+            apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
+            "$apksigner" verify --verbose --print-certs "$RUNNER_TEMP/apk/"*.apk | tee "$RUNNER_TEMP/apk/ASSINATURA.txt"
+          fi
           cd "$RUNNER_TEMP/apk" && sha256sum *.apk | tee SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v7

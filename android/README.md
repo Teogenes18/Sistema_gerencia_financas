@@ -17,6 +17,7 @@ request, o workflow [`.github/workflows/android.yml`](../.github/workflows/andro
    - aperta o "voltar" do Android e confere que o app volta para o login;
    - confere que não houve erro de JavaScript.
 4. Guarda o APK, com a soma SHA-256, por 30 dias em **Actions → App Android →** a execução **→ Artifacts → app-android**.
+   No APK assinado, o `ASSINATURA.txt` traz a conferência do `apksigner` (a ferramenta oficial do Android) e a impressão digital SHA-256 do certificado da equipe. Ela é pública: serve para qualquer pessoa conferir que o app é de vocês.
 
 Sem a chave da equipe, ou num pull request, o APK é o **de teste**
 (`...-teste.apk`): serve para testar no celular, mas não para distribuir. Com a chave,
