@@ -51,7 +51,7 @@ Este comando instala todas as dependências declaradas no arquivo `package.json`
 
 ### Frontend
 - **React / ReactDOM** – Construção da interface  
-- **React Router DOM** – Gerenciamento de rotas  
+- **React Router** – Gerenciamento de rotas  
 - **Material UI (MUI)** – Componentes visuais e ícones  
 
 ### Build e Empacotamento
@@ -110,6 +110,13 @@ npm start
 ```
 
 Este comando compila e abre a aplicação desktop, como ela vai para quem usa: **sem as ferramentas de desenvolvimento (DevTools) nem o menu padrão**.
+
+**Na primeira vez, o Electron é baixado** (cerca de 160 MB, que ocupam 360 MB depois de instalado): desde o Electron 45, o `npm install` não o baixa mais. Ele fica em `node_modules/electron/dist`. Se o disco C: estiver com pouco espaço, aponte a pasta de download para outro disco antes de abrir o app, por exemplo no PowerShell:
+
+```powershell
+$env:electron_config_cache = "D:\cache-electron"
+npm start
+```
 
 Para desenvolver, use `npm run dev`: abre o app com recarga automática e com as DevTools.
 

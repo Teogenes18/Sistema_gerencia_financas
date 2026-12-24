@@ -10,7 +10,7 @@ O sistema permite o gerenciamento completo de transações financeiras, geraçã
 
 > **Em resumo, depois de baixar as alterações (`git pull`):**
 > 1. Use o **Node.js 22.12 ou mais recente** (`node -v`).
-> 2. Rode **`npm install`**. Não é preciso Visual Studio, Python nem recompilar nada.
+> 2. Rode **`npm install`**. Não é preciso Visual Studio, Python nem recompilar nada. Na primeira vez que o app abrir depois disso, o **Electron é baixado sozinho** (cerca de 160 MB; veja o item 29).
 > 3. Abra o app (`npm start`): na primeira vez, o banco de dados é **atualizado e criptografado sozinho**, com cópia de segurança antes. Nada é apagado.
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 >
@@ -221,6 +221,16 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
      - **320, 375 e 414 px**, em pé: seis telas sem rolagem para os lados, a barra, o "+", a janela em tela cheia, o teclado decimal, o "⋮", o toque, deslizar para excluir e o "+" sem cobrir o extrato;
      - **celular deitado e tablet**: as telas de computador.
    - O app Android redimensiona a tela quando o teclado abre (`adjustResize`). O workflow do Android tira Enter e quebras de linha do fim das senhas coladas nos segredos.
+29. **Atualizações de segurança** (etapa 2.9a). Nada muda no uso. ⚠️ **Rode `npm install` de novo** depois de baixar esta versão.
+   - O **Electron foi do 38 para o 45**. O 38 já não recebia correções de segurança: a equipe do Electron só corrige as três versões mais recentes.
+   - O **React Router foi do 6 para o 7**, que corrige falhas de redirecionamento.
+   - O `npm audit` agora mostra **0 falhas**.
+
+   **Para quem desenvolve:**
+   - **O `npm install` não baixa mais o Electron.** Ele é baixado na primeira vez que o app abre (`npm start`, `npm run dev` ou os testes de interface): são cerca de 160 MB para baixar e 360 MB depois de instalado, e fica em `node_modules/electron/dist`. Com pouco espaço no disco C:, defina antes a variável `electron_config_cache` com uma pasta em outro disco. O `npm run dist` guarda a sua cópia em `%LOCALAPPDATA%\electron\Cache`.
+   - **Importe de `react-router`**, e não de `react-router-dom`. Na versão 7, o `react-router-dom` só repassa o `react-router`, e o Parcel não consegue montá-lo (ele não lê o campo `exports` do pacote).
+   - As versões corrigidas do `semver` (usado pelo `electron-updater`) e do `uuid` (usado pelo Sequelize) são forçadas em `overrides`, no `package.json`. O `crypto-browserify` saiu: nenhuma tela o usava.
+   - **Próxima atualização do Electron (46):** ela remove as funções síncronas do `safeStorage` (`encryptString`, `decryptString` e `isEncryptionAvailable`), que protegem a chave do banco (`chave.bin`) e o login da nuvem. No 45 elas ainda funcionam, só marcadas como obsoletas. Antes de ir para o 46, troque-as pelas versões `Async` em [`encryptionKey.js`](./src/server/database/encryptionKey.js) e [`cloudSessionStore.js`](./src/desktop/cloudSessionStore.js). O `decryptStringAsync` lê o que a versão síncrona gravou.
 
 ---
 
@@ -253,7 +263,7 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 ### 🎨 Frontend
 - **React** – Construção da interface
 - **Material UI (MUI)** – Componentes visuais e ícones
-- **React Router DOM** – Gerenciamento de rotas
+- **React Router** – Gerenciamento de rotas
 
 ### 📊 Visualização e Relatórios
 - **Recharts** – Geração de gráficos interativos
