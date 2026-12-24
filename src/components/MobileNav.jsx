@@ -7,11 +7,14 @@ import {
   Backup as BackupIcon,
   Category as CategoryIcon,
   CloudSync,
+  DarkMode,
+  LightMode,
   Home as HomeIcon,
   Logout,
   MoreHoriz
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
+import { usePreferences } from '../context/PreferencesContext';
 
 const PAGES = [
   { path: '/home', label: 'Início', icon: <HomeIcon /> },
@@ -26,12 +29,13 @@ export const MOBILE_NAV_HEIGHT = 64;
 
 /**
  * Barra de navegação inferior do celular: as telas principais ao alcance do polegar e,
- * em "Mais", Sincronização, Backup e Sair.
+ * em "Mais", Sincronização, Backup, o modo claro/escuro e Sair.
  */
 export default function MobileNav() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { logout } = useAuth();
+  const { mode, toggleMode } = usePreferences();
   const [moreAnchor, setMoreAnchor] = useState(null);
 
   const current = PAGES.some((p) => p.path === pathname) ? pathname : MORE.includes(pathname) ? 'mais' : false;
@@ -64,9 +68,9 @@ export default function MobileNav() {
         sx={{ height: MOBILE_NAV_HEIGHT }}
       >
         {PAGES.map((page) => (
-          <BottomNavigationAction key={page.path} value={page.path} label={page.label} icon={page.icon} sx={{ minWidth: 0, px: 0.5 }} />
+          <BottomNavigationAction key={page.path} value={page.path} label={page.label} icon={page.icon} sx={{ minWidth: 0, px: 0.25 }} />
         ))}
-        <BottomNavigationAction value="mais" label="Mais" icon={<MoreHoriz />} aria-haspopup="menu" sx={{ minWidth: 0, px: 0.5 }} />
+        <BottomNavigationAction value="mais" label="Mais" icon={<MoreHoriz />} aria-haspopup="menu" sx={{ minWidth: 0, px: 0.25 }} />
       </BottomNavigation>
 
       <Menu
@@ -83,6 +87,16 @@ export default function MobileNav() {
         <MenuItem onClick={() => go('/backup')} sx={{ minHeight: 48 }}>
           <ListItemIcon><BackupIcon fontSize="small" /></ListItemIcon>
           Backup
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMoreAnchor(null);
+            toggleMode();
+          }}
+          sx={{ minHeight: 48 }}
+        >
+          <ListItemIcon>{mode === 'dark' ? <LightMode fontSize="small" /> : <DarkMode fontSize="small" />}</ListItemIcon>
+          {mode === 'dark' ? 'Modo claro' : 'Modo escuro'}
         </MenuItem>
         <Divider />
         <MenuItem onClick={leave} sx={{ minHeight: 48, color: 'error.main' }}>

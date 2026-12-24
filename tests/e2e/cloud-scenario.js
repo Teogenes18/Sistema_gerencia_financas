@@ -34,6 +34,9 @@ async function runCloudScenario({ tmp, fake, env: cloudEnv, ELECTRON, PROJECT_DI
   }
 
   const shot = async (page, name) => {
+    // Afasta o mouse: a dica de um botão da barra superior (ex.: "Sincronização") fecha antes da captura.
+    await page.mouse.move(1, 1);
+    await page.waitForTimeout(500);
     await page
       .screenshot({ path: path.join(OUTPUT_DIR, `${scenario}-${name}.png`), timeout: 10000 })
       .catch((error) => r.warn(`Captura "${name}" não foi feita`, error.message.split('\n')[0]));
@@ -42,7 +45,7 @@ async function runCloudScenario({ tmp, fake, env: cloudEnv, ELECTRON, PROJECT_DI
 
   async function login(page, email) {
     await page.getByLabel('E-mail').fill(email);
-    await page.getByLabel('Senha').fill('senha1234');
+    await page.getByLabel('Senha', { exact: true }).fill('senha1234');
     await page.getByRole('button', { name: 'Entrar' }).click();
     await page.getByText(/Bem-vindo,/).waitFor();
   }
@@ -51,7 +54,7 @@ async function runCloudScenario({ tmp, fake, env: cloudEnv, ELECTRON, PROJECT_DI
     await page.getByRole('link', { name: 'Cadastre-se' }).click();
     await page.getByLabel('Nome').fill(nome);
     await page.getByLabel('E-mail').fill(email);
-    await page.getByLabel('Senha').fill('senha1234');
+    await page.getByLabel('Senha', { exact: true }).fill('senha1234');
     await page.getByRole('button', { name: 'Cadastrar' }).click();
     await page.getByText('Usuário cadastrado com sucesso.').waitFor();
     await page.getByRole('button', { name: 'Entrar' }).waitFor();

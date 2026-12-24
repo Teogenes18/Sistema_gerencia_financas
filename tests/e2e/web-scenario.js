@@ -82,15 +82,32 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     else await cdp.send('Emulation.clearDeviceMetricsOverride');
   };
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  // Quando algo passa da largura: o elemento mais fundo que passa, para o relatório.
+  const widest = () =>
+    page.evaluate(() => {
+      const limit = window.innerWidth;
+      const fixed = (el) => {
+        for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).position === 'fixed') return true;
+        return false;
+      };
+      const over = [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > limit + 0.5 && !fixed(el));
+      const leaves = over.filter((el) => !over.some((other) => other !== el && el.contains(other))).slice(0, 3);
+      return leaves
+        .map((leaf) => {
+          const name = (leaf.className && String(leaf.className).split(' ').find((c) => c.startsWith('Mui'))) || leaf.tagName.toLowerCase();
+          return ` (${name}: "${(leaf.textContent || '').trim().slice(0, 30)}", até ${Math.round(leaf.getBoundingClientRect().right)} px)`;
+        })
+        .join('');
+    });
   const login = async (email, senha) => {
     await page.getByLabel('E-mail').fill(email);
-    await page.getByLabel('Senha').fill(senha);
+    await page.getByLabel('Senha', { exact: true }).fill(senha);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await page.getByText(/Bem-vindo,/).waitFor();
   };
 
   try {
-    await page.getByRole('heading', { name: 'Login' }).waitFor({ timeout: 30000 });
+    await page.getByRole('heading', { name: 'Entrar' }).waitFor({ timeout: 30000 });
     r.check(!(await page.getByText('Abra pelo aplicativo').count()), 'A versão web abre a tela de login (e não "Abra pelo aplicativo")');
     const noApi = await page.evaluate(() => typeof window.api === 'undefined' && typeof window.__ELECTRON__ === 'undefined');
     r.check(noApi, 'É um navegador comum: sem a ponte do aplicativo desktop');
@@ -100,7 +117,7 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     await page.getByRole('link', { name: 'Cadastre-se' }).click();
     await page.getByLabel('Nome').fill('Bia Web');
     await page.getByLabel('E-mail').fill('bia.web@exemplo.com');
-    await page.getByLabel('Senha').fill('senha1234');
+    await page.getByLabel('Senha', { exact: true }).fill('senha1234');
     await page.getByRole('button', { name: 'Cadastrar' }).click();
     await page.getByText('Usuário cadastrado com sucesso.').waitFor();
     r.check(fake.accounts.has('bia.web@exemplo.com'), 'Cadastro na web cria a conta na nuvem');
@@ -108,7 +125,7 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     await login('bia.web@exemplo.com', 'senha1234');
     r.check(await page.getByText('Bem-vindo, Bia Web').isVisible(), 'Login na web mostra o nome do cadastro');
     await page.getByRole('button', { name: 'Sair' }).click();
-    await page.getByRole('heading', { name: 'Login' }).waitFor();
+    await page.getByRole('heading', { name: 'Entrar' }).waitFor();
 
     // A conta criada no desktop (cenário "nuvem"): a web vê os mesmos dados.
     await login(account.email, account.password);
@@ -171,7 +188,7 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
       for (const screen of ['Início', 'Bancos', 'Categorias', 'Gráficos', 'Sincronização', 'Backup']) {
         await navTo(screen);
         const extra = await overflow();
-        r.check(extra <= 0, `${phone.name} (${phone.width} px): "${screen}" cabe na tela, sem rolagem para os lados`, `${extra}px a mais`);
+        r.check(extra <= 0, `${phone.name} (${phone.width} px): "${screen}" cabe na tela, sem rolagem para os lados`, `${extra}px a mais${extra > 0 ? await widest() : ''}`);
         if (phone.width === 375) await shot(`04-celular-${screen.toLowerCase().normalize('NFD').replace(/[^a-z]+/g, '-')}`);
       }
     }
@@ -249,14 +266,20 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
       await mobile(true, wide);
       await page.waitForTimeout(500);
       const extra = await overflow();
-      r.check(extra <= 0 && !(await nav().count()), `${wide.name} (${wide.width} px): interface de computador, sem rolagem para os lados`, `${extra}px a mais`);
+      const barraInferior = await page.locator('.MuiBottomNavigation-root').count();
+      const barraSuperior = await page.getByRole('link', { name: 'Bancos', exact: true }).isVisible();
+      r.check(
+        extra <= 0 && !barraInferior && barraSuperior,
+        `${wide.name} (${wide.width} px): interface de computador (menu no topo), sem rolagem para os lados`,
+        `${extra}px a mais`
+      );
       await shot(`07-${wide.name.replace(/ /g, '-')}`);
     }
     await mobile(false);
 
     // A tela inicial já está aberta (o celular ficou nela).
     await page.getByRole('button', { name: 'Sair' }).click();
-    await page.getByRole('heading', { name: 'Login' }).waitFor();
+    await page.getByRole('heading', { name: 'Entrar' }).waitFor();
     const saved = await page.evaluate(
       () =>
         new Promise((resolve) => {

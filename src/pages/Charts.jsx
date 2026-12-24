@@ -38,18 +38,14 @@ import categoryService from '../services/CategoryService';
 import transactionService from '../services/TransactionService';
 import { expensesByCategory, pieSlices, sumValues, dailyTotals, cumulativeTotals } from '../core/reports';
 import { formatDateBR } from '../core/statement';
+import { useTheme } from '@mui/material/styles';
+import { usePreferences } from '../context/PreferencesContext';
+import { CHART_COLORS } from '../theme/tokens';
 
-// Paleta categórica de 8 cores, validada para daltonismo (separação mínima entre vizinhas)
-// e para visão normal. Antes, a lista repetia cores e categorias diferentes saíam iguais.
-// Com mais de 8 categorias, as menores se juntam em "Outros" (cinza), para nenhuma cor repetir.
-const PIE_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
-const OTHER_COLOR = '#9e9e9e';
-// Receitas e despesas: verde e vermelho, como no extrato. Para quem não distingue as duas
-// cores, as despesas também têm linha tracejada e barras com hachura.
-const INCOME_COLOR = '#2e7d32';
-const EXPENSE_COLOR = '#d32f2f';
-// Na legenda, o texto fica na cor de texto; só o ícone ao lado leva a cor da série.
-const legendText = (value) => <span style={{ color: 'rgba(0, 0, 0, 0.87)' }}>{value}</span>;
+// Cores dos gráficos (claro e escuro) em src/theme/tokens.js: paleta categórica de 8 cores
+// validada para daltonismo; com mais de 8 categorias, as menores se juntam em "Outros" (cinza).
+// Receitas e despesas: verde e vermelho, como no extrato; as despesas também têm linha
+// tracejada e barras com hachura, para quem não distingue as duas cores.
 
 const formatDate = (dateObj) => {
   const year = dateObj.getFullYear();
@@ -61,6 +57,16 @@ const formatDate = (dateObj) => {
 export default function Charts() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const theme = useTheme();
+  const { mode, money, hideValues } = usePreferences();
+  const colors = CHART_COLORS[mode] || CHART_COLORS.light;
+  const paper = theme.palette.background.paper;
+  // Na legenda, o texto fica na cor de texto; só o ícone ao lado leva a cor da série.
+  const legendText = (value) => <span style={{ color: theme.palette.text.primary }}>{value}</span>;
+  const axisTick = { fontSize: 12, fill: theme.palette.text.secondary };
+  const tooltipStyle = { backgroundColor: paper, borderColor: theme.palette.divider, color: theme.palette.text.primary, borderRadius: 12 };
+  // Com "esconder valores", o eixo dos valores também não mostra os números.
+  const valueTick = (value) => (hideValues ? '•••' : value);
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [chartType, setChartType] = useState('bar');
@@ -111,21 +117,17 @@ export default function Charts() {
   // A cor segue a categoria (ordem alfabética entre as exibidas), e não o tamanho da fatia.
   const pieColor = useMemo(() => {
     const named = pieChartData.filter((s) => !s.isOther).map((s) => s.name).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const byName = Object.fromEntries(named.map((name, i) => [name, PIE_COLORS[i]]));
-    return (slice) => (slice.isOther ? OTHER_COLOR : byName[slice.name]);
-  }, [pieChartData]);
+    const byName = Object.fromEntries(named.map((name, i) => [name, colors.pie[i]]));
+    return (slice) => (slice.isOther ? colors.other : byName[slice.name]);
+  }, [pieChartData, colors]);
   const totalExpenses = useMemo(() => sumValues(pieChartData), [pieChartData]);
   const barChartData = useMemo(() => dailyTotals(transactions, period), [transactions, period]);
   const lineChartData = useMemo(() => cumulativeTotals(transactions, period), [transactions, period]);
 
-  const currencyFormatter = new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  });
 
   const exportPDF = async () => {
     const element = document.getElementById('chart-container');
-    const canvas = await html2canvas(element, { scale: 2, backgroundColor: '#fff' });
+    const canvas = await html2canvas(element, { scale: 2, backgroundColor: paper });
     const imgData = canvas.toDataURL('image/png');
     
     const pdf = new jsPDF({
@@ -255,29 +257,30 @@ export default function Charts() {
                   margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
                   barGap={8} 
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme.palette.divider} />
                   <XAxis 
                     dataKey="date" 
                     tickFormatter={(val) => {
                       const [y, m, d] = val.split('-');
                       return `${d}/${m}`;
                     }}
-                    tick={{ fontSize: 12 }}
+                    tick={axisTick}
                   />
-                  <YAxis tick={{ fontSize: 12 }} />
+                  <YAxis tick={axisTick} tickFormatter={valueTick} />
                   <Tooltip 
-                    formatter={(value) => currencyFormatter.format(value)}
+                    contentStyle={tooltipStyle}
+                    formatter={(value) => money(value)}
                     cursor={{ fill: 'transparent' }}
                   />
                   <defs>
                     <pattern id="hachura-despesa" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-                      <rect width="6" height="6" fill={EXPENSE_COLOR} />
-                      <line x1="0" y1="0" x2="0" y2="6" stroke="#ffffff" strokeWidth="2" />
+                      <rect width="6" height="6" fill={colors.expense} />
+                      <line x1="0" y1="0" x2="0" y2="6" stroke={paper} strokeWidth="2" />
                     </pattern>
                   </defs>
                   <Legend iconType="square" formatter={legendText} />
-                  <Bar dataKey="receita" fill={INCOME_COLOR} name="Receitas" barSize={20} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="despesa" fill="url(#hachura-despesa)" stroke={EXPENSE_COLOR} name="Despesas" barSize={20} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="receita" fill={colors.income} name="Receitas" barSize={20} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="despesa" fill="url(#hachura-despesa)" stroke={colors.expense} name="Despesas" barSize={20} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -292,20 +295,20 @@ export default function Charts() {
             {lineChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
                 <LineChart data={lineChartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme.palette.divider} />
                   <XAxis
                     dataKey="date"
                     tickFormatter={(val) => {
                       const [y, m, d] = val.split('-');
                       return `${d}/${m}`;
                     }}
-                    tick={{ fontSize: 12 }}
+                    tick={axisTick}
                   />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip formatter={(value) => currencyFormatter.format(value)} />
+                  <YAxis tick={axisTick} tickFormatter={valueTick} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={(value) => money(value)} />
                   <Legend formatter={legendText} />
-                  <Line type="monotone" dataKey="receita" stroke={INCOME_COLOR} name="Receitas" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="despesa" stroke={EXPENSE_COLOR} name="Despesas" strokeWidth={2} strokeDasharray="6 4" dot={false} />
+                  <Line type="monotone" dataKey="receita" stroke={colors.income} name="Receitas" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="despesa" stroke={colors.expense} name="Despesas" strokeWidth={2} strokeDasharray="6 4" dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
@@ -316,7 +319,7 @@ export default function Charts() {
 
         {chartType === 'pie' && (
           <Box>
-            <Typography variant="h6" component="h2" mb={2}>Gastos por Categoria (Total: {currencyFormatter.format(totalExpenses)})</Typography>
+            <Typography variant="h6" component="h2" mb={2}>Gastos por Categoria (Total: {money(totalExpenses)})</Typography>
             {pieChartData.length > 0 ? (
               <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: 'center' }}>
                 <Box sx={{ flex: 1, width: '100%', maxWidth: 600, height: 400 }}>
@@ -330,14 +333,14 @@ export default function Charts() {
                         outerRadius={130}
                         dataKey="value"
                         nameKey="name"
-                        stroke="#ffffff"
+                        stroke={paper}
                         strokeWidth={2}
                       >
                         {pieChartData.map((entry) => (
                           <Cell key={entry.name} fill={pieColor(entry)} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value) => currencyFormatter.format(value)} />
+                      <Tooltip contentStyle={tooltipStyle} formatter={(value) => money(value)} />
                     </PieChart>
                   </ResponsiveContainer>
                 </Box>
@@ -352,7 +355,7 @@ export default function Charts() {
                             {item.name} ({((item.value / totalExpenses) * 100).toFixed(0)}%)
                           </Typography>
                         </Box>
-                        <Typography sx={{ ml: 1 }}>{currencyFormatter.format(item.value)}</Typography>
+                        <Typography sx={{ ml: 1 }}>{money(item.value)}</Typography>
                       </Box>
                     ))}
                   </Stack>

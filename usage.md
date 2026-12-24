@@ -20,6 +20,7 @@ Bem-vindo ao manual de uso do **Gerenciador de Finanças**. Aqui está como usar
 
 - No primeiro acesso, clique em **Cadastre-se**, informe nome, e-mail e senha e clique em **Cadastrar**.
 - Depois, informe o e-mail e a senha e clique em **Entrar** (ou tecle Enter).
+- **Mostrar senha:** o botão de **olho** dentro do campo de senha mostra o que você digitou, para conferir se está certo. Clique de novo para esconder. Ele existe também no cadastro e nas senhas da sincronização.
 - Várias pessoas podem usar o aplicativo no mesmo computador, cada uma com a própria conta: ninguém vê os dados de outra pessoa.
 - Para sair, clique em **Sair**, no canto superior direito.
 
@@ -27,9 +28,19 @@ Bem-vindo ao manual de uso do **Gerenciador de Finanças**. Aqui está como usar
 
 # 3. Tela inicial
 
-No topo ficam os atalhos: **Adicionar Transação**, **Meus Bancos**, **Categorias**, **Gráficos**, **Backup** e **Sair**, além do **Saldo Total**.
+- **Barra superior**, em todas as telas: o menu (**Início**, **Bancos**, **Categorias** e **Gráficos**), **Sincronização**, **Backup**, o botão do **modo escuro** (lua/sol) e **Sair**. Em janelas menores, Sincronização e Backup aparecem só como ícones: passe o mouse para ver o nome.
+- **Resumo**, na faixa colorida:
+  - o **Saldo Total**, que soma o saldo inicial dos bancos ativos e as transações **efetuadas** (as pendentes não entram);
+  - as **receitas**, as **despesas** e o **resultado do mês** atual, também só com as efetuadas.
+- **Esconder valores:** o botão de **olho**, ao lado de "Saldo Total", troca todos os valores por **R$ •••••** (na tela inicial, em Bancos e nos gráficos), para usar o app em público. Clique de novo para mostrar.
+- **Ações:** **Adicionar Transação**, **Importar**, **Exportar** e a busca do extrato.
+- **Ao lado do extrato:** os **gastos do mês** por categoria (com a porcentagem de cada uma) e o saldo de cada banco.
 
-O **Saldo Total** soma o saldo inicial dos bancos ativos e as transações **efetuadas** (as pendentes não entram).
+## Modo escuro
+
+O botão da **lua**, na barra superior, liga o modo escuro, que é mais confortável à noite. O do **sol** volta ao claro. No celular, ele fica em **Mais**.
+
+O modo escuro e o "esconder valores" ficam guardados **neste aparelho** e valem para todas as contas dele. Em outro computador ou celular, você escolhe de novo.
 
 ---
 
@@ -43,7 +54,7 @@ O **Saldo Total** soma o saldo inicial dos bancos ativos e as transações **efe
 
 ## Editar, marcar como pendente e excluir
 
-Cada transação do extrato tem, à direita:
+Cada transação do extrato mostra o ícone da categoria, a descrição, a data, a categoria e o banco. As pendentes têm o aviso **Pendente**. À direita, ficam:
 
 - o **lápis**, para editar qualquer campo, inclusive o tipo, o status e o banco (escolha **Nenhum (sem banco)** para tirar o banco);
 - o **interruptor**, para alternar entre efetuada e pendente;
@@ -159,7 +170,7 @@ O app também abre num navegador, no computador ou no celular: **https://teogene
 
 No celular (no navegador ou no app Android), as telas se ajustam ao tamanho da tela:
 
-- **Barra embaixo:** Início, Bancos, Categorias, Gráficos e **Mais** (Sincronização, Backup e Sair).
+- **Barra embaixo:** Início, Bancos, Categorias, Gráficos e **Mais** (Sincronização, Backup, modo escuro e Sair).
 - **Botão "+"**, acima da barra, para lançar uma transação. As janelas de lançar e editar ocupam a tela inteira, e o campo **Valor** abre o teclado numérico.
 - **No extrato:**
   - **toque** numa transação para editá-la;
@@ -184,4 +195,6 @@ No celular (no navegador ou no app Android), as telas se ajustam ao tamanho da t
 - Todas as telas podem ser usadas pelo **teclado**: Tab avança, Shift+Tab volta, Enter confirma e Esc fecha as janelas.
 - Botões e interruptores têm nomes descritivos para **leitores de tela** (por exemplo, "Excluir Mercado").
 - No celular, todo gesto tem um botão que faz o mesmo (o **⋮** de cada transação), e os botões têm tamanho bom para o dedo (ao menos 48 px).
+- As cores têm **contraste** suficiente para leitura, nos modos claro e escuro (um teste confere cada combinação de cores).
+- Os botões de olho (**Mostrar senha** e **Esconder valores**) têm nome para leitores de tela e informam se estão ligados.
 - Nos gráficos, as cores foram escolhidas para quem tem daltonismo, e a identificação não depende só da cor: há legenda com nomes e valores, linha tracejada e barras com hachura nas despesas.

@@ -2,26 +2,18 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import {
-  AccountBalance,
-  AddCircleOutline,
   DeleteOutline,
-  Logout,
   FilterList,
-  CheckCircle,
-  AccessTime,
   Edit as EditIcon,
-  BarChart as BarChartIcon,
   FileDownload,
   FileUpload,
-  Category as CategoryIcon,
   Search,
   Close,
-  Backup as BackupIcon,
-  CloudSync,
-  Add as AddIcon
+  Add as AddIcon,
+  Visibility,
+  VisibilityOff
 } from '@mui/icons-material';
 import {
-  Avatar,
   Box,
   Button,
   Chip,
@@ -40,28 +32,46 @@ import {
   Typography,
   Switch,
   InputAdornment,
-  Fab
+  Fab,
+  Tooltip
 } from '@mui/material';
 import ResponsiveDialog from '../components/ResponsiveDialog';
-import TransactionRowMobile from '../components/TransactionRowMobile';
+import TransactionRowMobile, { PendingBadge } from '../components/TransactionRowMobile';
+import CategoryAvatar from '../components/CategoryAvatar';
+import { usePreferences } from '../context/PreferencesContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAuth } from '../context/AuthContext';
-// No Parcel 2, `import logo from '...png'` não devolve o endereço da imagem (vira um objeto vazio
-// e o logo não aparece). new URL(..., import.meta.url) é a forma padrão e funciona em outros empacotadores.
-const logo = new URL('../../assets/logo.png', import.meta.url).href;
 import { buildStatementCsv, buildStatementPdf, downloadText, statementFileName } from '../export/statementExport';
-import { filterByPeriod, filterTransactions, formatDateBR, fullPeriod } from '../core/statement';
+import { filterByPeriod, filterTransactions, formatDateBR, fullPeriod, statementSummary } from '../core/statement';
+import { expensesByCategory } from '../core/reports';
 import React from 'react';
 import ImportModal from '../pages/ImportModal';
 import categoryService from '../services/CategoryService';
 import bankService from '../services/BankService';
 import transactionService from '../services/TransactionService';
-import { totalBalance } from '../core/balance';
+import { bankBalance, totalBalance } from '../core/balance';
+
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** Período do mês atual, como AAAA-MM-DD (fuso local), e o nome do mês. */
+function currentMonth() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const pad = (n) => String(n).padStart(2, '0');
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return {
+    start: `${year}-${pad(month + 1)}-01`,
+    end: `${year}-${pad(month + 1)}-${pad(lastDay)}`,
+    label: `${MONTHS[month]} de ${year}`
+  };
+}
 
 export default function Home() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const { hideValues, toggleHideValues, money } = usePreferences();
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [banks, setBanks] = useState([]);
@@ -111,13 +121,20 @@ export default function Home() {
 
   const { control: editControl, register: editRegister, handleSubmit: editHandleSubmit, formState: { errors: editErrors, isSubmitting: editIsSubmitting }, reset: editReset } = useForm();
 
-  const currencyFormatter = useMemo(() => new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  }), []);
-
   // Saldo calculado em centavos pelo core compartilhado (src/core/balance.js).
   const balance = useMemo(() => totalBalance(banks, transactions), [transactions, banks]);
+
+  // Resumo do mês atual: só as transações efetuadas (src/core/statement.js e reports.js).
+  const month = useMemo(() => currentMonth(), []);
+  const monthSummary = useMemo(() => statementSummary(filterByPeriod(transactions, month)), [transactions, month]);
+  const monthExpenses = useMemo(
+    () => expensesByCategory(transactions, month).sort((a, b) => b.value - a.value),
+    [transactions, month]
+  );
+  const activeBanks = useMemo(
+    () => banks.filter((b) => b.isActive).map((b) => ({ ...b, current: bankBalance(b, transactions) })),
+    [banks, transactions]
+  );
 
   const loadTransactions = useCallback(async () => {
     if (!user?.id) return;
@@ -193,15 +210,6 @@ export default function Home() {
     }
   };
 
-  const handleLogout = async () => {
-    const result = await logout();
-    navigate('/login', { state: result && result.message ? { notice: result.message } : undefined });
-  };
-
-  const goToBank = () => {
-    navigate('/bank');
-  };
-
   const openTransactionModal = () => setIsModalOpen(true);
   const closeTransactionModal = () => {
     setIsModalOpen(false);
@@ -265,8 +273,6 @@ export default function Home() {
   useEffect(() => {
     loadTransactions();
   }, [loadTransactions]);
-
-  const balanceColor = balance >= 0 ? 'success.main' : 'error.main';
 
   const handleSelectCategory = (value) => {
     if (value === null) {
@@ -367,168 +373,98 @@ export default function Home() {
     }
   };
 
-  return (
-    <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 4 }, px: { xs: 2, sm: 3 } }}>
-      <Paper elevation={2} sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center" justifyContent="space-between">
-          <Stack direction="row" spacing={2} alignItems="center">
-            <Avatar src={logo} alt="Gerenciador de Finanças" sx={{ width: 56, height: 56 }} />
-            <Box>
-              <Typography variant="h6" component="h1">Gerenciador de Finanças</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Bem-vindo, {user?.nome || 'usuário'}
-              </Typography>
-            </Box>
-          </Stack>
-          {/* No celular, Sincronização, Backup e Sair ficam na barra inferior, em "Mais". */}
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="center" sx={{ display: { xs: 'none', sm: 'flex' } }}>
-            <Button variant="outlined" startIcon={<CloudSync />} onClick={() => navigate('/sincronizacao')}>
-              Sincronização
-            </Button>
-            <Button variant="outlined" startIcon={<BackupIcon />} onClick={() => navigate('/backup')}>
-              Backup
-            </Button>
-            <Button
-              variant="outlined"
-              color="error"
-              startIcon={<Logout />}
-              onClick={handleLogout}
-            >
-              Sair
-            </Button>
-          </Stack>
-        </Stack>
-      </Paper>
+  const expenseTotal = monthExpenses.reduce((sum, item) => sum + item.value, 0);
+  const eyeLabel = hideValues ? 'Mostrar valores' : 'Esconder valores';
 
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} mb={3}>
+  return (
+    <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 3.5 }, px: { xs: 2, sm: 3 } }}>
+      <Box sx={{ mb: 2.5 }}>
+        {/* overflowWrap: um nome sem espaços (às vezes é o e-mail) quebra em vez de alargar a tela. */}
+        <Typography variant="h5" component="h1" sx={{ overflowWrap: 'anywhere' }}>Bem-vindo, {user?.nome || 'usuário'}</Typography>
+        <Typography variant="body2" color="text.secondary">Resumo de {month.label}</Typography>
+      </Box>
+
+      {/* Resumo: saldo e o mês atual. O olho esconde os valores em todas as telas. */}
+      <Box
+        component="section"
+        aria-label="Resumo"
+        sx={(theme) => ({
+          position: 'relative',
+          bgcolor: theme.palette.app.hero,
+          color: theme.palette.app.heroText,
+          borderRadius: '24px',
+          px: { xs: 2.5, sm: 4 },
+          pt: { xs: 2.5, sm: 3 },
+          pb: { xs: 2.5, sm: 3.5 },
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-end',
+          columnGap: 6,
+          rowGap: 2.5
+        })}
+      >
+        <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+          <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mb: -0.5 }}>
+            <Typography component="p" sx={(theme) => ({ fontSize: 14, color: theme.palette.app.heroMuted })}>Saldo Total</Typography>
+            <Tooltip title={eyeLabel}>
+              <IconButton
+                aria-label={eyeLabel}
+                aria-pressed={hideValues}
+                onClick={toggleHideValues}
+                sx={(theme) => ({ width: 44, height: 44, color: theme.palette.app.heroText })}
+              >
+                {hideValues ? <VisibilityOff /> : <Visibility />}
+              </IconButton>
+            </Tooltip>
+          </Stack>
+          <Typography
+            component="p"
+            data-testid="saldo-total"
+            sx={{ fontSize: { xs: 34, sm: 44 }, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.15, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}
+          >
+            {money(balance)}
+          </Typography>
+          <Typography component="p" sx={(theme) => ({ mt: 0.5, fontSize: 13, color: theme.palette.app.heroMuted })}>
+            Bancos ativos e transações efetuadas
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, flex: '1 1 480px' }}>
+          {[
+            ['Receitas do mês', money(monthSummary.income)],
+            ['Despesas do mês', money(monthSummary.expense)],
+            ['Resultado do mês', money(monthSummary.result)]
+          ].map(([label, value]) => (
+            <Box key={label} sx={(theme) => ({ flex: '1 1 130px', bgcolor: theme.palette.app.heroTile, borderRadius: '16px', px: { xs: 1.75, sm: 2.25 }, py: { xs: 1.5, sm: 1.75 } })}>
+              <Typography component="p" sx={(theme) => ({ fontSize: { xs: 12, sm: 13 }, color: theme.palette.app.heroMuted })}>{label}</Typography>
+              <Typography component="p" sx={{ mt: 0.5, fontSize: { xs: 17, sm: 20 }, fontWeight: 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+            </Box>
+          ))}
+        </Box>
+      </Box>
+
+      {/* Ações: lançar (no celular, pelo botão "+"), importar, exportar e buscar. */}
+      <Stack direction="row" flexWrap="wrap" useFlexGap alignItems="center" sx={{ gap: 1.5, my: 3 }}>
         <Button
           variant="contained"
-          color="secondary"
-          startIcon={<AddCircleOutline fontSize="large" />}
           size="large"
-          sx={{
-            display: { xs: 'none', sm: 'inline-flex' },
-            flexGrow: { xs: 1, md: 1.4 },
-            py: 1.5,
-            fontSize: '1rem'
-          }}
+          startIcon={<AddIcon />}
+          sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
           onClick={openTransactionModal}
         >
           Adicionar Transação
         </Button>
-        <Button
-          variant="contained"
-          startIcon={<AccountBalance />}
-          onClick={goToBank}
-          sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexGrow: 1 }}
-        >
-          Meus Bancos
+        <Button variant="outlined" color="inherit" size="large" startIcon={<FileUpload />} onClick={() => setIsImportModalOpen(true)}>
+          Importar
         </Button>
-        <Button
-          variant="contained"
-          startIcon={<CategoryIcon />}
-          onClick={() => navigate('/categories')}
-          sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexGrow: 1 }}
-        >
-          Categorias
+        <Button variant="outlined" color="inherit" size="large" startIcon={<FileDownload />} onClick={() => setIsExportModalOpen(true)}>
+          Exportar
         </Button>
-        <Button
-          variant="contained"
-          color="info"
-          startIcon={<BarChartIcon />}
-          onClick={() => navigate('/charts')}
-          sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexGrow: 1 }}
-        >
-          Gráficos
-        </Button>
-        <Paper elevation={1} sx={{ px: 3, py: 2 }}>
-          <Typography variant="subtitle2" component="p" color="text.secondary">
-            Saldo Total
-          </Typography>
-          <Typography variant="h4" component="p" sx={{ color: balanceColor, fontWeight: 600 }}>
-            {currencyFormatter.format(balance)}
-          </Typography>
-        </Paper>
-      </Stack>
-
-      <Paper
-        elevation={2}
-        sx={{
-          p: { xs: 2, sm: 3 },
-          minHeight: 480,
-          display: 'flex',
-          flexDirection: 'column'
-        }}
-      >
-        <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2} flexWrap="wrap" useFlexGap gap={1}>
-          <Typography variant="h6" component="h2">Extrato</Typography>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Chip
-              label={isFiltered ? `${displayedTransactions.length} de ${transactions.length} item(s)` : `${transactions.length} item(s)`}
-              color="primary"
-              variant="outlined"
-            />
-            <Button
-              variant={hasDialogFilters ? 'contained' : 'outlined'}
-              startIcon={<FilterList />}
-              onClick={() => setIsFilterModalOpen(true)}
-            >
-              Filtrar
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<FileDownload />}
-              onClick={() => setIsExportModalOpen(true)}
-            >
-              Exportar
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<FileUpload />}
-              onClick={() => setIsImportModalOpen(true)}
-            >
-              Importar
-            </Button>
-            {filterBankId != null && (
-              <Chip
-                label={(() => {
-                  const b = banks.find(x => x.id === filterBankId);
-                  return b ? b.name : `Banco #${filterBankId}`;
-                })()}
-                onDelete={() => setFilterBankId(null)}
-                color="info"
-              />
-            )}
-            {filterCategoryId != null && (
-              <Chip
-                label={(() => {
-                  const c = categories.find(x => x.id === filterCategoryId);
-                  return c ? c.name : `Categoria #${filterCategoryId}`;
-                })()}
-                onDelete={() => setFilterCategoryId(null)}
-                color="info"
-              />
-            )}
-            {(filterStartDate || filterEndDate) && (
-              <Chip
-                label={periodLabel()}
-                onDelete={() => {
-                  setFilterStartDate('');
-                  setFilterEndDate('');
-                }}
-                color="info"
-              />
-            )}
-          </Stack>
-        </Stack>
-
         <TextField
           placeholder="Buscar por descrição, categoria ou banco"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
+          sx={{ flex: '1 1 260px', '& .MuiOutlinedInput-root': { borderRadius: 999, minHeight: 48 } }}
           size="small"
-          fullWidth
-          sx={{ mb: 2 }}
           inputProps={{ 'aria-label': 'Buscar no extrato' }}
           InputProps={{
             startAdornment: (
@@ -545,6 +481,67 @@ export default function Home() {
             ) : null
           }}
         />
+      </Stack>
+
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'flex-start' }}>
+      <Paper
+        elevation={2}
+        sx={{
+          flex: '999 1 560px',
+          minWidth: 0,
+          p: { xs: 2, sm: 3 },
+          minHeight: { sm: 420 },
+          display: 'flex',
+          flexDirection: 'column'
+        }}
+      >
+        <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1} flexWrap="wrap" useFlexGap gap={1}>
+          <Typography variant="h6" component="h2">Extrato</Typography>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Chip
+              label={isFiltered ? `${displayedTransactions.length} de ${transactions.length} item(s)` : `${transactions.length} item(s)`}
+              variant="outlined"
+            />
+            <Button
+              variant={hasDialogFilters ? 'contained' : 'outlined'}
+              color={hasDialogFilters ? 'primary' : 'inherit'}
+              startIcon={<FilterList />}
+              onClick={() => setIsFilterModalOpen(true)}
+            >
+              Filtrar
+            </Button>
+            {filterBankId != null && (
+              <Chip
+                label={(() => {
+                  const b = banks.find(x => x.id === filterBankId);
+                  return b ? b.name : `Banco #${filterBankId}`;
+                })()}
+                onDelete={() => setFilterBankId(null)}
+                color="primary"
+              />
+            )}
+            {filterCategoryId != null && (
+              <Chip
+                label={(() => {
+                  const c = categories.find(x => x.id === filterCategoryId);
+                  return c ? c.name : `Categoria #${filterCategoryId}`;
+                })()}
+                onDelete={() => setFilterCategoryId(null)}
+                color="primary"
+              />
+            )}
+            {(filterStartDate || filterEndDate) && (
+              <Chip
+                label={periodLabel()}
+                onDelete={() => {
+                  setFilterStartDate('');
+                  setFilterEndDate('');
+                }}
+                color="primary"
+              />
+            )}
+          </Stack>
+        </Stack>
 
         <ResponsiveDialog open={isFilterModalOpen} onClose={() => setIsFilterModalOpen(false)} fullWidth maxWidth="sm">
           <DialogTitle>Filtrar Transações</DialogTitle>
@@ -711,14 +708,14 @@ export default function Home() {
           }} disablePadding>
             {displayedTransactions.map((t, index) => {
 
-              const amount = Number(t.amount) || 0;
-              const formattedAmount = currencyFormatter.format(Math.abs(amount));
-              const prefix = t.transactionType === 'receita' ? '+' : '-';
-              const amountColor = t.transactionType === 'receita' ? 'success.main' : 'error.main';
+              const isIncome = t.transactionType === 'receita';
+              const amountText = money(t.amount, { sign: isIncome ? 'receita' : 'despesa' });
+              const amountColor = isIncome ? 'success.main' : 'error.main';
               const [ano = '', mes = '', dia = ''] = (t.occurredOn || '').split('-');
               const description = t.description?.trim() || 'Sem descrição';
               const categoryName = t.category?.name || 'Sem categoria';
               const bankName = t.bank?.name || 'Sem banco';
+              const pending = t.status !== 1;
 
               // Celular: linha compacta (tocar edita, deslizar para a esquerda exclui, "⋮" tem as ações).
               if (isMobile) {
@@ -727,9 +724,10 @@ export default function Home() {
                     key={t.id || index}
                     transaction={t}
                     description={description}
+                    categoryName={categoryName}
                     date={`${dia}/${mes}/${ano}`}
                     details={`${categoryName} · ${bankName}`}
-                    amountText={`${prefix} ${formattedAmount}`}
+                    amountText={amountText}
                     amountColor={amountColor}
                     divider={index < displayedTransactions.length - 1}
                     onEdit={() => openEditModal(t)}
@@ -739,83 +737,106 @@ export default function Home() {
                 );
               }
 
+              // A linha entre os itens é a borda do próprio item (divider): um <Divider> dentro
+              // da lista vira um <li role="separator">, que não é item de lista.
               return (
-                <React.Fragment key={t.id || index}>
-                  
-                  {/* A linha entre os itens é a borda do próprio item (divider): um <Divider> dentro
-                      da lista vira um <li role="separator">, que não é item de lista. */}
-                  <ListItem
-                    disableGutters
-                    divider={index < displayedTransactions.length - 1}
-                    sx={{ py: 1 }}
-                    secondaryAction={
-                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
-                        <IconButton 
-                          edge="end" 
-                          color="primary" 
-                          onClick={() => openEditModal(t)}
-                          title="Editar transação"
-                          aria-label={`Editar ${description}`}
-                          size="small"
-                        >
-                          <EditIcon fontSize="small" />
-                        </IconButton>
-                        <Switch
-                          edge="end"
-                          checked={t.status === 1}
-                          onChange={() => handleToggleStatus(t.id, t.status)}
-                          color="primary"
-                          title={t.status === 1 ? "Marcar como pendente" : "Marcar como efetuada"}
-                          /* slotProps.input substitui as propriedades internas do <input>: o role precisa vir junto. */
-                          slotProps={{ input: { role: 'switch', 'aria-label': `Transação efetuada: ${description}` } }}
-                        />
-                        <IconButton 
-                          edge="end" 
-                          color="error" 
-                          onClick={() => handleDelete(t.id)}
-                          title="Excluir transação"
-                          aria-label={`Excluir ${description}`}
-                          size="small"
-                        >
-                          <DeleteOutline fontSize="small" />
-                        </IconButton>
-                      </Box>
-                    }
-                  >
-                    <Box sx={{ mr: 2, display: 'flex', alignItems: 'center' }} title={t.status === 1 ? "Efetuada" : "Pendente"}>
-                      {t.status === 1 ? (
-                        <CheckCircle color="success" fontSize="small" />
-                      ) : (
-                        <AccessTime color="action" fontSize="small" />
-                      )}
-                    </Box>
-
-                    <ListItemText
-                      primary={`${dia}/${mes}/${ano} - ${description}`}
-                      secondary={
-                        <>
-                          <Typography component="span" variant="body2" color="text.primary" sx={{ display: 'block' }}>
-                            Tipo: {t.transactionType === 'receita' ? 'Receita' : 'Despesa'}
-                          </Typography>
-                          <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
-                            Categoria: {categoryName}
-                          </Typography>
-                          <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
-                            Banco: {bankName}
-                          </Typography>
-                        </>
-                      }
+                <ListItem
+                  key={t.id || index}
+                  disableGutters
+                  divider={index < displayedTransactions.length - 1}
+                  // Em telas apertadas (ou por um instante, ao girar o celular), os botões descem
+                  // para a linha de baixo em vez de alargar a página.
+                  sx={{ py: 1.25, columnGap: 1.75, rowGap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}
+                >
+                  <CategoryAvatar name={categoryName} />
+                  <ListItemText
+                    sx={{ my: 0, minWidth: 0, flex: '1 1 140px' }}
+                    primary={description}
+                    primaryTypographyProps={{ fontWeight: 600, sx: { wordBreak: 'break-word' } }}
+                    secondary={`${dia}/${mes}/${ano} · ${categoryName} · ${bankName}`}
+                  />
+                  {pending && <PendingBadge />}
+                  <Typography variant="subtitle1" component="p" sx={{ color: amountColor, fontWeight: 600, whiteSpace: 'nowrap', ml: 1, fontVariantNumeric: 'tabular-nums' }}>
+                    {amountText}
+                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', flex: 'none', ml: 'auto' }}>
+                    <IconButton
+                      onClick={() => openEditModal(t)}
+                      title="Editar transação"
+                      aria-label={`Editar ${description}`}
+                      sx={{ color: 'text.secondary' }}
+                    >
+                      <EditIcon fontSize="small" />
+                    </IconButton>
+                    <Switch
+                      checked={t.status === 1}
+                      onChange={() => handleToggleStatus(t.id, t.status)}
+                      color="primary"
+                      title={t.status === 1 ? "Marcar como pendente" : "Marcar como efetuada"}
+                      /* slotProps.input substitui as propriedades internas do <input>: o role precisa vir junto. */
+                      slotProps={{ input: { role: 'switch', 'aria-label': `Transação efetuada: ${description}` } }}
                     />
-                    <Typography variant="subtitle1" component="p" sx={{ color: amountColor, fontWeight: 600, mr: 4 }}>
-                      {`${prefix} ${formattedAmount}`}
-                    </Typography>
-                  </ListItem>
-                </React.Fragment>
+                    <IconButton
+                      onClick={() => handleDelete(t.id)}
+                      title="Excluir transação"
+                      aria-label={`Excluir ${description}`}
+                      sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+                    >
+                      <DeleteOutline fontSize="small" />
+                    </IconButton>
+                  </Box>
+                </ListItem>
               );
             })}
           </List>
         )}
       </Paper>
+
+      {/* Ao lado do extrato (no computador): gastos do mês por categoria e o saldo de cada banco. */}
+      <Box sx={{ flex: '1 1 300px', minWidth: 0, display: { xs: 'none', sm: 'flex' }, flexDirection: 'column', gap: 3 }}>
+        <Paper elevation={2} sx={{ p: 3 }} component="section" aria-labelledby="gastos-do-mes">
+          <Typography id="gastos-do-mes" variant="h6" component="h2" sx={{ mb: 1 }}>Gastos do mês</Typography>
+          {monthExpenses.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">Nenhuma despesa efetuada neste mês.</Typography>
+          ) : (
+            monthExpenses.slice(0, 5).map((item) => {
+              const share = expenseTotal > 0 ? Math.round((item.value / expenseTotal) * 100) : 0;
+              return (
+                <Box key={item.name} sx={{ mt: 1.5 }}>
+                  <Stack direction="row" justifyContent="space-between" spacing={1}>
+                    <Typography variant="body2">{item.name}</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {money(item.value)} · {share}%
+                    </Typography>
+                  </Stack>
+                  <Box aria-hidden="true" sx={(theme) => ({ mt: 0.75, height: 8, borderRadius: 999, bgcolor: theme.palette.app.accentSoft })}>
+                    <Box sx={{ height: 8, borderRadius: 999, bgcolor: 'primary.main', width: `${Math.max(share, 2)}%` }} />
+                  </Box>
+                </Box>
+              );
+            })
+          )}
+        </Paper>
+
+        <Paper elevation={2} sx={{ p: 3, pb: 2 }} component="section" aria-labelledby="meus-bancos">
+          <Typography id="meus-bancos" variant="h6" component="h2" sx={{ mb: 0.5 }}>Meus bancos</Typography>
+          {activeBanks.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">Nenhum banco ativo.</Typography>
+          ) : (
+            activeBanks.slice(0, 6).map((b) => (
+              <Stack key={b.id} direction="row" alignItems="center" spacing={1.5} sx={{ py: 1.25, borderTop: 1, borderColor: 'divider' }}>
+                <Box aria-hidden="true" sx={(theme) => ({ width: 32, height: 32, flex: 'none', borderRadius: '10px', bgcolor: theme.palette.app.accentSoft, color: theme.palette.app.accentInk, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700 })}>
+                  {(b.name || '?').trim().charAt(0).toUpperCase()}
+                </Box>
+                <Typography variant="body2" sx={{ flex: 1, minWidth: 0, fontWeight: 500, wordBreak: 'break-word' }}>{b.name}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{money(b.current)}</Typography>
+              </Stack>
+            ))
+          )}
+          <Button size="small" onClick={() => navigate('/bank')} sx={{ mt: 1 }}>Ver todos os bancos</Button>
+        </Paper>
+      </Box>
+      </Box>
 
       <ResponsiveDialog open={isModalOpen} onClose={closeTransactionModal} fullWidth maxWidth="sm">
         <Box component="form" onSubmit={handleSubmit(onSubmit)}>
@@ -1133,7 +1154,7 @@ export default function Home() {
       {/* Celular: lançar uma transação pelo botão "+", acima da barra de navegação. */}
       {isMobile && (
         <Fab
-          color="secondary"
+          color="primary"
           aria-label="Adicionar transação"
           onClick={openTransactionModal}
           sx={{ position: 'fixed', right: 16, bottom: 'calc(80px + env(safe-area-inset-bottom))', zIndex: (theme) => theme.zIndex.appBar + 1 }}

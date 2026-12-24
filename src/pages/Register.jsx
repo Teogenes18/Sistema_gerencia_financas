@@ -5,14 +5,14 @@ import {
   Alert,
   Box,
   Button,
-  Container,
   Link,
-  Paper,
   Stack,
   TextField,
   Typography
 } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../components/AuthLayout';
+import PasswordField from '../components/PasswordField';
 
 export default function Register() {
   const { register: registerForm, handleSubmit, formState: { errors, isSubmitting } } = useForm();
@@ -45,12 +45,11 @@ export default function Register() {
   };
 
   return (
-    <Container maxWidth="sm" sx={{ py: 8 }}>
-      <Paper elevation={3} sx={{ p: 4 }}>
+    <AuthLayout>
         <Stack spacing={3}>
           <Box>
             <Typography variant="h4" component="h1" gutterBottom>
-              Cadastro de Usuário
+              Criar conta
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Crie sua conta para começar a organizar suas finanças.
@@ -89,9 +88,9 @@ export default function Register() {
               helperText={errors.email?.message}
             />
 
-            <TextField
+            <PasswordField
               label="Senha"
-              type="password"
+              autoComplete="new-password"
               fullWidth
               margin="normal"
               placeholder="Mínimo 8 caracteres, com letras e números"
@@ -115,6 +114,7 @@ export default function Register() {
             <Button
               type="submit"
               variant="contained"
+              size="large"
               fullWidth
               sx={{ mt: 2 }}
               disabled={isSubmitting}
@@ -136,7 +136,6 @@ export default function Register() {
             </Link>
           </Typography>
         </Stack>
-      </Paper>
-    </Container>
+    </AuthLayout>
   );
 }

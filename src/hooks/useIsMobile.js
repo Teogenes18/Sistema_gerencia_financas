@@ -6,7 +6,9 @@ import { useMediaQuery, useTheme } from '@mui/material';
  */
 export function useIsMobile() {
   const theme = useTheme();
-  return useMediaQuery(theme.breakpoints.down('sm'));
+  // noSsr: já no primeiro desenho da tela. Sem isso, a tela aparecia por um instante com a
+  // interface de computador, mais larga, e o celular alargava a página (rolagem para os lados).
+  return useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
 }
 
 export default useIsMobile;

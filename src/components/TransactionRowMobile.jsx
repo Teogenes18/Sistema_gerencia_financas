@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Box, IconButton, ListItem, Menu, MenuItem, ListItemIcon, Typography } from '@mui/material';
 import { AccessTime, CheckCircle, DeleteOutline, Edit as EditIcon, MoreVert } from '@mui/icons-material';
 import { swipeDirection, swipeOffset, swipeOutcome } from './swipe';
+import CategoryAvatar from './CategoryAvatar';
 
 /**
  * Uma transação no extrato do celular: uma linha compacta (descrição, data e categoria,
@@ -11,7 +12,7 @@ import { swipeDirection, swipeOffset, swipeOutcome } from './swipe';
  * - Deslizar a linha para a esquerda pede a exclusão (sempre com confirmação).
  * - O botão "⋮" faz o mesmo sem gestos: Editar, Efetuada/Pendente e Excluir.
  */
-export default function TransactionRowMobile({ transaction, description, date, details, amountText, amountColor, divider, onEdit, onToggleStatus, onDelete }) {
+export default function TransactionRowMobile({ transaction, description, categoryName, date, details, amountText, amountColor, divider, onEdit, onToggleStatus, onDelete }) {
   const [offset, setOffset] = useState(0);
   const [menuAnchor, setMenuAnchor] = useState(null);
   const gesture = useRef(null);
@@ -73,7 +74,7 @@ export default function TransactionRowMobile({ transaction, description, date, d
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         sx={{
-          position: 'relative', width: '100%', display: 'flex', alignItems: 'center', gap: 1.5,
+          position: 'relative', width: '100%', display: 'flex', alignItems: 'center', gap: 1.25,
           py: 1.25, pl: 1, pr: 0.5, bgcolor: 'background.paper', cursor: 'pointer',
           // O navegador cuida da rolagem vertical; o deslize horizontal fica com a linha.
           touchAction: 'pan-y', userSelect: 'none',
@@ -81,19 +82,22 @@ export default function TransactionRowMobile({ transaction, description, date, d
           transition: gesture.current ? 'none' : 'transform 150ms ease-out'
         }}
       >
-        <Box sx={{ display: 'flex' }} title={done ? 'Efetuada' : 'Pendente'}>
-          {done ? <CheckCircle color="success" fontSize="small" /> : <AccessTime color="action" fontSize="small" />}
-        </Box>
+        <CategoryAvatar name={categoryName} size={36} />
         <Box sx={{ minWidth: 0, flex: 1 }}>
           {/* Até duas linhas antes de cortar: nomes como "Mercado pela web" aparecem inteiros. */}
-          <Typography variant="body1" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>
+          <Typography variant="body1" sx={{ fontWeight: 600, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>
             {description}
           </Typography>
-          <Typography variant="body2" color="text.secondary" noWrap>{`${date} · ${details}`}</Typography>
+          <Typography variant="body2" color="text.secondary" noWrap>{details}</Typography>
+          {!done && <PendingBadge />}
         </Box>
-        <Typography variant="body1" component="p" sx={{ color: amountColor, fontWeight: 600, whiteSpace: 'nowrap' }}>
-          {amountText}
-        </Typography>
+        {/* Valor e, embaixo, a data: assim a descrição e a categoria ficam com mais espaço. */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flex: 'none' }}>
+          <Typography component="p" sx={{ color: amountColor, fontWeight: 600, fontSize: 15, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            {amountText}
+          </Typography>
+          <Typography component="p" variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{date}</Typography>
+        </Box>
         <IconButton
           aria-label={`Ações de ${description}`}
           aria-haspopup="menu"
@@ -124,5 +128,28 @@ export default function TransactionRowMobile({ transaction, description, date, d
         </MenuItem>
       </Menu>
     </ListItem>
+  );
+}
+
+/** Aviso "Pendente" do extrato (a transação ainda não conta no saldo). */
+export function PendingBadge() {
+  return (
+    <Box
+      component="span"
+      title="Pendente"
+      sx={(theme) => ({
+        display: 'inline-block',
+        mt: 0.5,
+        px: 1,
+        py: 0.25,
+        borderRadius: 999,
+        fontSize: 12,
+        fontWeight: 600,
+        bgcolor: theme.palette.app.pendingBg,
+        color: theme.palette.app.pendingInk
+      })}
+    >
+      Pendente
+    </Box>
   );
 }
