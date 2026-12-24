@@ -1,0 +1,66 @@
+# Publica a versão web no GitHub Pages (grátis), a cada mudança na main.
+#
+# Endereço: https://teogenes18.github.io/Sistema_gerencia_financas/
+# Antes, roda todos os testes: se algum falhar, nada é publicado.
+# Precisa que o GitHub Pages esteja ligado com a fonte "GitHub Actions"
+# (Settings → Pages → Build and deployment → Source).
+name: Publicar a versão web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# Uma publicação por vez; a que estiver em andamento termina antes da próxima.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Cópias do repositório (forks) não publicam.
+    if: github.repository == 'Teogenes18/Sistema_gerencia_financas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # O teste e o build da web não usam o Electron: não precisa baixá-lo.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Instalar as dependências (exatamente as do package-lock.json)
+        run: npm ci
+
+      - name: Rodar os testes (nada é publicado se algum falhar)
+        run: npm test
+
+      - name: Gerar a versão web
+        run: npm run build:web
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist-web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Só a publicação pode escrever no Pages.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

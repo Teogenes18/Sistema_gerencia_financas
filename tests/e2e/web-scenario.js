@@ -12,16 +12,27 @@ const { _electron } = require('playwright-core');
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json' };
 
-/** Servidor estático do dist-web, com o config.json do Supabase falso e a CSP liberando o endereço dele. */
+// O mesmo caminho do GitHub Pages: o site não fica na raiz do endereço.
+const BASE = '/Sistema_gerencia_financas/';
+
+/**
+ * Servidor estático do dist-web no caminho do GitHub Pages, com o config.json do
+ * Supabase falso (no lugar do que o build grava) e a CSP liberando o endereço dele.
+ */
 function serveWeb(dir, fake) {
   const origin = new URL(fake.url).origin;
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname === '/config.json') {
+    if (!url.pathname.startsWith(BASE)) {
+      res.writeHead(404);
+      return res.end();
+    }
+    const relative = url.pathname.slice(BASE.length);
+    if (relative === 'config.json') {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ url: fake.url, publishableKey: fake.publishableKey }));
     }
-    const file = path.join(dir, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
+    const file = path.join(dir, relative === '' ? 'index.html' : decodeURIComponent(relative));
     if (!file.startsWith(dir) || !fs.existsSync(file)) {
       res.writeHead(404);
       return res.end();
@@ -44,7 +55,7 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
   }
   const server = await serveWeb(distWeb, fake);
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-web-'));
-  const env = { ...process.env, WEB_URL: `http://127.0.0.1:${server.address().port}/`, WEB_USER_DATA: userData };
+  const env = { ...process.env, WEB_URL: `http://127.0.0.1:${server.address().port}${BASE}`, WEB_USER_DATA: userData };
   delete env.NODE_ENV;
   const app = await _electron.launch({ executablePath: ELECTRON, args: [path.join(__dirname, 'web-main.js')], cwd: PROJECT_DIR, env });
   const page = await app.firstWindow();
