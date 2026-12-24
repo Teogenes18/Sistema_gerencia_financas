@@ -55,16 +55,16 @@ const check = (cond, step, detail = '') => {
     await page.getByRole('link', { name: 'Cadastre-se' }).click();
     await page.getByLabel('Nome').fill('Pessoa Teste');
     await page.getByLabel('E-mail').fill('teste@pacote.com');
-    await page.getByLabel('Senha').fill('senha1234');
+    await page.getByLabel('Senha', { exact: true }).fill('senha1234');
     await page.getByRole('button', { name: 'Cadastrar' }).click();
     await page.getByText('Usuário cadastrado com sucesso.').waitFor();
     await page.getByRole('button', { name: 'Entrar' }).waitFor();
     await page.getByLabel('E-mail').fill('teste@pacote.com');
-    await page.getByLabel('Senha').fill('senha1234');
+    await page.getByLabel('Senha', { exact: true }).fill('senha1234');
     await page.getByRole('button', { name: 'Entrar' }).click();
     await page.getByText(/Bem-vindo,/).waitFor();
     check(true, 'Cadastro e login');
-    await page.getByRole('button', { name: 'Meus Bancos' }).click();
+    await page.getByRole('link', { name: 'Bancos', exact: true }).click();
     await page.getByRole('button', { name: 'Novo Banco' }).click();
     await page.getByLabel('Nome do Banco').fill('Banco do Pacote');
     await page.getByLabel('Saldo Inicial').fill('1234.56');
@@ -72,7 +72,7 @@ const check = (cond, step, detail = '') => {
     await page.getByText('Banco cadastrado com sucesso!').waitFor();
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
-    const saldo = (await page.getByText('Saldo Total').locator('xpath=following-sibling::*[1]').textContent()).replace(/\s/g, ' ');
+    const saldo = (await page.getByTestId('saldo-total').textContent()).replace(/\s/g, ' ');
     check(saldo.includes('1.234,56'), 'Banco cadastrado aparece no saldo total', saldo);
     check(errors.length === 0, 'Sem erros no console', errors.slice(0, 2).join(' | '));
     await browser.close();

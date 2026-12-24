@@ -230,7 +230,7 @@ async function runScenario(scenario, dbPath) {
     await page.getByRole('option', { name: option, exact: true }).click();
   };
   const saldoTotal = async () =>
-    norm(await page.getByText('Saldo Total').locator('xpath=following-sibling::*[1]').textContent());
+    norm(await page.getByTestId('saldo-total').textContent());
   const expectSaldo = async (expected, step) => {
     await page.waitForTimeout(500);
     const value = await saldoTotal();
@@ -279,27 +279,48 @@ async function runScenario(scenario, dbPath) {
       await page.getByRole('link', { name: 'Cadastre-se' }).click();
       await page.getByLabel('Nome').fill('Bruno Novo');
       await page.getByLabel('E-mail').fill(email);
-      await page.getByLabel('Senha').fill(senha);
+      await page.getByLabel('Senha', { exact: true }).fill(senha);
       await page.getByRole('button', { name: 'Cadastrar' }).click();
       await page.getByText('Usuário cadastrado com sucesso.').waitFor();
       r.ok('Cadastro de usuário');
       await page.getByRole('button', { name: 'Entrar' }).waitFor();
     }
 
-    // Teclado: do e-mail, o Tab vai para a senha e depois para o botão "Entrar".
+    // Teclado: do e-mail, o Tab vai para a senha, para o botão "Mostrar senha" e para "Entrar".
     await page.getByLabel('E-mail').focus();
     await page.keyboard.press('Tab');
     const focoSenha = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('type'));
     await page.keyboard.press('Tab');
+    const focoOlho = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label'));
+    await page.keyboard.press('Tab');
     const focoBotao = await page.evaluate(() => document.activeElement && document.activeElement.textContent.trim());
-    r.check(focoSenha === 'password' && focoBotao === 'Entrar', 'Login pelo teclado: Tab do e-mail para a senha e para "Entrar"', `${focoSenha} → ${focoBotao}`);
+    r.check(
+      focoSenha === 'password' && focoOlho === 'Mostrar senha' && focoBotao === 'Entrar',
+      'Login pelo teclado: Tab do e-mail para a senha, para "Mostrar senha" e para "Entrar"',
+      `${focoSenha} → ${focoOlho} → ${focoBotao}`
+    );
     await page.getByLabel('E-mail').fill(email);
-    await page.getByLabel('Senha').fill('senha-errada1');
+    await page.getByLabel('Senha', { exact: true }).fill('senha-errada1');
     await page.getByRole('button', { name: 'Entrar' }).click();
     await page.getByText('E-mail ou senha inválidos.').waitFor();
     r.ok('Login com senha errada é recusado');
 
-    await page.getByLabel('Senha').fill(senha);
+    // Mostrar senha: o olho mostra o que foi digitado e esconde de novo, sem apagar nada.
+    const campoSenha = page.getByLabel('Senha', { exact: true });
+    await page.getByRole('button', { name: 'Mostrar senha' }).click();
+    const tipoVisivel = await campoSenha.getAttribute('type');
+    const textoVisivel = await campoSenha.inputValue();
+    const apertado = await page.getByRole('button', { name: 'Esconder senha' }).getAttribute('aria-pressed');
+    await shot('01b-mostrar-senha');
+    await page.getByRole('button', { name: 'Esconder senha' }).click();
+    const tipoEscondido = await campoSenha.getAttribute('type');
+    r.check(
+      tipoVisivel === 'text' && textoVisivel === 'senha-errada1' && apertado === 'true' && tipoEscondido === 'password',
+      'Login: o olho mostra e esconde a senha digitada',
+      `${tipoVisivel}/${apertado} → ${tipoEscondido}`
+    );
+
+    await page.getByLabel('Senha', { exact: true }).fill(senha);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await page.getByText(/Bem-vindo,/).waitFor();
     r.ok('Login', norm(await page.getByText(/Bem-vindo,/).textContent()));
@@ -309,7 +330,7 @@ async function runScenario(scenario, dbPath) {
       // Troca de tela imediatamente após o login: antes, um redirecionamento atrasado em
       // Login.jsx trazia a pessoa de volta à tela inicial cerca de 1 s depois.
       // Precisa ser o primeiro passo depois do login para o teste fazer sentido.
-      await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByRole('link', { name: 'Bancos', exact: true }).click();
       await page.getByRole('button', { name: 'Novo Banco' }).waitFor();
       await page.waitForTimeout(1500);
       r.check(page.url().endsWith('#/bank'), 'Trocar de tela logo após o login não volta à inicial', page.url().split('#')[1]);
@@ -327,11 +348,66 @@ async function runScenario(scenario, dbPath) {
     }
 
     const logoCarregado = await page
-      .locator('img[alt="Gerenciador de Finanças"]')
+      .locator('[data-testid="logo-app"]').first()
       .evaluate((img) => img.complete && img.naturalWidth > 0, null, { timeout: 3000 })
       .catch(() => false);
     r.check(logoCarregado, 'Logo do cabeçalho carrega');
     await shot('02-inicio');
+
+    if (scenario === 'dados') {
+      // Esconder valores: o olho do resumo troca os valores por "R$ •••••" em todas as telas.
+      const saldoAntes = await saldoTotal();
+      const semValores = async () => !/R\$\s?-?\d/.test(norm(await page.locator('main').innerText()));
+      await page.getByRole('button', { name: 'Esconder valores' }).click();
+      const saldoEscondido = await saldoTotal();
+      const inicioSemValores = await semValores();
+      await page.mouse.move(1, 1); // fecha a dica do botão antes da captura
+      await page.waitForTimeout(600);
+      await shot('02b-valores-escondidos');
+      await page.getByRole('link', { name: 'Bancos', exact: true }).click();
+      await page.getByText('Saldo Atual:').first().waitFor();
+      const bancosSemValores = await semValores();
+      await page.getByRole('link', { name: 'Início', exact: true }).click();
+      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.getByRole('button', { name: 'Mostrar valores' }).click();
+      const saldoDeVolta = await saldoTotal();
+      r.check(
+        saldoEscondido === 'R$ •••••' && inicioSemValores && bancosSemValores && saldoDeVolta === saldoAntes,
+        'Esconder valores: nenhum valor na tela inicial nem em Bancos, e eles voltam ao mostrar',
+        `${saldoEscondido} → ${saldoDeVolta}`
+      );
+
+      // Modo escuro: as telas principais passam pela auditoria de acessibilidade também no escuro.
+      await page.getByRole('button', { name: 'Ativar modo escuro' }).click();
+      await page.waitForTimeout(400);
+      const fundoEscuro = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const guardado = await page.evaluate(() => localStorage.getItem('financas.aparencia.modo'));
+      r.check(fundoEscuro === 'rgb(11, 18, 32)' && guardado === 'dark', 'Modo escuro liga e fica guardado no aparelho', `${fundoEscuro}, ${guardado}`);
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(600);
+      await shot('02c-escuro-inicio');
+      await page.getByRole('link', { name: 'Bancos', exact: true }).click();
+      await page.getByText('Saldo Atual:').first().waitFor();
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(600);
+      await shot('02d-escuro-bancos');
+      await page.getByRole('link', { name: 'Categorias', exact: true }).click();
+      await page.getByRole('heading', { name: 'Categorias', exact: true }).waitFor();
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(600);
+      await shot('02e-escuro-categorias');
+      await page.getByRole('link', { name: 'Gráficos', exact: true }).click();
+      await page.getByText('Painel de Gráficos').waitFor();
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(800);
+      await shot('02f-escuro-graficos');
+      await page.getByRole('link', { name: 'Início', exact: true }).click();
+      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.getByRole('button', { name: 'Ativar modo claro' }).click();
+      await page.waitForTimeout(400);
+      const fundoClaro = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      r.check(fundoClaro === 'rgb(238, 243, 246)', 'Modo claro volta', fundoClaro);
+    }
 
     if (scenario === 'novo') {
       // Proteções do Electron (etapa 1.16).
@@ -431,7 +507,7 @@ async function runScenario(scenario, dbPath) {
     if (scenario === 'dados') {
       const descricoes = ['Salário', 'Aluguel', 'Supermercado', 'Internet', 'Uber', 'Dentista (agendado)', 'Cinema', 'Freela'];
       const faltando = [];
-      for (const d of descricoes) if (!(await page.getByText(`- ${d}`).first().isVisible())) faltando.push(d);
+      for (const d of descricoes) if (!(await page.locator('li').getByText(d, { exact: true }).first().isVisible())) faltando.push(d);
       r.check(faltando.length === 0, 'As 8 transações aparecem no extrato', faltando.join(', '));
     }
 
@@ -482,7 +558,7 @@ async function runScenario(scenario, dbPath) {
       'Edição tira o banco da transação (antes era ignorado)',
       JSON.stringify(editada && { bankId: editada.bankId, status: editada.status, transactionType: editada.transactionType })
     );
-    r.check(norm(await item().innerText()).includes('Banco: Sem banco'), 'A transação aparece como "Sem banco" no extrato');
+    r.check(norm(await item().innerText()).includes('· Sem banco'), 'A transação aparece como "Sem banco" no extrato');
 
     await item().getByRole('button').last().click();
     await page.getByText(desc).waitFor({ state: 'detached' });
@@ -507,8 +583,8 @@ async function runScenario(scenario, dbPath) {
       await pick(dialog().getByRole('combobox').nth(1), 'Itaú');
       await dialog().getByRole('button', { name: 'Aplicar' }).click();
       await page.waitForTimeout(500);
-      const supermercado = await page.getByText('- Supermercado').isVisible();
-      const aluguel = await page.getByText('- Aluguel').isVisible();
+      const supermercado = await page.locator('li').getByText('Supermercado', { exact: true }).isVisible();
+      const aluguel = await page.locator('li').getByText('Aluguel', { exact: true }).isVisible();
       r.check(supermercado && !aluguel, 'Filtro por banco (Itaú)', 'só Supermercado aparece');
       await shot('04-filtro');
       await page.getByRole('button', { name: 'Filtrar' }).click();
@@ -519,13 +595,13 @@ async function runScenario(scenario, dbPath) {
       await dialog().getByRole('button', { name: 'Aplicar' }).click();
       await page.waitForTimeout(500);
       const soAlimentacao =
-        (await page.getByText('- Supermercado').isVisible()) && !(await page.getByText('- Uber').isVisible());
+        (await page.locator('li').getByText('Supermercado', { exact: true }).isVisible()) && !(await page.locator('li').getByText('Uber', { exact: true }).isVisible());
       r.check(soAlimentacao, 'Filtro por categoria (Alimentação)', 'só Supermercado aparece');
       await page.getByRole('button', { name: 'Filtrar' }).click();
       await dialog().getByRole('button', { name: 'Limpar Filtros' }).click();
     }
 
-    await page.getByRole('button', { name: 'Meus Bancos' }).click();
+    await page.getByRole('link', { name: 'Bancos', exact: true }).click();
     await page.getByText('Saldo Atual:').first().waitFor();
     await page.waitForTimeout(500);
     if (scenario === 'dados') {
@@ -537,7 +613,7 @@ async function runScenario(scenario, dbPath) {
     await shot('05-bancos');
     await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
 
-    await page.getByRole('button', { name: 'Gráficos' }).click();
+    await page.getByRole('link', { name: 'Gráficos', exact: true }).click();
     await page.getByText('Painel de Gráficos').waitFor();
     await page.waitForTimeout(1500);
     if (scenario === 'dados') {
@@ -600,7 +676,7 @@ async function runScenario(scenario, dbPath) {
       await dialog().getByRole('button', { name: 'Próximo' }).click();
       await shot('09-importacao-resumo');
       await dialog().getByRole('button', { name: /Importar/ }).click();
-      await page.getByText('- Restaurante E2E').waitFor();
+      await page.locator('li').getByText('Restaurante E2E', { exact: true }).waitFor();
       await dialog().waitFor({ state: 'detached' });
       fs.rmSync(csvDir, { recursive: true, force: true });
 
@@ -608,11 +684,11 @@ async function runScenario(scenario, dbPath) {
       const linha1 = norm(await page.locator('li', { hasText: 'Restaurante E2E' }).innerText());
       const linha2 = norm(await page.locator('li', { hasText: 'Farmácia Importada E2E' }).innerText());
       r.check(
-        linha1.includes('Categoria: Alimentação') && linha1.includes('Banco: Nubank'),
+        linha1.includes('· Alimentação') && linha1.includes('· Nubank'),
         'Linha importada com categoria e banco',
         linha1.slice(0, 80)
       );
-      r.check(linha2.includes('Categoria: Saúde'), 'Linha conciliada com a categoria escolhida', linha2.slice(0, 80));
+      r.check(linha2.includes('· Saúde'), 'Linha conciliada com a categoria escolhida', linha2.slice(0, 80));
     }
 
     if (scenario === 'dados') {
@@ -620,7 +696,7 @@ async function runScenario(scenario, dbPath) {
       const alerta = () => page.getByRole('alert').first();
 
       // Categorias próprias: criar, recusar nome repetido, renomear.
-      await page.getByRole('button', { name: 'Categorias' }).click();
+      await page.getByRole('link', { name: 'Categorias', exact: true }).click();
       await page.getByRole('heading', { name: 'Categorias', exact: true }).waitFor();
       await page.getByLabel('Nova categoria').fill('Pets');
       await page.getByRole('button', { name: 'Adicionar' }).click();
@@ -647,10 +723,10 @@ async function runScenario(scenario, dbPath) {
       await pick(dialog().getByRole('combobox', { name: 'Categoria' }), 'Animais');
       await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Nubank');
       await dialog().getByRole('button', { name: 'Salvar Transação' }).click();
-      await page.getByText('- Ração E2E').waitFor();
-      r.check(norm(await page.locator('li', { hasText: 'Ração E2E' }).innerText()).includes('Categoria: Animais'), 'Transação lançada na categoria própria');
+      await page.locator('li').getByText('Ração E2E', { exact: true }).waitFor();
+      r.check(norm(await page.locator('li', { hasText: 'Ração E2E' }).innerText()).includes('· Animais'), 'Transação lançada na categoria própria');
 
-      await page.getByRole('button', { name: 'Categorias' }).click();
+      await page.getByRole('link', { name: 'Categorias', exact: true }).click();
       await page.getByRole('button', { name: 'Excluir Animais' }).click();
       await dialog().getByText(/1 transação\(ões\)/).waitFor();
       await pick(dialog().getByRole('combobox', { name: 'Mover transações para' }), 'Lazer');
@@ -658,14 +734,14 @@ async function runScenario(scenario, dbPath) {
       await page.getByText('Categoria excluída. 1 transação(ões) movida(s).').waitFor();
       r.check(!(await page.getByRole('button', { name: 'Renomear Animais' }).isVisible()), 'Excluir categoria em uso pede o destino e move a transação');
       await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
-      await page.getByText('- Ração E2E').waitFor();
-      r.check(norm(await page.locator('li', { hasText: 'Ração E2E' }).innerText()).includes('Categoria: Lazer'), 'A transação foi para a categoria Lazer');
+      await page.locator('li').getByText('Ração E2E', { exact: true }).waitFor();
+      r.check(norm(await page.locator('li', { hasText: 'Ração E2E' }).innerText()).includes('· Lazer'), 'A transação foi para a categoria Lazer');
 
       // Busca e período no extrato.
       await page.getByLabel('Buscar no extrato').fill('racao');
       await page.waitForTimeout(300);
       r.check(
-        (await page.locator('li', { hasText: 'Ração E2E' }).count()) === 1 && !(await page.getByText('- Supermercado').isVisible()),
+        (await page.locator('li', { hasText: 'Ração E2E' }).count()) === 1 && !(await page.locator('li').getByText('Supermercado', { exact: true }).isVisible()),
         'Busca sem acento encontra "Ração E2E" e esconde o resto'
       );
       r.check(/^1 de \d+ item\(s\)$/.test(norm(await page.getByText(/ de \d+ item\(s\)/).textContent())), 'Contador mostra quantas aparecem com a busca');
@@ -678,12 +754,12 @@ async function runScenario(scenario, dbPath) {
       await page.getByText('Nenhuma transação encontrada com esses filtros.').waitFor();
       r.ok('Filtro por período sem transações mostra o aviso');
       await page.getByRole('button', { name: 'Limpar filtros e busca' }).click();
-      await page.getByText('- Supermercado').waitFor();
+      await page.locator('li').getByText('Supermercado', { exact: true }).waitFor();
       r.ok('"Limpar filtros e busca" volta a mostrar tudo');
 
       // Bancos: editar, excluir movendo as transações, recusar nome repetido.
       const totalAntes = reais(await saldoTotal());
-      await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByRole('link', { name: 'Bancos', exact: true }).click();
       await page.getByRole('button', { name: 'Editar Carteira' }).click();
       await dialog().getByLabel('Nome do Banco').fill('Carteira Física');
       await dialog().getByLabel('Saldo Inicial').fill('60');
@@ -749,7 +825,7 @@ async function runScenario(scenario, dbPath) {
 
       // Mudanças depois do backup.
       await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
-      await page.getByText('- Ração E2E').waitFor();
+      await page.locator('li').getByText('Ração E2E', { exact: true }).waitFor();
       await page.evaluate(async () => {
         const list = await window.api.listTransactions();
         await window.api.deleteTransaction(list.find((t) => t.description === 'Ração E2E').id);
@@ -818,7 +894,7 @@ async function runScenario(scenario, dbPath) {
       r.check(seeded === 49, 'Exportação: 49 transações de teste criadas', String(seeded));
 
       // Recarrega o extrato.
-      await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByRole('link', { name: 'Bancos', exact: true }).click();
       await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
       await page.getByText('Compra 45').waitFor();
 
@@ -966,18 +1042,18 @@ async function runScenario(scenario, dbPath) {
       });
       await page.getByLabel('Nome').fill('Carla Outra');
       await page.getByLabel('E-mail').fill('carla@exemplo.com');
-      await page.getByLabel('Senha').fill('senha1234');
+      await page.getByLabel('Senha', { exact: true }).fill('senha1234');
       await page.getByRole('button', { name: 'Cadastrar' }).click();
       await page.getByText('Usuário cadastrado com sucesso.').waitFor();
       await page.getByRole('button', { name: 'Entrar' }).waitFor();
       await page.getByLabel('E-mail').fill('carla@exemplo.com');
-      await page.getByLabel('Senha').fill('senha1234');
+      await page.getByLabel('Senha', { exact: true }).fill('senha1234');
       await page.getByRole('button', { name: 'Entrar' }).click();
       await page.getByText('Bem-vindo, Carla Outra').waitFor();
       await expectSaldo('R$ 0,00', 'Outra pessoa: saldo zerado');
       r.check(await page.getByText('Nenhuma transação cadastrada.').isVisible(), 'Outra pessoa: não vê as transações da Ana');
 
-      await page.getByRole('button', { name: 'Meus Bancos' }).click();
+      await page.getByRole('link', { name: 'Bancos', exact: true }).click();
       await page.getByText(/Nenhum banco encontrado/).waitFor();
       r.ok('Outra pessoa: não vê os bancos da Ana');
       await shot('08-outra-pessoa');

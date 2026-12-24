@@ -10,7 +10,7 @@ O sistema permite o gerenciamento completo de transações financeiras, geraçã
 
 > **Em resumo, depois de baixar as alterações (`git pull`):**
 > 1. Use o **Node.js 22.12 ou mais recente** (`node -v`).
-> 2. Rode **`npm install`**. Não é preciso Visual Studio, Python nem recompilar nada. Na primeira vez que o app abrir depois disso, o **Electron é baixado sozinho** (cerca de 160 MB; veja o item 29).
+> 2. Rode **`npm install`**. Não é preciso Visual Studio, Python nem recompilar nada. Na primeira vez que o app abrir depois disso, o **Electron é baixado sozinho** (cerca de 160 MB; veja o item 29). A fonte das telas também mudou (item 30).
 > 3. Abra o app (`npm start`): na primeira vez, o banco de dados é **atualizado e criptografado sozinho**, com cópia de segurança antes. Nada é apagado.
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 >
@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **773 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **825 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -227,10 +227,30 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - O `npm audit` agora mostra **0 falhas**.
 
    **Para quem desenvolve:**
-   - **O `npm install` não baixa mais o Electron.** Ele é baixado na primeira vez que o app abre (`npm start`, `npm run dev` ou os testes de interface): são cerca de 160 MB para baixar e 360 MB depois de instalado, e fica em `node_modules/electron/dist`. Com pouco espaço no disco C:, defina antes a variável `electron_config_cache` com uma pasta em outro disco. O `npm run dist` guarda a sua cópia em `%LOCALAPPDATA%\electron\Cache`.
+   - **O `npm install` não baixa mais o Electron.** Ele é baixado na primeira vez que o app abre (`npm start`, `npm run dev` ou os testes de interface): são cerca de 160 MB para baixar e 360 MB depois de instalado, e fica em `node_modules/electron/dist`. Com pouco espaço no disco C:, defina antes a variável `electron_config_cache` com uma pasta em outro disco. O `npm run dist` guarda a sua cópia em `%LOCALAPPDATA%\electron\Cache`. Para usar outro disco, gere o instalador com `npm run build && npx --yes electron-builder@26.18.1 --win --publish never -c.electronDownload.cache=D:\cache-electron`.
    - **Importe de `react-router`**, e não de `react-router-dom`. Na versão 7, o `react-router-dom` só repassa o `react-router`, e o Parcel não consegue montá-lo (ele não lê o campo `exports` do pacote).
    - As versões corrigidas do `semver` (usado pelo `electron-updater`) e do `uuid` (usado pelo Sequelize) são forçadas em `overrides`, no `package.json`. O `crypto-browserify` saiu: nenhuma tela o usava.
    - **Próxima atualização do Electron (46):** ela remove as funções síncronas do `safeStorage` (`encryptString`, `decryptString` e `isEncryptionAvailable`), que protegem a chave do banco (`chave.bin`) e o login da nuvem. No 45 elas ainda funcionam, só marcadas como obsoletas. Antes de ir para o 46, troque-as pelas versões `Async` em [`encryptionKey.js`](./src/server/database/encryptionKey.js) e [`cloudSessionStore.js`](./src/desktop/cloudSessionStore.js). O `decryptStringAsync` lê o que a versão síncrona gravou.
+30. **Visual novo: azul-petróleo, modo escuro e "esconder valores"** (etapa 2.9b). ⚠️ **Rode `npm install`**: entrou a fonte Inter (`@fontsource/inter`) no lugar da Roboto.
+   - **Cores novas** em todas as telas, com fundo levemente azulado em vez de branco puro, e **modo escuro** (lua/sol na barra superior; no celular, em "Mais").
+   - **Barra superior com o menu** (Início, Bancos, Categorias e Gráficos) no computador.
+   - **Tela inicial nova:**
+     - resumo do mês (saldo, receitas, despesas e resultado);
+     - extrato com o ícone de cada categoria;
+     - gastos do mês por categoria e saldo de cada banco.
+   - **Esconder valores:** o olho do resumo troca os valores por "R$ •••••" em todas as telas.
+   - **Mostrar senha:** o olho dentro dos campos de senha (login, cadastro e sincronização).
+   - **Login e cadastro** com a faixa colorida ao lado.
+
+   **Para quem desenvolve:**
+   - **Toda cor vem de [`src/theme/tokens.js`](./src/theme/tokens.js)**, nos dois modos. O tema do MUI é montado em [`createAppTheme.js`](./src/theme/createAppTheme.js). Não escreva cores fixas nas telas: use o tema (`text.secondary`, `primary.main`...) ou `theme.palette.app` (ex.: `app.hero`, `app.accentSoft`).
+   - O teste [`tests/renderer/theme.test.js`](./tests/renderer/theme.test.js) confere o **contraste** (WCAG AA) de cada combinação de cores, nos dois modos. Trocou uma cor? Rode `npm test`.
+   - **Valores em reais:** use `money(valor)` de `usePreferences()` ([`PreferencesContext.jsx`](./src/context/PreferencesContext.jsx)), e não `Intl.NumberFormat` direto. Assim o "esconder valores" vale também na tela nova.
+   - O modo escuro e o "esconder valores" ficam no armazenamento local do aparelho ([`src/theme/preferences.js`](./src/theme/preferences.js)), e não na nuvem.
+   - **Campos de senha:** use [`PasswordField`](./src/components/PasswordField.jsx), que já traz o botão de olho. Nos testes de interface, procure o campo com `getByLabel('Senha', { exact: true })`, porque o botão "Mostrar senha" também tem "senha" no nome.
+   - **Barra superior:** [`TopBar`](./src/components/TopBar.jsx). O menu é feito de links: nos testes, use `getByRole('link', { name: 'Bancos', exact: true })`.
+   - O `useIsMobile()` agora decide já no primeiro desenho da tela (`noSsr`). Antes, a tela aparecia por um instante com a interface de computador, e no celular isso podia criar rolagem para os lados.
+   - A tela inicial e o teste de interface também foram conferidos no modo escuro: o axe audita Início, Bancos, Categorias e Gráficos nos dois modos.
 
 ---
 
@@ -247,6 +267,9 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
 - Exportação de relatórios em PDF e CSV
 - Backup e restauração dos dados pela tela
 - Armazenamento local criptografado (offline)
+- Sincronização entre computador, web e celular
+- Modo claro e escuro, e botão para esconder os valores
+- Botão de mostrar senha no login e no cadastro
 
 ---
 
@@ -262,7 +285,8 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 
 ### 🎨 Frontend
 - **React** – Construção da interface
-- **Material UI (MUI)** – Componentes visuais e ícones
+- **Material UI (MUI)** – Componentes visuais e ícones, com tema próprio (claro e escuro)
+- **Inter** – Fonte das telas, embutida no app (funciona sem internet)
 - **React Router** – Gerenciamento de rotas
 
 ### 📊 Visualização e Relatórios
@@ -307,7 +331,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`195 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`200 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste do app empacotado (`npm run test:pacote`)

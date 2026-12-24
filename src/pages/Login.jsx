@@ -5,14 +5,14 @@ import {
   Alert,
   Box,
   Button,
-  Container,
   Link,
-  Paper,
   Stack,
   TextField,
   Typography
 } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../components/AuthLayout';
+import PasswordField from '../components/PasswordField';
 
 export default function Login() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm();
@@ -45,12 +45,11 @@ export default function Login() {
   };
 
   return (
-    <Container maxWidth="sm" sx={{ py: 8 }}>
-      <Paper elevation={3} sx={{ p: 4 }}>
+    <AuthLayout>
         <Stack spacing={3}>
           <Box>
             <Typography variant="h4" component="h1" gutterBottom>
-              Login
+              Entrar
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Acesse sua conta para acompanhar suas finanças.
@@ -61,6 +60,7 @@ export default function Login() {
             <TextField
               label="E-mail"
               type="email"
+              autoComplete="email"
               fullWidth
               margin="normal"
               {...register('email', {
@@ -74,9 +74,9 @@ export default function Login() {
               helperText={errors.email?.message}
             />
 
-            <TextField
+            <PasswordField
               label="Senha"
-              type="password"
+              autoComplete="current-password"
               fullWidth
               margin="normal"
               {...register('senha', {
@@ -89,6 +89,7 @@ export default function Login() {
             <Button
               type="submit"
               variant="contained"
+              size="large"
               fullWidth
               sx={{ mt: 2 }}
               disabled={isSubmitting}
@@ -118,7 +119,6 @@ export default function Login() {
             </Typography>
           )}
         </Stack>
-      </Paper>
-    </Container>
+    </AuthLayout>
   );
 }

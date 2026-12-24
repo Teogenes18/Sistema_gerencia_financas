@@ -27,6 +27,7 @@ import {
   FormControlLabel
 } from '@mui/material';
 import ResponsiveDialog from '../components/ResponsiveDialog';
+import { usePreferences } from '../context/PreferencesContext';
 import { ArrowBack, Savings, Add, Edit, Delete } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { bankService } from '../services/BankService';
@@ -140,10 +141,8 @@ export default function Bank() {
     }
   };
 
-  const currencyFormatter = new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  });
+  // Com "esconder valores" ligado (o olho da tela inicial), os saldos aparecem como R$ •••••.
+  const { money } = usePreferences();
 
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>
@@ -222,14 +221,14 @@ export default function Bank() {
                     secondary={
                       <Stack direction="column" spacing={0.5} mt={0.5} sx={{ color: bank.isActive ? 'text.primary' : 'text.secondary' }}>
                         <Typography variant="body2" component="span">
-                          Saldo Inicial: {currencyFormatter.format(bank.balance)}
+                          Saldo Inicial: {money(bank.balance)}
                         </Typography>
                         <Stack direction="row" alignItems="center" spacing={1}>
                           <Typography variant="body2" component="span" fontWeight="bold">
                             Saldo Atual:
                           </Typography>
                           <Chip
-                            label={currencyFormatter.format(currentBalance)} 
+                            label={money(currentBalance)} 
                             color={isPositive ? "success" : "error"} 
                             size="small" 
                             variant={bank.isActive ? "filled" : "outlined"}

@@ -19,6 +19,7 @@ import {
 import { ArrowBack, CloudSync, CloudUpload, Key, Logout, Sync as SyncIcon } from '@mui/icons-material';
 import { cloudService } from '../services/CloudService';
 import ResponsiveDialog from '../components/ResponsiveDialog';
+import PasswordField from '../components/PasswordField';
 
 const STATUS_REFRESH_MS = 3000;
 
@@ -154,9 +155,8 @@ export default function Sync() {
           >
             <Stack spacing={2}>
               <TextField label="E-mail da nuvem" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} fullWidth />
-              <TextField
+              <PasswordField
                 label="Senha da nuvem"
-                type="password"
                 autoComplete="current-password"
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
@@ -251,9 +251,9 @@ export default function Sync() {
         <DialogTitle>Trocar senha da nuvem</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
-            <TextField label="Senha atual" type="password" autoComplete="current-password" value={passwords.atual} onChange={(e) => setPasswords({ ...passwords, atual: e.target.value })} fullWidth />
-            <TextField label="Nova senha" type="password" autoComplete="new-password" helperText="Ao menos 8 caracteres, com letras e números." value={passwords.nova} onChange={(e) => setPasswords({ ...passwords, nova: e.target.value })} fullWidth />
-            <TextField label="Confirme a nova senha" type="password" autoComplete="new-password" value={passwords.confirmar} onChange={(e) => setPasswords({ ...passwords, confirmar: e.target.value })} fullWidth />
+            <PasswordField label="Senha atual" autoComplete="current-password" value={passwords.atual} onChange={(e) => setPasswords({ ...passwords, atual: e.target.value })} fullWidth />
+            <PasswordField label="Nova senha" autoComplete="new-password" helperText="Ao menos 8 caracteres, com letras e números." value={passwords.nova} onChange={(e) => setPasswords({ ...passwords, nova: e.target.value })} fullWidth />
+            <PasswordField label="Confirme a nova senha" autoComplete="new-password" value={passwords.confirmar} onChange={(e) => setPasswords({ ...passwords, confirmar: e.target.value })} fullWidth />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>

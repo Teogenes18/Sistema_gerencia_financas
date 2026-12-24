@@ -77,11 +77,12 @@ adb('shell', 'am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
 
 let xml = await waitFor('Cadastre-se', 120000);
 shot('01-login');
-check(Boolean(xml && xml.includes('Login')), 'O app abre a tela de login (a versão web carregou dentro do app)');
+// Frases próprias de cada tela (os títulos mudaram na etapa 2.9b: "Entrar" e "Criar conta").
+check(Boolean(xml && xml.includes('Acesse sua conta')), 'O app abre a tela de login (a versão web carregou dentro do app)');
 
 if (xml) {
   check(tap(xml, 'Cadastre-se'), 'Tocar em "Cadastre-se"');
-  xml = await waitFor('Cadastro de Usuário', 30000);
+  xml = await waitFor('Crie sua conta', 30000);
   shot('02-cadastro');
   check(Boolean(xml), 'Abre a tela de cadastro');
 
