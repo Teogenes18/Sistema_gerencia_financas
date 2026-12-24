@@ -49,6 +49,11 @@ keytool -genkeypair -v -keystore gerenciador-financas.jks -alias gerenciador -ke
 O `keytool` pede uma senha e alguns dados (nome, organização, cidade...). Use a mesma
 senha para a chave quando ele perguntar.
 
+**Impressão digital do certificado da equipe** (SHA-256, pública: serve para conferir que
+um APK é mesmo de vocês; aparece no `ASSINATURA.txt` de cada APK assinado):
+
+`a8ca72db0c2c8fa7773a7dd94ca182f9cb7150ca18d1ad28e9c74e9d29b4ff1b`
+
 **Guardar:** o arquivo `gerenciador-financas.jks` e a senha vão para um gerenciador de
 senhas, com **mais de uma pessoa da equipe**. O arquivo **nunca vai para o
 repositório**: o `.gitignore` barra `*.jks` e `*.keystore`.

@@ -25,6 +25,7 @@ import {
   FormControlLabel,
   Checkbox
 } from '@mui/material';
+import ResponsiveDialog from '../components/ResponsiveDialog';
 import { FileUpload } from '@mui/icons-material';
 import Papa from 'papaparse';
 import categoryService from '../services/CategoryService';
@@ -253,7 +254,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
   const typeLabel = (type) => (type === 'receita' ? '📈 Receita' : type === 'despesa' ? '📉 Despesa' : '—');
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="md">
+    <ResponsiveDialog open={open} onClose={handleClose} fullWidth maxWidth="md">
       <DialogTitle>📥 Importar Transações</DialogTitle>
       <DialogContent dividers sx={{ minHeight: 400 }}>
         <Stepper activeStep={step} sx={{ mb: 3 }}>
@@ -528,7 +529,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
           </Button>
         )}
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 

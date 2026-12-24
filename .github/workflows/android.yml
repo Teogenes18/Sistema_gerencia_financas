@@ -76,6 +76,11 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          # Um segredo colado com Enter no fim vira uma senha errada ("keystore password was incorrect").
+          ANDROID_KEYSTORE_PASSWORD="$(printf '%s' "${ANDROID_KEYSTORE_PASSWORD:-}" | tr -d '\r\n')"
+          ANDROID_KEY_PASSWORD="$(printf '%s' "${ANDROID_KEY_PASSWORD:-}" | tr -d '\r\n')"
+          ANDROID_KEY_ALIAS="$(printf '%s' "${ANDROID_KEY_ALIAS:-}" | tr -d '[:space:]')"
+          export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS
           version="$(node -p "require('../package.json').version")"
           if [ -n "${ANDROID_KEYSTORE_FILE:-}" ]; then task=assembleRelease; kind=release; suffix=""; else task=assembleDebug; kind=debug; suffix="-teste"; fi
           chmod +x gradlew

@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **766 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **773 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -202,6 +202,25 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - O Android não copia os dados do app para backups nem para outro celular. O app só pede acesso à internet, e o botão "voltar" volta para a tela anterior.
    - **A chave da equipe nunca vai para o repositório** (`*.jks` e `*.keystore` estão no `.gitignore`). Ela fica nos segredos do GitHub e com a equipe.
    - O `index.html` ganhou a tag `viewport`. Sem ela, o celular abria a página encolhida, como numa tela de computador (980 px). O teste de interface agora simula um celular de verdade e reprova se a tag sumir.
+28. **Interface de celular** (etapa 2.8). Em telas com menos de 600 px (no navegador do celular, no app Android ou numa janela estreita do desktop):
+   - barra de navegação embaixo e botão **"+"** para lançar;
+   - extrato compacto: tocar edita, **deslizar para a esquerda exclui** (com confirmação), e o **⋮** faz o mesmo sem gestos;
+   - janelas em tela cheia e teclado numérico no Valor.
+
+   Celular deitado e tablet usam as telas de computador. Veja o [Manual de Uso](./usage.md).
+
+   **Para quem desenvolve:**
+   - O `useIsMobile()` ([`src/hooks/useIsMobile.js`](./src/hooks/useIsMobile.js)) decide: menos de 600 px (`sm` do tema) é celular.
+   - Os componentes estão em `src/components/`:
+     - `AppShell` (moldura com a barra inferior);
+     - `MobileNav`;
+     - `ResponsiveDialog` (janela em tela cheia no celular; use-o nas janelas com formulário);
+     - `TransactionRowMobile`, com o gesto de deslizar, cujas regras estão em `swipe.js` e têm testes.
+   - **Todo gesto precisa de uma alternativa com botão**, e as áreas de toque precisam ter ao menos 48 px: o teste de interface confere.
+   - O teste de interface da web simula celulares de verdade em vários tamanhos:
+     - **320, 375 e 414 px**, em pé: seis telas sem rolagem para os lados, a barra, o "+", a janela em tela cheia, o teclado decimal, o "⋮", o toque, deslizar para excluir e o "+" sem cobrir o extrato;
+     - **celular deitado e tablet**: as telas de computador.
+   - O app Android redimensiona a tela quando o teclado abre (`adjustResize`). O workflow do Android tira Enter e quebras de linha do fim das senhas coladas nos segredos.
 
 ---
 
@@ -278,7 +297,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`165 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`195 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste do app empacotado (`npm run test:pacote`)

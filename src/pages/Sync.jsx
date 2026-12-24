@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { ArrowBack, CloudSync, CloudUpload, Key, Logout, Sync as SyncIcon } from '@mui/icons-material';
 import { cloudService } from '../services/CloudService';
+import ResponsiveDialog from '../components/ResponsiveDialog';
 
 const STATUS_REFRESH_MS = 3000;
 
@@ -246,7 +247,7 @@ export default function Sync() {
         </Button>
       </Box>
 
-      <Dialog open={dialog === 'password'} onClose={() => setDialog(null)} fullWidth maxWidth="xs">
+      <ResponsiveDialog open={dialog === 'password'} onClose={() => setDialog(null)} fullWidth maxWidth="xs">
         <DialogTitle>Trocar senha da nuvem</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
@@ -261,7 +262,7 @@ export default function Sync() {
             Trocar senha
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
 
       <Dialog open={dialog === 'resend'} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
         <DialogTitle>Reenviar tudo para a nuvem?</DialogTitle>

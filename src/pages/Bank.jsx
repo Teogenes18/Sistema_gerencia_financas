@@ -26,6 +26,7 @@ import {
   Radio,
   FormControlLabel
 } from '@mui/material';
+import ResponsiveDialog from '../components/ResponsiveDialog';
 import { ArrowBack, Savings, Add, Edit, Delete } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { bankService } from '../services/BankService';
@@ -268,7 +269,7 @@ export default function Bank() {
         />
       )}
 
-      <Dialog open={isModalOpen} onClose={handleCloseModal} fullWidth maxWidth="sm">
+      <ResponsiveDialog open={isModalOpen} onClose={handleCloseModal} fullWidth maxWidth="sm">
         <DialogTitle>Cadastrar Novo Banco</DialogTitle>
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <DialogContent dividers>
@@ -311,7 +312,7 @@ export default function Bank() {
             </Button>
           </DialogActions>
         </form>
-      </Dialog>
+      </ResponsiveDialog>
     </Container>
   );
 }
@@ -341,7 +342,7 @@ function EditBankDialog({ bank, onClose, onSaved }) {
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>Editar Banco</DialogTitle>
       <form onSubmit={save} noValidate>
         <DialogContent dividers>
@@ -363,7 +364,7 @@ function EditBankDialog({ bank, onClose, onSaved }) {
           <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Salvando...' : 'Salvar Alterações'}</Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 

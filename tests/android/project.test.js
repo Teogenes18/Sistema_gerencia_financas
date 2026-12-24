@@ -45,6 +45,10 @@ describe('projeto Android', () => {
     }
   });
 
+  it('o teclado do Android encolhe a tela (o campo em que se digita fica visível)', () => {
+    expect(manifest).toMatch(/android:windowSoftInputMode="adjustResize"/);
+  });
+
   it('só pede acesso à internet', () => {
     const permissions = [...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]);
     expect(permissions).toEqual(['android.permission.INTERNET']);
@@ -83,6 +87,12 @@ describe('workflow do app Android', () => {
     const order = ['run: npm ci', 'run: npm test', 'npm run build:web', 'npx cap sync android', './gradlew'].map((s) => commands.indexOf(s));
     expect(order.every((p) => p >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('tira Enter e quebras de linha do fim das senhas coladas nos segredos', () => {
+    expect(commands).toMatch(/ANDROID_KEYSTORE_PASSWORD="\$\(printf '%s' "\$\{ANDROID_KEYSTORE_PASSWORD:-\}" \| tr -d '\\r\\n'\)"/);
+    expect(commands).toMatch(/ANDROID_KEY_PASSWORD="\$\(printf '%s' "\$\{ANDROID_KEY_PASSWORD:-\}" \| tr -d '\\r\\n'\)"/);
+    expect(commands).toMatch(/export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS/);
   });
 
   it('a chave da equipe só é usada na main, nunca num pull request', () => {

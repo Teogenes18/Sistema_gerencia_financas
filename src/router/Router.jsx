@@ -10,10 +10,12 @@ import Sync from '../pages/Sync';
 import PlatformUnavailable from '../pages/PlatformUnavailable';
 import { isDesktopPlatform, isWebPlatform } from '../platform/RepositoryFactory';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import AppShell from '../components/AppShell';
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth();
-  return user ? children : <Navigate to="/login" replace />;
+  // No celular, a moldura acrescenta a barra de navegação inferior.
+  return user ? <AppShell>{children}</AppShell> : <Navigate to="/login" replace />;
 }
 
 function PublicRoute({ children }) {
