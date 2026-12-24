@@ -88,7 +88,7 @@ máquina do GitHub ao fim do build.
 ## Para quem desenvolve
 
 - Mudou as telas? Nada a fazer aqui: o workflow copia a versão web a cada build.
-- Ícones: `npx electron scripts/android-icons.cjs` os gera a partir de `assets/icon.png`.
+- Ícones e tela de abertura: `npx electron scripts/brand-assets.cjs` os gera a partir da logo (`assets/logo.svg` e `assets/logo-marca.svg`), junto com os ícones do Windows e do site.
 - Capacitor 8, e não o 9: o 9 exige o Node.js 24, e o projeto usa o 22. Ao passar
   para o Node 24, atualize com `npx cap migrate`.
 - Para gerar o APK num computador, é preciso o Android Studio (ou o SDK do Android) e o

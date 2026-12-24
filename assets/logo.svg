@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" role="img" aria-label="Gerenciador de Finanças">
+<!-- Logo do Gerenciador de Finanças: o F de Finanças e uma moeda de lado, como a moeda de R$ 1 (anel e borda dourados, centro prateado, serrilha na borda), sobre o quadrado azul-petróleo. É a origem do ícone do Windows, do Android e do site: depois de mudar, rode `npx electron scripts/brand-assets.cjs`. -->
+<rect width="100" height="100" rx="24" fill="#0E4A5A"/>
+<rect x="24" y="20" width="13" height="58" rx="6.5" fill="#FFFFFF"/>
+<rect x="24" y="20" width="48" height="13" rx="6.5" fill="#FFFFFF"/>
+<rect x="24" y="42.5" width="32" height="13" rx="6.5" fill="#FFFFFF"/>
+<path d="M53.5 66V73A14.5 8.2 0 0 0 82.5 73V66Z" fill="#B8860B"/>
+<path d="M56.00 71.70V76.50M58.40 73.25V78.05M60.80 74.22V79.02M63.20 74.84V79.64M65.60 75.19V79.99M68.00 75.30V80.10M70.40 75.19V79.99M72.80 74.84V79.64M75.20 74.22V79.02M77.60 73.25V78.05M80.00 71.70V76.50" stroke="#F2D27A" stroke-width="1" stroke-linecap="round"/>
+<ellipse cx="68" cy="66" rx="14.5" ry="8.2" fill="#E8B83A"/>
+<ellipse cx="68" cy="66" rx="8.70" ry="4.92" fill="#D7DDE3" stroke="#8F9BA8" stroke-width="0.9"/>
+<path d="M56.69 63.95A11.60 6.56 0 0 1 63.65 60.10" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" opacity="0.9"/>
+</svg>
