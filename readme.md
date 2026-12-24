@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **747 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **753 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -187,6 +187,13 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - **Build:** `npm run build:web` gera o site em `dist-web/` (`FINANCE_TARGET=web`), com uma CSP que só deixa conectar ao projeto do Supabase. Para desenvolver: `npm run dev-web` (http://localhost:1235). As telas do desktop abertas num navegador continuam mostrando "Abra pelo aplicativo".
    - O código da web e a biblioteca do Supabase ficam num arquivo separado, carregado sob demanda: o desktop nunca o carrega. A lógica da conta da nuvem que o desktop e a web compartilham está em [`src/core/sync/cloudAccount.js`](./src/core/sync/cloudAccount.js), e as categorias padrão em [`src/core/defaultCategories.js`](./src/core/defaultCategories.js).
    - O teste de interface tem o cenário **web**: cadastro e login na web, a conta do desktop vista na web, lançar e sincronizar, e **seis telas na largura de um celular (375 px) sem rolagem para os lados**.
+26. **A versão web está publicada**, de graça, no GitHub Pages: **https://teogenes18.github.io/Sistema_gerencia_financas/** (etapa 2.6b). Entre com a conta da nuvem; veja o [Manual de Uso](./usage.md).
+
+   **Para quem desenvolve:**
+   - A cada mudança na `main`, o workflow [`.github/workflows/web.yml`](./.github/workflows/web.yml) instala as dependências do `package-lock.json`, **roda todos os testes** (se algum falhar, nada é publicado), gera a versão web e publica. Também dá para rodar à mão em **Actions → Publicar a versão web → Run workflow**.
+   - O `npm run build:web` grava, além da CSP, o `dist-web/config.json` com o projeto da nuvem ([`scripts/web-config.mjs`](./scripts/web-config.mjs)).
+   - O teste de interface serve o site no mesmo caminho do GitHub Pages (`/Sistema_gerencia_financas/`), e não na raiz.
+   - O GitHub Pages não permite cabeçalhos de segurança próprios: a CSP vai no próprio HTML, e o `frame-ancestors` (contra páginas que embutem o site) não vale assim. Não há senhas nem dados no HTML: o login e os dados passam pela API do Supabase.
 
 ---
 

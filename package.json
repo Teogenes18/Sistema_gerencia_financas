@@ -9,7 +9,7 @@
     "dev": "concurrently \"npm run dev-parcel\" \"npm run start-electron\"",
     "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && parcel build index.html --target renderer --no-source-maps && node scripts/csp.mjs",
     "start": "npm run build && electron .",
-    "build:web": "node -e \"require('fs').rmSync('dist-web', { recursive: true, force: true })\" && cross-env FINANCE_TARGET=web parcel build index.html --target web --no-source-maps && node scripts/csp.mjs dist-web/index.html --web",
+    "build:web": "node -e \"require('fs').rmSync('dist-web', { recursive: true, force: true })\" && cross-env FINANCE_TARGET=web parcel build index.html --target web --no-source-maps && node scripts/csp.mjs dist-web/index.html --web && node scripts/web-config.mjs",
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",
     "test:e2e": "npm run build && npm run build:web && node tests/e2e/app.e2e.js",

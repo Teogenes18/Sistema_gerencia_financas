@@ -145,7 +145,19 @@ Se aparecer **"Este e-mail já tem conta na nuvem"** e não foi você quem a cri
 
 ---
 
-# 13. Segurança e privacidade
+# 13. Versão web (no navegador)
+
+O app também abre num navegador, no computador ou no celular: **https://teogenes18.github.io/Sistema_gerencia_financas/**
+
+- **Entrar:** use o e-mail e a senha da **conta da nuvem**, a mesma da seção 12. Na web, ela é a sua conta do app. Quem ainda não tem pode clicar em **Cadastre-se**.
+- **Os mesmos dados:** o que você lança na web aparece nos seus computadores, e o que lança neles aparece na web.
+- **Sem internet**, a página continua funcionando enquanto estiver aberta, e as alterações vão para a nuvem quando a conexão voltar. Para **entrar**, precisa de internet.
+- **Sair:** use **Sair** na tela inicial, principalmente num computador que não é seu. Os seus dados são apagados do navegador, e continuam na nuvem e nos seus computadores. Se ainda houver alterações sem enviar (sem internet), elas ficam guardadas no navegador até você entrar de novo, e o app avisa.
+- **Backup**, na web, baixa o arquivo pelo navegador, e a restauração pede que você escolha o arquivo.
+
+---
+
+# 14. Segurança e privacidade
 
 - Os dados ficam **no seu computador**, em `%APPDATA%\gerencia-financas\data`, e funcionam sem internet. Só vão para a nuvem se você conectar a sincronização (seção 12); aí viajam por conexão segura, e só a sua conta tem acesso a eles.
 - O login da nuvem também fica no computador, protegido pela sua conta do Windows.
@@ -154,7 +166,7 @@ Se aparecer **"Este e-mail já tem conta na nuvem"** e não foi você quem a cri
 
 ---
 
-# 14. Acessibilidade
+# 15. Acessibilidade
 
 - Todas as telas podem ser usadas pelo **teclado**: Tab avança, Shift+Tab volta, Enter confirma e Esc fecha as janelas.
 - Botões e interruptores têm nomes descritivos para **leitores de tela** (por exemplo, "Excluir Mercado").
