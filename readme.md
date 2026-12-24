@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **825 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **835 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -251,6 +251,25 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - **Barra superior:** [`TopBar`](./src/components/TopBar.jsx). O menu é feito de links: nos testes, use `getByRole('link', { name: 'Bancos', exact: true })`.
    - O `useIsMobile()` agora decide já no primeiro desenho da tela (`noSsr`). Antes, a tela aparecia por um instante com a interface de computador, e no celular isso podia criar rolagem para os lados.
    - A tela inicial e o teste de interface também foram conferidos no modo escuro: o axe audita Início, Bancos, Categorias e Gráficos nos dois modos.
+31. **Logo nova** (etapa 2.9c). É o F de Finanças com uma moeda de lado, no estilo da moeda de R$ 1 (anel dourado, centro prateado e a serrilha na borda), sobre o quadrado azul-petróleo. Ela aparece:
+   - no ícone do app e do instalador do Windows;
+   - no ícone e na tela de abertura do app Android (antes era a do Capacitor);
+   - no ícone da aba do site e no atalho do celular;
+   - na barra superior e no login.
+
+   A aba do site passou a se chamar "Gerenciador de Finanças", como o app (antes era "Gerenciador Financeiro"). **Nada novo para instalar.**
+
+   **Para quem desenvolve:**
+   - **A logo é desenhada em SVG:**
+     - [`assets/logo.svg`](./assets/logo.svg): a logo completa;
+     - [`logo-marca.svg`](./assets/logo-marca.svg): só o desenho, sem o fundo;
+     - [`logo-uma-cor.svg`](./assets/logo-uma-cor.svg): numa cor só.
+   - **Os ícones saem da logo.** Depois de mudar a logo, rode `npx electron scripts/brand-assets.cjs`: ele gera `assets/icon.png`, `assets/icon.ico`, `assets/apple-touch-icon.png` e os ícones e telas de abertura do Android. Ele substitui o antigo `scripts/android-icons.cjs`.
+   - No app, a logo é o componente [`BrandMark`](./src/components/BrandMark.jsx). O `assets/logo.png` e o `assets/logo.ico` antigos saíram.
+   - O teste [`tests/renderer/brand.test.js`](./tests/renderer/brand.test.js) confere a logo e os ícones:
+     - os tamanhos do `.ico` e do Android;
+     - a cor de fundo do ícone adaptativo;
+     - o ícone da aba.
 
 ---
 

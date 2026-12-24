@@ -31,7 +31,7 @@ export default function AuthLayout({ children }) {
         })}
       >
         <Stack direction="row" spacing={1.5} alignItems="center">
-          <BrandMark size={40} />
+          <BrandMark size={40} outlined />
           <Typography component="p" sx={{ fontWeight: 700, fontSize: 17 }}>Gerenciador de Finanças</Typography>
         </Stack>
         <Box sx={{ display: { xs: 'none', md: 'block' } }}>
