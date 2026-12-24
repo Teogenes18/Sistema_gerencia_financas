@@ -8,7 +8,7 @@ import Categories from '../pages/Categories';
 import Backup from '../pages/Backup';
 import Sync from '../pages/Sync';
 import PlatformUnavailable from '../pages/PlatformUnavailable';
-import { isDesktopPlatform } from '../platform/RepositoryFactory';
+import { isDesktopPlatform, isWebPlatform } from '../platform/RepositoryFactory';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function ProtectedRoute({ children }) {
@@ -34,8 +34,9 @@ function RegistrationRoute({ children }) {
 }
 
 export default function Router() {
-  // Fora do Electron não há onde guardar os dados: explica em vez de quebrar.
-  if (!isDesktopPlatform()) {
+  // As telas do desktop abertas fora do Electron não têm onde guardar os dados:
+  // explica em vez de quebrar. (A versão web é outro build.)
+  if (!isDesktopPlatform() && !isWebPlatform()) {
     return <PlatformUnavailable />;
   }
 

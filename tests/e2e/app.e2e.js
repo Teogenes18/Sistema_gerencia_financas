@@ -20,6 +20,7 @@ const os = require('os');
 const path = require('path');
 const { _electron } = require('playwright-core');
 const { runCloudScenario } = require('./cloud-scenario');
+const { runWebScenario } = require('./web-scenario');
 
 const PROJECT_DIR = path.resolve(__dirname, '../..');
 const OUTPUT_DIR = path.join(__dirname, 'output');
@@ -1080,6 +1081,8 @@ async function runBrowserScenario() {
     const quiet = createReporter('nuvem');
     quiet.check(before === 0, 'Quem não conecta à nuvem não faz nenhuma chamada a ela', `${before} chamada(s)`);
     results.push(...quiet.results);
+    // A versão web, com a conta da nuvem criada no cenário "nuvem" (senha trocada nele).
+    results.push(...(await runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createReporter, audit: auditPage, account: { email: 'ana.nuvem@exemplo.com', password: 'nuvem5678' } })));
     results.push(...(await runBrowserScenario()));
   } finally {
     await fake.close();

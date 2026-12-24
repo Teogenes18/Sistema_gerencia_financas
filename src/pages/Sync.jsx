@@ -112,7 +112,9 @@ export default function Sync() {
           </Typography>
         </Stack>
         <Typography variant="body1" color="text.secondary">
-          Use os mesmos dados em outros computadores. Eles continuam guardados neste computador e funcionam sem internet.
+          {status && status.web
+            ? 'Na versão web, a sua conta do app é a conta da nuvem: tudo o que você faz aqui aparece nos seus computadores.'
+            : 'Use os mesmos dados em outros computadores. Eles continuam guardados neste computador e funcionam sem internet.'}
         </Typography>
       </Box>
 
@@ -228,9 +230,11 @@ export default function Sync() {
               <Button variant="outlined" startIcon={<CloudUpload />} onClick={() => setDialog('resend')} disabled={busy}>
                 Reenviar tudo para a nuvem
               </Button>
-              <Button variant="outlined" color="error" startIcon={<Logout />} onClick={() => setDialog('signout')} disabled={busy}>
-                Desconectar
-              </Button>
+              {!status.web && (
+                <Button variant="outlined" color="error" startIcon={<Logout />} onClick={() => setDialog('signout')} disabled={busy}>
+                  Desconectar
+                </Button>
+              )}
             </Stack>
           </Paper>
         </Stack>

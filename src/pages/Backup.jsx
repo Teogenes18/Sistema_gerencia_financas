@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import { ArrowBack, Backup as BackupIcon, CloudDownload, Restore } from '@mui/icons-material';
 import { backupService } from '../services/BackupService';
+import { isWebPlatform } from '../platform/RepositoryFactory';
 
 const formatDateTime = (iso) => {
   const date = iso ? new Date(iso) : null;
@@ -116,9 +117,10 @@ export default function Backup() {
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
             Salva num arquivo as suas transações, bancos e categorias próprias. A senha não vai no arquivo. Guarde-o num
-            lugar seguro (um pen drive ou uma nuvem): quem tiver o arquivo consegue ver os seus dados financeiros. Os dados
-            do app ficam criptografados com uma chave da sua conta do Windows; por isso, este arquivo é também o jeito de
-            levar os dados para outro computador.
+            lugar seguro (um pen drive ou uma nuvem): quem tiver o arquivo consegue ver os seus dados financeiros.
+            {isWebPlatform()
+              ? ' O arquivo é baixado pelo navegador.'
+              : ' Os dados do app ficam criptografados com uma chave da sua conta do Windows; por isso, este arquivo é também um jeito de levar os dados para outro computador.'}
           </Typography>
           <Button variant="contained" startIcon={<CloudDownload />} onClick={handleBackup} disabled={busy}>
             Fazer backup
@@ -131,7 +133,7 @@ export default function Backup() {
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
             Substitui os seus dados atuais pelos do arquivo. Antes de restaurar, o app mostra o que o backup contém e pede
-            confirmação, e guarda automaticamente uma cópia de segurança de tudo como está agora.
+            confirmação, e guarda automaticamente uma cópia de segurança de tudo como está agora{isWebPlatform() ? ' (no navegador)' : ''}.
           </Typography>
           <Button variant="outlined" startIcon={<Restore />} onClick={handleChoose} disabled={busy}>
             Escolher arquivo de backup

@@ -9,10 +9,7 @@
  * - FINANCE_CLOUD_URL e FINANCE_CLOUD_KEY: outro projeto (ou o servidor falso dos testes);
  * - FINANCE_DISABLE_CLOUD=1: app sem sincronização.
  */
-const PROJECT = {
-  url: 'https://yzlnjqjeljrfzxfmvzno.supabase.co',
-  publishableKey: 'sb_publishable_qHOTHNounPFMV5pq1GS0wQ_1X5yp2_9'
-};
+const { CLOUD_PROJECT: PROJECT } = require('../core/cloudProject');
 
 /** @returns {{ url: string, publishableKey: string } | null} null = sem sincronização */
 function loadCloudConfig(env = process.env) {
