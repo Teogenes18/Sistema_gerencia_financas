@@ -74,6 +74,11 @@ const {
 } = require('./src/server/controllers');
 const { readBackupFile, suggestedBackupName, writeBackupFile } = require('./src/server/backupFile');
 const session = require('./src/server/session');
+const { createClient } = require('@supabase/supabase-js');
+const { createCloudSync } = require('./src/desktop/cloud');
+const { createCloudSessionStore } = require('./src/desktop/cloudSessionStore');
+const { loadCloudConfig } = require('./src/desktop/cloudConfig');
+const localStore = require('./src/server/store/sequelizeStore');
 
 let mainWindow;
 /**
@@ -134,18 +139,49 @@ function createWindow() {
 // Backup escolhido para restaurar, à espera da confirmação na tela.
 let pendingRestore = null;
 
+// Canais que alteram dados: depois deles, a sincronização roda sozinha em alguns segundos.
+const WRITE_CHANNELS = new Set([
+  'addCategory', 'renameCategory', 'deleteCategory',
+  'addBank', 'setBankStatus', 'updateBank', 'deleteBank',
+  'addTransaction', 'delete-transaction', 'updateTransactionStatus', 'updateTransaction',
+  'restoreBackup', 'importTransactions'
+]);
+
+/**
+ * Sincronização com a nuvem (src/desktop/cloud.js). O login da nuvem fica em
+ * data/nuvem, criptografado pelo cofre do sistema, e as chamadas à nuvem são feitas
+ * só aqui: as telas recebem apenas a situação e as mensagens.
+ */
+function createCloud() {
+  return createCloudSync({
+    createClient,
+    config: loadCloudConfig(),
+    store: localStore,
+    sessions: createCloudSessionStore({ dir: path.join(path.dirname(process.env.FINANCE_DB_STORAGE), 'nuvem'), protector: safeStorage }),
+    // Ao entrar na conta da nuvem num segundo computador, a conta local passa a usar o workspace de lá.
+    setWorkspace: (userId, workspaceId) => {
+      const current = session.getSession();
+      if (current && current.userId === userId) session.setSession({ userId, workspaceId });
+    }
+  });
+}
+let cloud = null;
+
 function registerIpcHandlers() {
   const current = () => session.requireSession();
+  cloud = createCloud();
 
   // Todo canal confere quem pediu: só as telas do app (e não outra página ou um iframe)
   // falam com o processo principal.
   const handle = (channel, listener) =>
-    ipcMain.handle(channel, (event, ...args) => {
+    ipcMain.handle(channel, async (event, ...args) => {
       if (!isTrustedSender(event, isTrustedUrl)) {
         console.warn(`Pedido de IPC recusado (${channel}) vindo de ${event.senderFrame ? event.senderFrame.url : 'origem desconhecida'}`);
         throw new Error('Pedido recusado: origem não confiável.');
       }
-      return listener(event, ...args);
+      const result = await listener(event, ...args);
+      if (WRITE_CHANNELS.has(channel) && session.getSession()) cloud.onLocalChange(session.getSession());
+      return result;
     });
 
   // Conta e sessão
@@ -161,12 +197,15 @@ function registerIpcHandlers() {
     }
     session.setSession({ userId: result.userId, workspaceId: result.workspaceId });
     pendingRestore = null;
+    // Se a conta estiver conectada à nuvem, sincroniza agora e a cada 5 minutos.
+    cloud.start(session.getSession());
     // O workspace fica só no processo principal; as telas não precisam dele.
     const { workspaceId, ...forRenderer } = result;
     return forRenderer;
   });
 
   handle('logoutUser', async () => {
+    cloud.stop();
     session.clearSession();
     pendingRestore = null;
     return { success: true };
@@ -311,6 +350,15 @@ function registerIpcHandlers() {
     }
   });
 
+  // Sincronização com a nuvem (a conta da nuvem é da conta local conectada)
+  handle('cloudStatus', async () => cloud.status(current()));
+  handle('cloudSignUp', async (event, credentials) => cloud.signUp(current(), credentials));
+  handle('cloudSignIn', async (event, credentials) => cloud.signIn(current(), credentials));
+  handle('cloudSignOut', async () => cloud.signOut(current()));
+  handle('cloudSyncNow', async () => cloud.syncNow(current()));
+  handle('cloudResendAll', async () => cloud.resendAll(current()));
+  handle('cloudChangePassword', async (event, passwords) => cloud.changePassword(current(), passwords));
+
   // Importação
   handle('validateImportFile', async (event, transactions) => {
     try {
@@ -386,6 +434,7 @@ dbReady
   });
 
 app.on('window-all-closed', () => {
+  if (cloud) cloud.stop();
   if (process.platform !== 'darwin') app.quit();
 });
 

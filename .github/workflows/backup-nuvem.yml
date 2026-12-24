@@ -1,0 +1,79 @@
+# Backup diário da nuvem (Supabase), grátis, criptografado.
+#
+# O plano grátis do Supabase não faz backup. Este workflow copia o banco todo dia,
+# criptografa a cópia com uma senha que só a equipe tem e a guarda por 30 dias nos
+# artefatos do GitHub. Como roda todo dia, também evita que o projeto grátis seja
+# pausado por falta de uso.
+#
+# Precisa de dois segredos (Settings → Secrets and variables → Actions), cadastrados
+# por quem administra o repositório (nunca no código nem em conversas):
+#   SUPABASE_DB_URL     endereço "Session pooler" do projeto, com a senha do banco
+#   BACKUP_PASSPHRASE   senha longa (20+ caracteres) para criptografar as cópias
+# Passo a passo e como restaurar: supabase/README.md#backup-diário
+name: Backup da nuvem
+
+on:
+  schedule:
+    - cron: '30 6 * * *' # todo dia às 06:30 UTC (03:30 em Brasília)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-nuvem
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Cópias do repositório (forks) não têm os segredos: não rodam.
+    if: github.repository == 'Teogenes18/Sistema_gerencia_financas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Conferir os segredos
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Faltam os segredos SUPABASE_DB_URL e/ou BACKUP_PASSPHRASE (veja supabase/README.md)."
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
+            echo "::error::A BACKUP_PASSPHRASE precisa ter ao menos 20 caracteres."
+            exit 1
+          fi
+
+      - name: Instalar o pg_dump 17 (a mesma versão do banco do Supabase)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Copiar e criptografar
+        run: |
+          set -euo pipefail
+          umask 077
+          PG_DUMP=/usr/lib/postgresql/17/bin/pg_dump
+          stamp="$(date -u +%Y-%m-%d)"
+          # Tabelas, regras de acesso e funções do app (schemas public e private).
+          "$PG_DUMP" "$SUPABASE_DB_URL" --format=custom --no-owner --no-privileges --schema=public --schema=private --file=app.dump
+          # As contas da nuvem (para os membros dos workspaces continuarem ligados às contas).
+          "$PG_DUMP" "$SUPABASE_DB_URL" --format=custom --no-owner --no-privileges --data-only --table=auth.users --file=contas.dump
+          tar -cf backup.tar app.dump contas.dump
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+            --output "financas-nuvem-$stamp.tar.gpg" backup.tar 3<<< "$BACKUP_PASSPHRASE"
+          # Nada sem criptografia fica para trás.
+          shred -u app.dump contas.dump backup.tar
+          ls -l financas-nuvem-*.tar.gpg
+
+      - name: Guardar a cópia criptografada (30 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: financas-nuvem-${{ github.run_id }}
+          path: financas-nuvem-*.tar.gpg
+          retention-days: 30
+          if-no-files-found: error

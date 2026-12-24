@@ -27,7 +27,7 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    ```bash
    npm test
    ```
-   O resultado esperado é **687 testes aprovados** (veja [Testes](#-testes)).
+   O resultado esperado é **723 testes aprovados** (veja [Testes](#-testes)).
 
    Use sempre `npm test` (ou `npm run test:watch`), e **não** `npx vitest`. No Windows, chamar o Vitest direto a partir de um terminal em `d:\...` (letra do disco minúscula, como pode acontecer no terminal do VS Code) faz todos os testes falharem com `Vitest failed to find the runner`. O `npm test` já corrige isso.
 
@@ -169,6 +169,16 @@ Mudanças recentes exigem alguns passos de quem já tinha o projeto instalado:
    - O motor ([`src/core/sync/engine.js`](./src/core/sync/engine.js)) envia as pendências, recebe o que mudou e tem o "reenviar tudo para a nuvem" (`resendAll`). A conversão de campos entre o aparelho e a nuvem fica em [`src/core/sync/fields.js`](./src/core/sync/fields.js). Como funciona e o que acontece em cada conflito: [`supabase/README.md`](./supabase/README.md#como-o-aparelho-sincroniza).
    - O armazenamento ganhou `sync.applyRemote` (grava o que veio da nuvem sem passar por cima de alteração local não enviada) e `sync.markAllForResend`, descritos em [`STORE.md`](./src/core/rules/STORE.md).
    - Os testes simulam vários aparelhos com um armazenamento em memória ([`tests/helpers/memoryStore.js`](./tests/helpers/memoryStore.js)), que passa pelo mesmo teste de contrato do SQLite. Há também um teste com o SQLite de verdade e um **teste de convergência** com operações aleatórias (`tests/sync/`).
+24. **Sincronização entre computadores** (etapa 2.5). Na tela inicial, o botão **Sincronização** conecta a conta deste computador a uma conta grátis na nuvem (e-mail e senha). Num segundo computador, entre na mesma conta da nuvem: os dados dos dois se juntam, e depois o app sincroniza sozinho. Veja o [Manual de Uso](./usage.md). **Nada novo para instalar** além do `npm install`.
+
+   **Para quem desenvolve:**
+   - O desktop fala com o Supabase pelo processo principal ([`src/desktop/cloud.js`](./src/desktop/cloud.js)), com `@supabase/supabase-js`. As telas nunca recebem os tokens: o login da nuvem fica em `data/nuvem/<conta>.bin`, criptografado pelo `safeStorage` ([`cloudSessionStore.js`](./src/desktop/cloudSessionStore.js)).
+   - A URL e a chave **publishable** do projeto ficam em [`src/desktop/cloudConfig.js`](./src/desktop/cloudConfig.js). São públicas por definição: quem protege os dados é o Row Level Security. **Nunca** coloque no código a chave `sb_secret_`, a senha do banco ou o endereço de conexão (um teste reprova).
+   - Variáveis para testes e desenvolvimento: `FINANCE_CLOUD_URL` e `FINANCE_CLOUD_KEY` (outro projeto) e `FINANCE_DISABLE_CLOUD=1` (sem nuvem).
+   - Login por e-mail e senha **sem e-mail de confirmação**: o envio de e-mails grátis do Supabase só funciona para a equipe do projeto. As proteções e o atendimento de contas indevidas estão em [`supabase/README.md`](./supabase/README.md#contas-da-nuvem-sem-e-mail).
+   - Ao entrar num segundo computador, `store.workspaces.adopt` passa os dados daqui para o workspace que já está na nuvem.
+   - Os testes usam um **Supabase falso** ([`tests/helpers/fakeSupabase.js`](./tests/helpers/fakeSupabase.js)) com a biblioteca oficial. O teste de interface tem o cenário **nuvem**, com dois computadores, e nenhum teste fala com a nuvem de verdade.
+   - **Backup diário da nuvem**, grátis: [`.github/workflows/backup-nuvem.yml`](./.github/workflows/backup-nuvem.yml), criptografado com AES-256. Configuração e restauração em [`supabase/README.md`](./supabase/README.md#backup-diário).
 
 ---
 
@@ -196,6 +206,7 @@ O sistema foi construído com uma arquitetura moderna baseada em tecnologias web
 - **Electron** – Empacotamento da aplicação como software desktop
 - **Sequelize** – ORM para manipulação do banco de dados
 - **SQLite com criptografia** ([better-sqlite3-multiple-ciphers](https://github.com/m4heshd/better-sqlite3-multiple-ciphers)) – Banco de dados local, criptografado
+- **Supabase** (PostgreSQL, login e API) – Nuvem da sincronização entre computadores
 
 ### 🎨 Frontend
 - **React** – Construção da interface
@@ -238,11 +249,11 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 
 ### Teste de interface (`npm run test:e2e`)
 
-O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Confere as proteções do Electron (janelas novas e navegação externa bloqueadas, CSP contra código injetado, permissões negadas, sem DevTools no app compilado, uma instância só). Confere que o banco antigo foi criptografado na primeira abertura (com as cópias de segurança), que o banco novo já nasce criptografado e que, sem a chave, o arquivo não abre. Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Confere o login pelo teclado, as cores do gráfico de pizza e as datas do PDF dos gráficos. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo". Em cada tela capturada, roda a auditoria de acessibilidade do **axe-core** (o relatório fica em `tests/e2e/output/acessibilidade.json`).
+O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](https://playwright.dev) para abrir o aplicativo Electron e usá-lo como uma pessoa: faz login, cria, edita, marca como pendente e exclui transações, filtra o extrato por banco e por categoria, confere os saldos em "Meus Bancos", abre os três gráficos e importa um CSV com conciliação. Confere também o isolamento: uma segunda pessoa não vê os dados da primeira, nem pedindo-os pela API das telas, não consegue editar nem excluir uma transação dela sabendo o ID, e após o "Sair" o processo principal recusa responder. Depois, cadastra um usuário e um banco a partir de um banco de dados vazio. Cria, renomeia e exclui uma categoria própria (movendo a transação dela), busca e filtra por período no extrato, edita um banco e exclui outro (movendo as transações). Confere as proteções do Electron (janelas novas e navegação externa bloqueadas, CSP contra código injetado, permissões negadas, sem DevTools no app compilado, uma instância só). Confere que o banco antigo foi criptografado na primeira abertura (com as cópias de segurança), que o banco novo já nasce criptografado e que, sem a chave, o arquivo não abre. Faz um backup, muda os dados e restaura, conferindo que tudo volta como estava (e que um arquivo inválido é recusado). Exporta o extrato em PDF e CSV e confere os arquivos baixados: período, todas as transações em várias páginas, aspas e fórmulas. Reimporta o CSV exportado (nada é duplicado) e importa um CSV no formato dos bancos, salvo como o Excel salva. Confere o login pelo teclado, as cores do gráfico de pizza e as datas do PDF dos gráficos. No cenário **nuvem** ([`tests/e2e/cloud-scenario.js`](./tests/e2e/cloud-scenario.js)), dois computadores sincronizam por um Supabase falso: criar a conta da nuvem (senha fraca recusada), o login guardado criptografado, a tela numa janela estreita, entrar no segundo computador juntando os dados, sincronizar, trocar a senha, desconectar e, ao reabrir o primeiro, receber sozinho o que o segundo lançou. Por fim, abre as telas sem o Electron, como num navegador, e confere que aparece a tela "Abra pelo aplicativo". Em cada tela capturada, roda a auditoria de acessibilidade do **axe-core** (o relatório fica em `tests/e2e/output/acessibilidade.json`).
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`129 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`148 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste do app empacotado (`npm run test:pacote`)

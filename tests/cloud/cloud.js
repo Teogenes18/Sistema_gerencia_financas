@@ -1,12 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 
 /**
  * Uma "nuvem" para os testes: PostgreSQL embutido (PGlite), com o que o Supabase
  * já traz pronto (supabase-stub.sql) e as migrações de supabase/migrations, na ordem.
+ * Funciona no Vitest e no Node puro (o teste de interface também a usa).
  */
-const ROOT = path.resolve(__dirname, '../..');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../..');
 const MIGRATIONS_DIR = path.join(ROOT, 'supabase/migrations');
 
 export const migrationFiles = () =>
@@ -14,7 +17,7 @@ export const migrationFiles = () =>
 
 export async function createCloud() {
   const db = await PGlite.create();
-  await db.exec(fs.readFileSync(path.join(__dirname, 'supabase-stub.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(HERE, 'supabase-stub.sql'), 'utf8'));
   for (const file of migrationFiles()) await db.exec(fs.readFileSync(file, 'utf8'));
 
   let n = 0;

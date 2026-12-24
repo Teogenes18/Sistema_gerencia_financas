@@ -515,6 +515,56 @@ export function describeStoreContract(name, { store: getStore, setup, reset }) {
       });
     });
 
+    describe('workspaces: get e adopt (aparelho que passa a usar o workspace da nuvem)', () => {
+      it('get devolve o nome do workspace, ou null', async () => {
+        expect(await store.workspaces.get(ana.workspaceId)).toEqual({ id: ana.workspaceId, name: 'Pessoal' });
+        expect(await store.workspaces.get(id())).toBeNull();
+      });
+
+      it('adopt leva todos os dados e o membro para o novo ID, e tudo fica pendente', async () => {
+        const pets = await store.categories.insert({ id: id(), name: 'Pets', workspaceId: ana.workspaceId });
+        const bank = await store.banks.insert(bankRow(ana));
+        const tx = await store.transactions.insert(txRow(ana, pets.id, { bankId: bank.id }));
+        const removed = await store.transactions.insert(txRow(ana, defaultCategory.id));
+        await store.transactions.remove(ana.workspaceId, removed.id);
+        for (const [table, rows] of Object.entries(await store.sync.listPending(ana.workspaceId))) {
+          for (const row of rows) await store.sync.markSynced(ana.workspaceId, table, row.id, { localRevision: row.localRevision, version: 1 });
+        }
+
+        const cloudId = id();
+        await store.workspaces.adopt(ana.workspaceId, cloudId);
+
+        expect(await store.workspaces.get(ana.workspaceId)).toBeNull();
+        expect(await store.workspaces.get(cloudId)).toEqual({ id: cloudId, name: 'Pessoal' });
+        expect(await store.users.findPersonalWorkspaceId(ana.userId)).toBe(cloudId);
+        expect(await store.workspaces.counts(cloudId)).toEqual({ categories: 1, banks: 1, transactions: 1 });
+        expect(await store.workspaces.counts(ana.workspaceId)).toEqual({ categories: 0, banks: 0, transactions: 0 });
+        expect((await store.transactions.list(cloudId))[0]).toMatchObject({ id: tx.id, bankId: bank.id, categoryId: pets.id });
+
+        const pending = await store.sync.listPending(cloudId);
+        expect(pending.categories.map((c) => c.id)).toEqual([pets.id]);
+        expect(pending.banks.map((b) => b.id)).toEqual([bank.id]);
+        expect(pending.transactions.map((t) => t.id).sort()).toEqual([tx.id, removed.id].sort());
+        // As categorias padrão não mudam de dono.
+        expect((await store.categories.listDefaults()).every((c) => c.workspaceId === null)).toBe(true);
+        // O outro workspace não é tocado.
+        expect(await store.users.findPersonalWorkspaceId(bruno.userId)).toBe(bruno.workspaceId);
+      });
+
+      it('adopt recusa um ID que já é de outro workspace deste aparelho, sem mexer em nada', async () => {
+        const bank = await store.banks.insert(bankRow(ana));
+        await expect(store.workspaces.adopt(ana.workspaceId, bruno.workspaceId)).rejects.toMatchObject({ code: 'WORKSPACE_IN_USE' });
+        expect(await store.banks.find(ana.workspaceId, bank.id)).not.toBeNull();
+        expect(await store.users.findPersonalWorkspaceId(ana.userId)).toBe(ana.workspaceId);
+      });
+
+      it('adopt para o mesmo ID não faz nada', async () => {
+        await store.banks.insert(bankRow(ana));
+        await store.workspaces.adopt(ana.workspaceId, ana.workspaceId);
+        expect(await store.workspaces.counts(ana.workspaceId)).toMatchObject({ banks: 1 });
+      });
+    });
+
     it('schemaName devolve a versão do esquema', () => {
       expect(typeof store.schemaName()).toBe('string');
       expect(store.schemaName()).not.toBe('');

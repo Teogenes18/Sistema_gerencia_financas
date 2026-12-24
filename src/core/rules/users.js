@@ -2,6 +2,13 @@ const { newId } = require('../ids');
 
 const emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+/** E-mail no formato nome@dominio.algo. */
+const isValidEmail = (email) => emailRegex.test(email);
+
+/** Senha com ao menos 8 caracteres, letras e números (a mesma regra vale na nuvem). */
+const isStrongPassword = (senha) =>
+  typeof senha === 'string' && senha.length >= 8 && /[A-Za-z]/.test(senha) && /[0-9]/.test(senha);
+
 /** E-mails são comparados e gravados sem espaços e em minúsculas. */
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
@@ -40,11 +47,11 @@ function createUserRules(store, { passwords }) {
       return { success: false, message: 'Este e-mail já está cadastrado.' };
     }
 
-    if (!emailRegex.test(email)) {
+    if (!isValidEmail(email)) {
       return { success: false, message: 'E-mail inválido.' };
     }
 
-    if (senha.length < 8 || !/[A-Za-z]/.test(senha) || !/[0-9]/.test(senha)) {
+    if (!isStrongPassword(senha)) {
       return { success: false, message: 'A senha deve ter ao menos 8 caracteres, com letras e números.' };
     }
 
@@ -102,4 +109,4 @@ function createUserRules(store, { passwords }) {
   return { normalizeEmail, registerUser, loginUser, checkUserExists };
 }
 
-module.exports = { createUserRules, normalizeEmail };
+module.exports = { createUserRules, normalizeEmail, isValidEmail, isStrongPassword };

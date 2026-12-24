@@ -1,0 +1,295 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Container,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Paper,
+  Stack,
+  TextField,
+  Typography
+} from '@mui/material';
+import { ArrowBack, CloudSync, CloudUpload, Key, Logout, Sync as SyncIcon } from '@mui/icons-material';
+import { cloudService } from '../services/CloudService';
+
+const STATUS_REFRESH_MS = 3000;
+
+const formatDateTime = (iso) => {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return `${date.toLocaleDateString('pt-BR')} às ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+};
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Sincronização com a nuvem: conectar a conta deste computador a uma conta da nuvem
+ * (e-mail e senha), ver a situação, sincronizar, trocar a senha, reenviar tudo e
+ * desconectar. Quem fala com a nuvem é o processo principal (src/desktop/cloud.js).
+ */
+export default function Sync() {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  const [dialog, setDialog] = useState(null); // 'password' | 'resend' | 'signout'
+  const [passwords, setPasswords] = useState({ atual: '', nova: '', confirmar: '' });
+
+  const refresh = useCallback(async () => {
+    try {
+      setStatus(await cloudService.status());
+    } catch (error) {
+      console.error(error);
+      setStatus({ available: false, connected: false });
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, STATUS_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  /** Roda uma ação da nuvem, mostra a mensagem e atualiza a situação. */
+  const run = async (action, fallback) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await action();
+      setMessage({ severity: result.success ? 'success' : 'error', text: result.message });
+      return result;
+    } catch (error) {
+      console.error(error);
+      setMessage({ severity: 'error', text: fallback });
+      return { success: false };
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  };
+
+  const connect = async (create) => {
+    const result = await run(
+      () => (create ? cloudService.signUp(email, senha) : cloudService.signIn(email, senha)),
+      'Não foi possível conectar à nuvem.'
+    );
+    if (result.success) setSenha('');
+  };
+
+  const changePassword = async () => {
+    if (passwords.nova !== passwords.confirmar) {
+      setMessage({ severity: 'error', text: 'A confirmação não é igual à nova senha.' });
+      return;
+    }
+    const result = await run(() => cloudService.changePassword(passwords.atual, passwords.nova), 'Não foi possível trocar a senha.');
+    if (result.success) {
+      setDialog(null);
+      setPasswords({ atual: '', nova: '', confirmar: '' });
+    }
+  };
+
+  const confirmDialog = async (action, fallback) => {
+    setDialog(null);
+    await run(action, fallback);
+  };
+
+  return (
+    <Container maxWidth="md" sx={{ py: { xs: 2, sm: 4 }, px: { xs: 2, sm: 3 } }}>
+      <Box mb={4}>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <CloudSync color="primary" fontSize="large" />
+          <Typography variant="h4" component="h1" fontWeight={600} sx={{ fontSize: { xs: '1.75rem', sm: '2.125rem' } }}>
+            Sincronização
+          </Typography>
+        </Stack>
+        <Typography variant="body1" color="text.secondary">
+          Use os mesmos dados em outros computadores. Eles continuam guardados neste computador e funcionam sem internet.
+        </Typography>
+      </Box>
+
+      {message && (
+        <Alert severity={message.severity} sx={{ mb: 3 }} onClose={() => setMessage(null)}>
+          {message.text}
+        </Alert>
+      )}
+
+      {!status && (
+        <Box display="flex" justifyContent="center" py={4}>
+          <CircularProgress aria-label="Carregando a situação da sincronização" />
+        </Box>
+      )}
+
+      {status && !status.available && (
+        <Alert severity="info">A sincronização não está disponível nesta versão do app.</Alert>
+      )}
+
+      {status && status.available && !status.connected && (
+        <Paper elevation={2} sx={{ p: { xs: 2, sm: 3 } }}>
+          <Typography variant="h6" component="h2" gutterBottom>
+            Conectar à nuvem
+          </Typography>
+          <Typography variant="body2" color="text.secondary" paragraph>
+            Crie uma conta na nuvem (grátis) ou entre com a que você já criou em outro computador. Ao entrar num segundo
+            computador, os dados dos dois se juntam. Os dados viajam por conexão segura e só a sua conta tem acesso a eles.
+          </Typography>
+          <Box
+            component="form"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              connect(false);
+            }}
+          >
+            <Stack spacing={2}>
+              <TextField label="E-mail da nuvem" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} fullWidth />
+              <TextField
+                label="Senha da nuvem"
+                type="password"
+                autoComplete="current-password"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                helperText="Ao criar a conta: ao menos 8 caracteres, com letras e números."
+                fullWidth
+              />
+              <Alert severity="warning">
+                Guarde bem esta senha. A nuvem não envia e-mails, então não existe "esqueci a senha". Se esquecer, crie
+                outra conta e use "Reenviar tudo para a nuvem": nada se perde, porque os dados estão neste computador.
+              </Alert>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <Button type="submit" variant="contained" startIcon={<CloudSync />} disabled={busy}>
+                  Entrar
+                </Button>
+                <Button variant="outlined" startIcon={<CloudUpload />} onClick={() => connect(true)} disabled={busy}>
+                  Criar conta na nuvem
+                </Button>
+              </Stack>
+            </Stack>
+          </Box>
+        </Paper>
+      )}
+
+      {status && status.available && status.connected && (
+        <Stack spacing={3}>
+          <Paper elevation={2} sx={{ p: { xs: 2, sm: 3 } }}>
+            <Typography variant="h6" component="h2" gutterBottom>
+              Conectado
+            </Typography>
+            <Typography variant="body1" sx={{ wordBreak: 'break-word' }}>
+              Conta da nuvem: <strong>{status.email}</strong>
+            </Typography>
+            <Box role="status" aria-live="polite" my={2}>
+              {status.syncing ? (
+                <Typography variant="body2">Sincronizando…</Typography>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  {formatDateTime(status.lastSyncAt)
+                    ? `Última sincronização: ${formatDateTime(status.lastSyncAt)}.`
+                    : 'Ainda não sincronizou desde que o app foi aberto.'}{' '}
+                  {status.pending ? `${plural(status.pending, 'alteração aguarda', 'alterações aguardam')} envio.` : 'Tudo enviado.'}
+                </Typography>
+              )}
+              {status.lastError && (
+                <Alert severity="warning" sx={{ mt: 1 }}>
+                  {status.lastError}
+                </Alert>
+              )}
+              {status.failed > 0 && (
+                <Alert severity="warning" sx={{ mt: 1 }}>
+                  {plural(status.failed, 'alteração foi recusada', 'alterações foram recusadas')} pela nuvem e continua(m) só neste
+                  computador. Se o problema continuar, fale com a equipe do app.
+                </Alert>
+              )}
+            </Box>
+            <Button variant="contained" startIcon={<SyncIcon />} onClick={() => run(() => cloudService.syncNow(), 'Erro ao sincronizar.')} disabled={busy}>
+              Sincronizar agora
+            </Button>
+            <Typography variant="body2" color="text.secondary" mt={2}>
+              O app sincroniza sozinho ao abrir, alguns segundos depois de cada alteração e a cada 5 minutos.
+            </Typography>
+          </Paper>
+
+          <Paper elevation={2} sx={{ p: { xs: 2, sm: 3 } }}>
+            <Typography variant="h6" component="h2" gutterBottom>
+              Conta da nuvem
+            </Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} flexWrap="wrap" useFlexGap>
+              <Button variant="outlined" startIcon={<Key />} onClick={() => setDialog('password')} disabled={busy}>
+                Trocar senha da nuvem
+              </Button>
+              <Button variant="outlined" startIcon={<CloudUpload />} onClick={() => setDialog('resend')} disabled={busy}>
+                Reenviar tudo para a nuvem
+              </Button>
+              <Button variant="outlined" color="error" startIcon={<Logout />} onClick={() => setDialog('signout')} disabled={busy}>
+                Desconectar
+              </Button>
+            </Stack>
+          </Paper>
+        </Stack>
+      )}
+
+      <Box mt={3}>
+        <Button variant="text" startIcon={<ArrowBack />} onClick={() => navigate('/home')}>
+          Voltar para o Dashboard
+        </Button>
+      </Box>
+
+      <Dialog open={dialog === 'password'} onClose={() => setDialog(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Trocar senha da nuvem</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={1}>
+            <TextField label="Senha atual" type="password" autoComplete="current-password" value={passwords.atual} onChange={(e) => setPasswords({ ...passwords, atual: e.target.value })} fullWidth />
+            <TextField label="Nova senha" type="password" autoComplete="new-password" helperText="Ao menos 8 caracteres, com letras e números." value={passwords.nova} onChange={(e) => setPasswords({ ...passwords, nova: e.target.value })} fullWidth />
+            <TextField label="Confirme a nova senha" type="password" autoComplete="new-password" value={passwords.confirmar} onChange={(e) => setPasswords({ ...passwords, confirmar: e.target.value })} fullWidth />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDialog(null)}>Cancelar</Button>
+          <Button variant="contained" onClick={changePassword} disabled={busy}>
+            Trocar senha
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={dialog === 'resend'} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Reenviar tudo para a nuvem?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Manda de novo todos os dados deste computador e recebe tudo o que está na nuvem. Use se a nuvem tiver perdido
+            dados ou se você criou outra conta. Nada é apagado, e nada fica duplicado.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDialog(null)}>Cancelar</Button>
+          <Button variant="contained" onClick={() => confirmDialog(() => cloudService.resendAll(), 'Erro ao reenviar.')}>
+            Reenviar tudo
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={dialog === 'signout'} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Desconectar da nuvem?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Os dados continuam neste computador, e a sincronização para até você entrar de novo. Para entrar de novo, use
+            o mesmo e-mail e a mesma senha da nuvem.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDialog(null)}>Cancelar</Button>
+          <Button variant="contained" color="error" onClick={() => confirmDialog(() => cloudService.signOut(), 'Erro ao desconectar.')}>
+            Desconectar
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Container>
+  );
+}

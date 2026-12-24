@@ -18,6 +18,10 @@ export class PlatformAdapter {
   createBackupRepository() {
     throw new Error('createBackupRepository must be implemented by the platform adapter.');
   }
+
+  createCloudRepository() {
+    throw new Error('createCloudRepository must be implemented by the platform adapter.');
+  }
 }
 
 export default PlatformAdapter;

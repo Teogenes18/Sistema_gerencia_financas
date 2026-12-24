@@ -219,6 +219,27 @@ export function createMemoryStore({ clock = () => new Date() } = {}) {
   };
 
   const workspaces = {
+    async get(workspaceId) {
+      const workspace = db.workspaces.get(workspaceId);
+      return workspace ? { id: workspace.id, name: workspace.name } : null;
+    },
+    async adopt(fromId, toId) {
+      if (fromId === toId) return;
+      atomic(() => {
+        if (db.workspaces.has(toId)) {
+          throw Object.assign(new Error('Este workspace já está em uso por outra conta deste aparelho.'), { code: 'WORKSPACE_IN_USE' });
+        }
+        const from = db.workspaces.get(fromId);
+        if (!from) throw new Error('Workspace não encontrado.');
+        db.workspaces.set(toId, { ...from, id: toId });
+        for (const table of ['categories', 'banks', 'transactions']) {
+          for (const row of [...db[table].values()]) if (row.workspaceId === fromId) touch(table, row, { workspaceId: toId });
+        }
+        for (const member of db.members) if (member.workspaceId === fromId) member.workspaceId = toId;
+        db.workspaces.delete(fromId);
+        db.cursors.delete(fromId);
+      });
+    },
     async counts(workspaceId) {
       return {
         categories: (await categories.listOwn(workspaceId)).length,

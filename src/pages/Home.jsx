@@ -16,7 +16,8 @@ import {
   Category as CategoryIcon,
   Search,
   Close,
-  Backup as BackupIcon
+  Backup as BackupIcon,
+  CloudSync
 } from '@mui/icons-material';
 import {
   Avatar,
@@ -375,6 +376,9 @@ export default function Home() {
             </Box>
           </Stack>
           <Stack direction="row" spacing={1}>
+            <Button variant="outlined" startIcon={<CloudSync />} onClick={() => navigate('/sincronizacao')}>
+              Sincronização
+            </Button>
             <Button variant="outlined" startIcon={<BackupIcon />} onClick={() => navigate('/backup')}>
               Backup
             </Button>

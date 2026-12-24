@@ -28,5 +28,13 @@ contextBridge.exposeInMainWorld('api', {
   restoreBackup: (token) => ipcRenderer.invoke('restoreBackup', token),
   validateImportFile: (transactions) => ipcRenderer.invoke('validateImportFile', transactions),
   checkImportDuplicates: (transactions, bankId) => ipcRenderer.invoke('checkImportDuplicates', { transactions, bankId }),
-  importTransactions: (transactions, bankId, options) => ipcRenderer.invoke('importTransactions', { transactions, bankId, options })
+  importTransactions: (transactions, bankId, options) => ipcRenderer.invoke('importTransactions', { transactions, bankId, options }),
+  // Nuvem: os tokens de login ficam no processo principal; aqui só passam e-mail e senhas digitados.
+  cloudStatus: () => ipcRenderer.invoke('cloudStatus'),
+  cloudSignUp: (credentials) => ipcRenderer.invoke('cloudSignUp', credentials),
+  cloudSignIn: (credentials) => ipcRenderer.invoke('cloudSignIn', credentials),
+  cloudSignOut: () => ipcRenderer.invoke('cloudSignOut'),
+  cloudSyncNow: () => ipcRenderer.invoke('cloudSyncNow'),
+  cloudResendAll: () => ipcRenderer.invoke('cloudResendAll'),
+  cloudChangePassword: (passwords) => ipcRenderer.invoke('cloudChangePassword', passwords)
 });
