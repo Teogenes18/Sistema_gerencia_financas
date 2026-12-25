@@ -16,7 +16,7 @@
     "dist": "npm run build && npx --yes electron-builder@26.18.1 --win --publish never",
     "release": "npm run build && npx --yes electron-builder@26.18.1 --win --publish always",
     "test:pacote": "npm run dist && node tests/e2e/pacote.e2e.js",
-    "build:site": "node -e \"require('fs').rmSync('dist-pages', { recursive: true, force: true })\" && node scripts/site-release.mjs && parcel build .site-build/index.html --target site --no-source-maps && node scripts/csp.mjs dist-pages/index.html --site",
+    "build:site": "node -e \"require('fs').rmSync('dist-pages', { recursive: true, force: true })\" && node scripts/site-build.mjs && parcel build .site-build/index.html .site-build/privacidade.html .site-build/termos.html --target site --no-source-maps && node scripts/csp.mjs dist-pages/index.html dist-pages/privacidade.html dist-pages/termos.html --site",
     "build:pages": "npm run build:site && npm run build:web && node scripts/pages.mjs"
   },
   "targets": {

@@ -1,16 +1,13 @@
-// Prepara o site oficial para o build (npm run build:site): copia site/ para .site-build/ e
-// coloca na seção "Comece agora" os downloads da última versão publicada no GitHub (o
-// Release mais recente que não é de teste), com o tamanho e o SHA-256 de cada arquivo.
-// Sem versão publicada (ou sem internet), a seção mostra "Em breve".
-//
-// O site não tem scripts (a CSP proíbe): os dados entram no HTML aqui, na hora do build.
-// O workflow "Publicar uma versão" gera o site de novo depois de cada versão.
+// Os downloads do site oficial: a seção "Comece agora" com a última versão publicada no
+// GitHub (o Release mais recente que não é de teste), com o tamanho e o SHA-256 de cada
+// arquivo. Sem versão publicada, a seção mostra "Em breve". Quem monta o site com isto é o
+// scripts/site-build.mjs, no npm run build:site. O workflow "Publicar uma versão" gera o
+// site de novo depois de cada versão.
 //
 // Variáveis:
 // - GITHUB_TOKEN ou GH_TOKEN: evita o limite de consultas da API do GitHub (no workflow);
 // - SITE_RELEASE_FILE: um arquivo JSON com { release, sums } no lugar da consulta (testes).
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 export const REPO = 'Teogenes18/Sistema_gerencia_financas';
 export const WINDOWS_FILE = 'Gerenciador-de-Financas-Windows.exe';
@@ -82,7 +79,7 @@ export function renderDownloads(release, sums) {
               <a class="botao" href="${escape(windows.browser_download_url)}" aria-label="Baixar para Windows, ${megabytes(windows.size)}">Baixar (${megabytes(windows.size)})</a>
               <details class="ajuda">
                 <summary>O Windows mostrou um aviso azul?</summary>
-                <p>É o <strong>SmartScreen</strong>, que avisa sobre todo programa novo que ainda não tem uma assinatura digital paga. O app é seguro e tem o código aberto. Para instalar:</p>
+                <p>É o <strong>SmartScreen</strong>, que avisa sobre todo programa novo que ainda não tem uma assinatura digital paga. O app é seguro, e o código dele é público. Para instalar:</p>
                 <div class="aviso-ilustracao" role="img" aria-label="Ilustração do aviso do Windows: o título diz que o Windows protegeu o computador, com o link Mais informações e, depois, o botão Executar assim mesmo.">
                   <span class="aviso-ilustracao__titulo">O Windows protegeu o computador</span>
                   <span class="aviso-ilustracao__link">Mais informações</span>
@@ -129,7 +126,7 @@ export function injectDownloads(html, section) {
 }
 
 /** A última versão publicada (sem as de teste), ou null. */
-async function fetchLatest() {
+export async function fetchLatest() {
   if (process.env.SITE_RELEASE_FILE) return JSON.parse(readFileSync(process.env.SITE_RELEASE_FILE, 'utf8'));
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const headers = { accept: 'application/vnd.github+json', 'user-agent': 'gerenciador-financas-site' };
@@ -141,29 +138,4 @@ async function fetchLatest() {
   const sumsAsset = release.assets.find((a) => a.name === SUMS_FILE);
   const sums = sumsAsset ? await (await fetch(sumsAsset.browser_download_url)).text() : '';
   return { release, sums };
-}
-
-const isCli = process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname.replace(/^\/([a-zA-Z]:)/, '$1'));
-if (isCli) {
-  const out = resolve('.site-build');
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out, { recursive: true });
-  cpSync(resolve('site'), out, { recursive: true });
-  let section = renderComingSoon();
-  let message = 'nenhuma versão publicada: downloads "Em breve".';
-  try {
-    const latest = await fetchLatest();
-    if (latest) {
-      section = renderDownloads(latest.release, parseSums(latest.sums));
-      message = `downloads da versão ${latest.release.tag_name}.`;
-    }
-  } catch (error) {
-    // Sem internet ou com a API fora do ar, o build continua, com "Em breve".
-    message = `não foi possível consultar as versões (${error.message}): downloads "Em breve".`;
-    if (process.env.CI) throw error; // no GitHub, melhor falhar do que publicar o site sem os downloads
-  }
-  const file = resolve(out, 'index.html');
-  writeFileSync(file, injectDownloads(readFileSync(file, 'utf8'), section));
-  if (!existsSync(file)) throw new Error('index.html não foi gerado');
-  console.log(`Site preparado em .site-build/: ${message}`);
 }

@@ -135,7 +135,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **858 testes aprovados**.
+O resultado esperado é **874 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -151,7 +151,7 @@ npm run test:watch
 npm run test:e2e
 ```
 
-Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`206 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`208 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
 
 ## 6.5 Gerar o Instalador
 
@@ -174,7 +174,7 @@ A versão web usa a conta da nuvem (veja o [Manual de Uso](./usage.md), seção 
 
 ## 6.7 Site Oficial
 
-O site fica em [`site/`](./site): só HTML e CSS, sem scripts, com as cores do app.
+O site fica em [`site/`](./site): só HTML e CSS, sem scripts, com as cores do app. São três páginas: a inicial, a de privacidade e a de termos. A Equipe e o contato vêm de `site/equipe.json` e `site/projeto.json`.
 
 ```bash
 npm run build:site    # gera o site em dist-pages/

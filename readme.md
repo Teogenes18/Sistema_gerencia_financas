@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Privacidade e termos de uso** no site, e a seção Equipe (só com autorização, pelo formulário das Issues) (item 35).
 - **Versões publicadas pelo GitHub**: uma tag `vX.Y.Z` gera o instalador do Windows e o APK e publica o Release. O site mostra os downloads (item 34).
 - **Site oficial** na raiz do GitHub Pages. O app web mudou para `.../app/` (item 33).
 - **Logo nova**: o F de Finanças com a moeda de R$ 1. Os ícones saem de `assets/logo.svg` (item 31).
@@ -98,7 +99,7 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 | `npm run dev-web` | Versão web com recarga automática, em http://localhost:1235 |
 | `npm run test:pacote` | Gera o instalador e testa o app empacotado, sem instalar |
 
-O resultado esperado do `npm test` é **858 testes aprovados**.
+O resultado esperado do `npm test` é **874 testes aprovados**.
 
 **Sobre as "falhas esperadas":** um bug conhecido pode ser documentado como um teste marcado com `it.fails`. Ele falha de propósito e aparece como *expected fail* no resultado, o que é normal. Quando o bug for corrigido, o teste vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste. Hoje não há nenhum: todos os bugs registrados assim na auditoria já foram corrigidos.
 
@@ -110,7 +111,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`206 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`208 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste no Android (só no GitHub)

@@ -9,7 +9,7 @@
 // recebe a CSP: o recarregamento automático do Parcel precisa de liberdades que
 // o app compilado não deve ter.
 //
-// Uso: node scripts/csp.mjs [caminho do index.html] [--web | --site]   (roda sozinho no npm run build e build:web)
+// Uso: node scripts/csp.mjs [um ou mais arquivos .html] [--web | --site]   (roda sozinho no npm run build e build:web)
 //
 // --web: versão web (dist-web). Além do próprio site, as telas só podem se conectar ao
 // projeto do Supabase (src/core/cloudProject.js). O desktop não se conecta a nada:
@@ -69,15 +69,17 @@ export function applyCsp(html, options = {}) {
 const isCli = process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname.replace(/^\/([a-zA-Z]:)/, '$1'));
 if (isCli) {
   const args = process.argv.slice(2);
-  const file = resolve(args.find((a) => !a.startsWith('--')) || 'dist/index.html');
+  const files = args.filter((a) => !a.startsWith('--'));
   const connect = [];
   if (args.includes('--web')) {
     const { CLOUD_PROJECT } = createRequire(import.meta.url)('../src/core/cloudProject.js');
     connect.push(new URL(CLOUD_PROJECT.url).origin);
   }
   const site = args.includes('--site');
-  const { html, hashes } = applyCsp(readFileSync(file, 'utf8'), { connect, site });
-  if (site && hashes.length) throw new Error('O site oficial não deve ter scripts embutidos.');
-  writeFileSync(file, html);
-  console.log(`CSP gravada em ${file} (${hashes.length} script(s) embutido(s) permitido(s) por hash).`);
+  for (const file of (files.length ? files : ['dist/index.html']).map((f) => resolve(f))) {
+    const { html, hashes } = applyCsp(readFileSync(file, 'utf8'), { connect, site });
+    if (site && hashes.length) throw new Error('O site oficial não deve ter scripts embutidos.');
+    writeFileSync(file, html);
+    console.log(`CSP gravada em ${file} (${hashes.length} script(s) embutido(s) permitido(s) por hash).`);
+  }
 }

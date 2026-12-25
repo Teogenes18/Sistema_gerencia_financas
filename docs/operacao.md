@@ -120,6 +120,52 @@ O certificado do APK assinado tem a impressão digital SHA-256
 | "Troquei de computador e os dados não abrem" | A chave do banco fica presa à conta do Windows. Se a pessoa usava a sincronização, basta entrar na conta da nuvem no computador novo. Se não usava, só um backup feito pela tela "Backup" recupera os dados ([solução de problemas](../install.md#os-dados-não-abrem-não-foi-possível-abrir-os-dados-protegidos)) |
 | "O Windows diz que o app pode ser perigoso" | É o aviso do SmartScreen, porque o instalador não tem assinatura paga: **Mais informações → Executar assim mesmo** |
 | "O Android não deixa instalar" | Permita **instalar apps desconhecidos** para o app que abriu o arquivo. Para trocar o APK de teste pelo assinado, desinstale antes |
+| **"Quero que apaguem a minha conta e os meus dados"** (LGPD) | Siga o procedimento abaixo. A lei pede resposta em até 15 dias |
+
+### Apagar uma conta da nuvem e os dados dela (pedido pela LGPD)
+
+Apagar o usuário em **Authentication → Users** não basta: os dados financeiros ficam no
+"workspace" da conta, que não é apagado junto. Faça nesta ordem, no painel do Supabase:
+
+1. **Confirme o pedido.** Responda pelo e-mail da própria conta, para ter certeza de que quem pediu é o dono.
+2. **Ache a conta:** em **Authentication → Users**, procure o e-mail e copie o **User UID**.
+3. **Veja os workspaces que só essa conta usa.** No **SQL Editor**, troque `UID` pelo código copiado:
+   ```sql
+   select w.id, w.name
+   from public.workspaces w
+   where exists (select 1 from public.workspace_members m where m.workspace_id = w.id and m.user_id = 'UID')
+     and not exists (select 1 from public.workspace_members m where m.workspace_id = w.id and m.user_id <> 'UID');
+   ```
+4. **Apague esses workspaces.** Na mesma consulta, troque o `select w.id, w.name` por `delete` e use `from public.workspaces w` do mesmo jeito. As transações, os bancos e as categorias deles vão junto, porque estão ligados ao workspace.
+5. **Apague o usuário:** em **Authentication → Users**, use **Delete user**.
+6. **Responda à pessoa:**
+   - os dados foram apagados da nuvem;
+   - as cópias de segurança diárias que ainda têm os dados somem sozinhas em até 30 dias;
+   - os dados no aparelho dela continuam lá, até ela apagá-los (sair da conta na versão do navegador, desinstalar o app ou apagar a pasta de dados no computador).
+
+### Equipe no site
+
+A seção "Quem faz o app" só mostra quem **autorizou**, pelo formulário do GitHub:
+
+1. Cada integrante abre **Issues → New issue → "Equipe: quero aparecer no site"** e preenche o formulário. A autorização é obrigatória, e a da foto é separada.
+2. Quem administra copia os dados para [`site/equipe.json`](../site/equipe.json), num pull request:
+   ```json
+   { "nome": "Maria Souza", "funcao": "Telas e testes", "github": "mariasouza",
+     "linkedin": "https://www.linkedin.com/in/mariasouza", "autorizacao": true,
+     "foto": "maria-souza.jpg", "autorizacaoFoto": true }
+   ```
+   A foto vai em `site/img/equipe/`, quadrada e com até cerca de 400 px de lado. Sem foto, o site mostra as iniciais.
+3. O build confere tudo: quem não tem `"autorizacao": true` não entra, e a foto só entra com `"autorizacaoFoto": true`. Depois do merge, o site é publicado sozinho.
+4. **Para sair do site:** a pessoa comenta na issue ou abre outra. Tire a pessoa do `equipe.json` (e a foto da pasta) e faça o merge.
+
+Com a lista vazia, a seção e o item "Equipe" do menu não aparecem.
+
+### Contato do projeto
+
+O e-mail que aparece na Política de Privacidade e nos Termos de Uso fica em
+[`site/projeto.json`](../site/projeto.json), no campo `contato`. Enquanto ele for `null`,
+as páginas avisam que o e-mail será publicado antes do lançamento. **Antes do lançamento,
+defina o contato:** a LGPD exige um canal para os pedidos das pessoas.
 
 ---
 
