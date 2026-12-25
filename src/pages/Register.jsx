@@ -16,7 +16,7 @@ export default function Register() {
   const { register: registerForm, handleSubmit, formState: { errors, isSubmitting } } = useForm();
   const [apiMessage, setApiMessage] = useState('');
   const [messageSeverity, setMessageSeverity] = useState('info');
-  const { register: registerUser } = useAuth();
+  const { register: registerUser, login, checkUserExists } = useAuth();
   const navigate = useNavigate();
   const redirectTimer = useRef(null);
 
@@ -32,7 +32,17 @@ export default function Register() {
       setMessageSeverity(result.success ? 'success' : 'error');
 
       if (result.success) {
-        // Espera um pouco para a mensagem de sucesso ser lida antes de ir para o login.
+        // Entra direto com o e-mail e a senha que a pessoa acabou de digitar (antes ela ia
+        // para a tela de login e tinha que digitar tudo de novo).
+        // No desktop, já existe uma conta neste computador: o login deixa de oferecer o
+        // cadastro. (Antes do login: na web, checkUserExists também limpa o usuário.)
+        await checkUserExists().catch(() => {});
+        const entered = await login({ email: data.email, senha: data.senha }).catch(() => null);
+        if (entered && entered.success) {
+          navigate('/home', { replace: true });
+          return;
+        }
+        // Se não der para entrar agora, a pessoa entra pela tela de login.
         redirectTimer.current = setTimeout(() => navigate('/login'), 1500);
       }
     } catch (error) {

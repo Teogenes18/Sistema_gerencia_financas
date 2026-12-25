@@ -47,7 +47,7 @@ async function runCloudScenario({ tmp, fake, env: cloudEnv, ELECTRON, PROJECT_DI
     await page.getByLabel('E-mail').fill(email);
     await page.getByLabel('Senha', { exact: true }).fill('senha1234');
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await page.getByText(/Bem-vindo,/).waitFor();
+    await page.getByText(/Olá,/).waitFor();
   }
 
   async function registerAndLogin(page, nome, email) {
@@ -56,9 +56,8 @@ async function runCloudScenario({ tmp, fake, env: cloudEnv, ELECTRON, PROJECT_DI
     await page.getByLabel('E-mail').fill(email);
     await page.getByLabel('Senha', { exact: true }).fill('senha1234');
     await page.getByRole('button', { name: 'Cadastrar' }).click();
-    await page.getByText('Usuário cadastrado com sucesso.').waitFor();
-    await page.getByRole('button', { name: 'Entrar' }).waitFor();
-    await login(page, email);
+    // O cadastro já entra no app.
+    await page.getByText(/Olá,/).waitFor();
   }
 
   async function openSyncScreen(page) {

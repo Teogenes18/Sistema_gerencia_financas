@@ -1,9 +1,11 @@
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { useState } from 'react';
 import { useNavigate, useLocation, Link as RouterLink } from 'react-router';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -11,9 +13,13 @@ import Typography from '@mui/material/Typography';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
+import { isWebPlatform } from '../platform/RepositoryFactory';
 
 export default function Login() {
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm();
+  // Na web e no Android, o login pode ficar guardado ("Continuar conectado"). No desktop,
+  // a conta é do computador e o login é pedido a cada abertura, como sempre foi.
+  const canRemember = isWebPlatform();
+  const { register, control, handleSubmit, formState: { errors, isSubmitting } } = useForm({ defaultValues: { continuarConectado: true } });
   const [apiMessage, setApiMessage] = useState('');
   const [messageSeverity, setMessageSeverity] = useState('info');
   const { login, userExists, notice: authNotice, clearNotice } = useAuth();
@@ -85,6 +91,25 @@ export default function Login() {
               error={Boolean(errors.senha)}
               helperText={errors.senha?.message}
             />
+
+            {canRemember && (
+              <Box>
+                {/* Controller: com register, a caixa do MUI não aparecia marcada. */}
+                <Controller
+                  name="continuarConectado"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControlLabel
+                      control={<Checkbox checked={Boolean(field.value)} onChange={(e) => field.onChange(e.target.checked)} onBlur={field.onBlur} inputRef={field.ref} />}
+                      label="Continuar conectado neste aparelho"
+                    />
+                  )}
+                />
+                <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: -0.5 }}>
+                  O app abre direto, até sem internet. Num computador emprestado, desmarque.
+                </Typography>
+              </Box>
+            )}
 
             <Button
               type="submit"

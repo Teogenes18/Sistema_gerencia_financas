@@ -1,4 +1,5 @@
 const { normalizeEmail, isValidEmail, isStrongPassword } = require('../rules/users');
+const { contar } = require('../text');
 
 /**
  * O que o desktop e a web fazem igual com a conta da nuvem (Supabase). Recebe o
@@ -7,11 +8,17 @@ const { normalizeEmail, isValidEmail, isStrongPassword } = require('../rules/use
 
 const WEAK_PASSWORD = 'Senha fraca: use ao menos 8 caracteres, com letras e números.';
 
+/** O erro é falta de conexão (e não uma recusa da nuvem)? */
+function isOfflineError(error) {
+  const text = String((error && error.message) || '');
+  return Boolean(error) && (error.name === 'AuthRetryableFetchError' || /fetch failed|Failed to fetch|NetworkError|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network/i.test(text));
+}
+
 /** Mensagem para a pessoa, em português, a partir de um erro da nuvem ou da rede. */
 function friendlyCloudError(error, context) {
   const code = error && error.code;
   const text = String((error && error.message) || '');
-  if (error && (error.name === 'AuthRetryableFetchError' || /fetch failed|Failed to fetch|NetworkError|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network/i.test(text))) {
+  if (isOfflineError(error)) {
     return 'Sem conexão com a nuvem. Confira a internet e tente de novo.';
   }
   if (code === 'user_already_exists' || code === 'email_exists') {
@@ -89,9 +96,9 @@ function chooseWorkspace(memberships, localWorkspaceId) {
 /** Mensagem do fim de uma sincronização ("Sincronizado: 2 alteração(ões) enviada(s)."). */
 function syncMessage(report, { resend = false } = {}) {
   const parts = [];
-  if (report.sent) parts.push(`${report.sent} alteração(ões) enviada(s)`);
-  if (report.received) parts.push(`${report.received} recebida(s)`);
-  if (report.failed.length) parts.push(`${report.failed.length} recusada(s) pela nuvem`);
+  if (report.sent) parts.push(contar(report.sent, 'alteração enviada', 'alterações enviadas'));
+  if (report.received) parts.push(`${report.received} ${report.received === 1 ? 'recebida' : 'recebidas'}`);
+  if (report.failed.length) parts.push(`${report.failed.length} ${report.failed.length === 1 ? 'recusada' : 'recusadas'} pela nuvem`);
   const done = resend ? 'Tudo reenviado para a nuvem' : 'Sincronizado';
   return parts.length ? `${done}: ${parts.join(', ')}.` : `${done}. Nada mudou.`;
 }
@@ -126,6 +133,7 @@ const pendingCount = async (store, workspaceId) => {
 };
 
 module.exports = {
+  isOfflineError,
   WEAK_PASSWORD,
   friendlyCloudError,
   checkCredentials,

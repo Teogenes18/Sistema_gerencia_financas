@@ -11,6 +11,11 @@ export class UserRepository {
     throw new Error('logoutUser must be implemented by a platform repository.');
   }
 
+  /** Volta com o login guardado neste aparelho, se houver. Só a web e o Android guardam. */
+  async restoreSession() {
+    return { success: false };
+  }
+
   async checkUserExists() {
     throw new Error('checkUserExists must be implemented by a platform repository.');
   }

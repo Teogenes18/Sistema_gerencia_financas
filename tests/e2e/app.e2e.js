@@ -281,8 +281,10 @@ async function runScenario(scenario, dbPath) {
       await page.getByLabel('E-mail').fill(email);
       await page.getByLabel('Senha', { exact: true }).fill(senha);
       await page.getByRole('button', { name: 'Cadastrar' }).click();
-      await page.getByText('Usuário cadastrado com sucesso.').waitFor();
-      r.ok('Cadastro de usuário');
+      // Depois do cadastro, entra direto (antes voltava para o login e pedia tudo de novo).
+      await page.getByText('Olá, Bruno Novo').waitFor();
+      r.ok('Cadastro de usuário entra direto no app');
+      await page.getByRole('button', { name: 'Sair' }).click();
       await page.getByRole('button', { name: 'Entrar' }).waitFor();
     }
 
@@ -322,8 +324,8 @@ async function runScenario(scenario, dbPath) {
 
     await page.getByLabel('Senha', { exact: true }).fill(senha);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await page.getByText(/Bem-vindo,/).waitFor();
-    r.ok('Login', norm(await page.getByText(/Bem-vindo,/).textContent()));
+    await page.getByText(/Olá,/).waitFor();
+    r.ok('Login', norm(await page.getByText(/Olá,/).textContent()));
 
     const banco = scenario === 'dados' ? 'Nubank' : 'Banco Novo';
     if (scenario === 'novo') {
@@ -336,15 +338,15 @@ async function runScenario(scenario, dbPath) {
       r.check(page.url().endsWith('#/bank'), 'Trocar de tela logo após o login não volta à inicial', page.url().split('#')[1]);
       await page.getByRole('button', { name: 'Novo Banco' }).click();
       await page.getByLabel('Nome do Banco').fill(banco);
-      await page.getByLabel('Saldo Inicial').fill('1000');
-      await page.getByRole('button', { name: 'Salvar Conta' }).click();
+      await page.getByLabel('Saldo Inicial').fill('1.000,00'); // como se digita no Brasil
+      await page.getByRole('button', { name: 'Salvar banco' }).click();
       await page.getByText('Banco cadastrado com sucesso!').waitFor();
       // A janela de cadastro fecha sozinha após a mensagem; espera ela sumir de fato.
       await dialog().waitFor({ state: 'detached' });
       await page.getByText(banco, { exact: true }).waitFor();
       r.ok('Cadastro de banco');
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
-      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
+      await page.getByText(/Olá,/).waitFor();
     }
 
     const logoCarregado = await page
@@ -368,7 +370,7 @@ async function runScenario(scenario, dbPath) {
       await page.getByText('Saldo Atual:').first().waitFor();
       const bancosSemValores = await semValores();
       await page.getByRole('link', { name: 'Início', exact: true }).click();
-      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.getByText(/Olá,/).waitFor();
       await page.getByRole('button', { name: 'Mostrar valores' }).click();
       const saldoDeVolta = await saldoTotal();
       r.check(
@@ -402,7 +404,7 @@ async function runScenario(scenario, dbPath) {
       await page.waitForTimeout(800);
       await shot('02f-escuro-graficos');
       await page.getByRole('link', { name: 'Início', exact: true }).click();
-      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.getByText(/Olá,/).waitFor();
       await page.getByRole('button', { name: 'Ativar modo claro' }).click();
       await page.waitForTimeout(400);
       const fundoClaro = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -519,7 +521,7 @@ async function runScenario(scenario, dbPath) {
           resolve(code);
         });
       });
-      r.check(saida === 0 && janelas() === 1 && (await page.getByText(/Bem-vindo,/).isVisible()), 'Uma segunda instância do app fecha sozinha', `saída: ${saida}`);
+      r.check(saida === 0 && janelas() === 1 && (await page.getByText(/Olá,/).isVisible()), 'Uma segunda instância do app fecha sozinha', `saída: ${saida}`);
     }
 
     const saldoInicial = scenario === 'dados' ? 'R$ 4.413,18' : 'R$ 1.000,00';
@@ -536,8 +538,8 @@ async function runScenario(scenario, dbPath) {
     const desc = 'Farmácia teste E2E';
     const item = () => page.locator('li', { hasText: desc });
     await page.getByRole('button', { name: 'Adicionar Transação' }).click();
-    await pick(dialog().getByRole('combobox', { name: 'Tipo' }), 'Despesa');
-    await dialog().getByLabel('Valor').fill('45.90');
+    await dialog().getByRole('button', { name: 'Despesa', exact: true }).click();
+    await dialog().getByLabel('Valor').fill('45,90');
     await dialog().getByLabel('Descrição').fill(desc);
     await pick(dialog().getByRole('combobox', { name: 'Categoria' }), 'Saúde');
     await pick(dialog().getByRole('combobox', { name: 'Banco' }), banco);
@@ -561,7 +563,7 @@ async function runScenario(scenario, dbPath) {
     // tipo nem status, e escolher nenhum banco era ignorado pelo back-end.
     await item().getByTitle('Editar transação').click();
     r.check(norm(await dialog().getByRole('combobox', { name: 'Status' }).textContent()) === 'Pendente', 'Edição abre com o status atual (Pendente)');
-    await pick(dialog().getByRole('combobox', { name: 'Tipo' }), 'Receita');
+    await dialog().getByRole('button', { name: 'Receita', exact: true }).click();
     await pick(dialog().getByRole('combobox', { name: 'Status' }), 'Efetuada');
     await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Nenhum (sem banco)');
     await page.getByRole('listbox').waitFor({ state: 'detached' });
@@ -632,7 +634,7 @@ async function runScenario(scenario, dbPath) {
       r.check(lista.includes('Carteira') && lista.includes('Inativa') && lista.includes('R$ 18,00'), 'Carteira inativa', 'R$ 18,00');
     }
     await shot('05-bancos');
-    await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+    await page.getByRole('button', { name: 'Voltar para o início' }).click();
 
     await page.getByRole('link', { name: 'Gráficos', exact: true }).click();
     await page.getByText('Painel de Gráficos').waitFor();
@@ -734,11 +736,11 @@ async function runScenario(scenario, dbPath) {
       r.check(await page.getByRole('button', { name: 'Renomear Animais' }).isVisible(), 'Categorias: renomeia "Pets" para "Animais"');
       r.check((await page.getByRole('button', { name: /^Renomear (Lazer|Alimentação)/ }).count()) === 0, 'Categorias: as padrão não têm botão de renomear');
       await shot('12-categorias');
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
 
       // Lançar na categoria nova e depois excluí-la, movendo a transação para Lazer.
       await page.getByRole('button', { name: 'Adicionar Transação' }).click();
-      await pick(dialog().getByRole('combobox', { name: 'Tipo' }), 'Despesa');
+      await dialog().getByRole('button', { name: 'Despesa', exact: true }).click();
       await dialog().getByLabel('Valor').fill('10');
       await dialog().getByLabel('Descrição').fill('Ração E2E');
       await pick(dialog().getByRole('combobox', { name: 'Categoria' }), 'Animais');
@@ -749,12 +751,12 @@ async function runScenario(scenario, dbPath) {
 
       await page.getByRole('link', { name: 'Categorias', exact: true }).click();
       await page.getByRole('button', { name: 'Excluir Animais' }).click();
-      await dialog().getByText(/1 transação\(ões\)/).waitFor();
+      await dialog().getByText(/1 transação\b/).waitFor();
       await pick(dialog().getByRole('combobox', { name: 'Mover transações para' }), 'Lazer');
       await dialog().getByRole('button', { name: 'Excluir Categoria' }).click();
-      await page.getByText('Categoria excluída. 1 transação(ões) movida(s).').waitFor();
+      await page.getByText('Categoria excluída. 1 transação movida.').waitFor();
       r.check(!(await page.getByRole('button', { name: 'Renomear Animais' }).isVisible()), 'Excluir categoria em uso pede o destino e move a transação');
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
       await page.locator('li').getByText('Ração E2E', { exact: true }).waitFor();
       r.check(norm(await page.locator('li', { hasText: 'Ração E2E' }).innerText()).includes('· Lazer'), 'A transação foi para a categoria Lazer');
 
@@ -765,7 +767,7 @@ async function runScenario(scenario, dbPath) {
         (await page.locator('li', { hasText: 'Ração E2E' }).count()) === 1 && !(await page.locator('li').getByText('Supermercado', { exact: true }).isVisible()),
         'Busca sem acento encontra "Ração E2E" e esconde o resto'
       );
-      r.check(/^1 de \d+ item\(s\)$/.test(norm(await page.getByText(/ de \d+ item\(s\)/).textContent())), 'Contador mostra quantas aparecem com a busca');
+      r.check(/^1 de \d+ itens$/.test(norm(await page.getByText(/ de \d+ itens/).textContent())), 'Contador mostra quantas aparecem com a busca');
       await page.getByLabel('Limpar busca').click();
       await page.getByRole('button', { name: 'Filtrar' }).click();
       const ontem = localDay(-1);
@@ -792,11 +794,11 @@ async function runScenario(scenario, dbPath) {
       );
 
       await page.getByRole('button', { name: 'Excluir Itaú' }).click();
-      await dialog().getByText(/transação\(ões\)/).waitFor();
+      await dialog().getByText(/\d+ transaç(ão|ões)\b/).waitFor();
       await pick(dialog().getByRole('combobox', { name: 'Banco de destino' }), 'Nubank');
       await shot('13-excluir-banco');
       await dialog().getByRole('button', { name: 'Excluir Banco' }).click();
-      await page.getByText(/Banco excluído\. \d+ transação\(ões\) movida\(s\)\./).waitFor();
+      await page.getByText(/Banco excluído\. \d+ transaç(ão movida|ões movidas)\./).waitFor();
       r.check((await page.getByRole('button', { name: 'Excluir Itaú' }).count()) === 0, 'Excluir banco com transações, movendo-as para o Nubank');
       const supermercado = await page.evaluate(async () => (await window.api.listTransactions()).find((t) => t.description === 'Supermercado'));
       r.check(supermercado && supermercado.bank && supermercado.bank.name === 'Nubank', 'A transação do Itaú agora está no Nubank', supermercado && supermercado.bank && supermercado.bank.name);
@@ -804,12 +806,12 @@ async function runScenario(scenario, dbPath) {
       await page.getByRole('button', { name: 'Novo Banco' }).click();
       await dialog().getByLabel('Nome do Banco').fill('nubank');
       await dialog().getByLabel('Saldo Inicial').fill('0');
-      await dialog().getByRole('button', { name: 'Salvar Conta' }).click();
+      await dialog().getByRole('button', { name: 'Salvar banco' }).click();
       await dialog().getByText('Já existe o banco "Nubank".').waitFor();
       r.ok('Banco com nome repetido é recusado');
       await dialog().getByRole('button', { name: 'Cancelar' }).click();
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
-      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
+      await page.getByText(/Olá,/).waitFor();
       await page.waitForTimeout(500);
       // O saldo inicial do Itaú (R$ 300,50) deixa de contar; as transações movidas continuam no total.
       const totalDepois = reais(await saldoTotal());
@@ -845,7 +847,7 @@ async function runScenario(scenario, dbPath) {
       );
 
       // Mudanças depois do backup.
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
       await page.locator('li').getByText('Ração E2E', { exact: true }).waitFor();
       await page.evaluate(async () => {
         const list = await window.api.listTransactions();
@@ -866,8 +868,8 @@ async function runScenario(scenario, dbPath) {
       r.check(falso && falso.success === false && /Escolha o arquivo de backup de novo/.test(falso.message), 'Restaurar com um código inventado é recusado pelo processo principal', falso && falso.message);
       await dialog().getByRole('button', { name: 'Restaurar e substituir' }).click();
       await page.getByText(/^Backup restaurado:/).waitFor();
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
-      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
+      await page.getByText(/Olá,/).waitFor();
       await page.waitForTimeout(500);
       r.check(JSON.stringify(await listaAtual()) === JSON.stringify(transacoesNoBackup), 'Restaurar devolve exatamente as transações do backup');
       await expectSaldo(saldoNoBackup, 'Restaurar devolve o saldo da data do backup');
@@ -883,8 +885,8 @@ async function runScenario(scenario, dbPath) {
       await page.getByRole('button', { name: 'Escolher arquivo de backup' }).click();
       await page.getByText('Este arquivo não é um backup do Gerenciador de Finanças.').waitFor();
       r.check(!(await dialog().isVisible()), 'Arquivo que não é backup é recusado, sem pedir confirmação');
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
-      await page.getByText(/Bem-vindo,/).waitFor();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
+      await page.getByText(/Olá,/).waitFor();
       await expectSaldo(saldoNoBackup, 'Arquivo inválido não altera os dados');
       fs.rmSync(backupDir, { recursive: true, force: true });
     }
@@ -916,7 +918,7 @@ async function runScenario(scenario, dbPath) {
 
       // Recarrega o extrato.
       await page.getByRole('link', { name: 'Bancos', exact: true }).click();
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
       await page.getByText('Compra 45').waitFor();
 
       const exportAs = async (format, extension, { fullPeriod = false } = {}) => {
@@ -978,7 +980,7 @@ async function runScenario(scenario, dbPath) {
       await dialog().getByRole('button', { name: 'Próximo' }).click();
       await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Banco Novo');
       await dialog().getByRole('button', { name: 'Próximo' }).click();
-      await dialog().getByText(/49 transação\(ões\) já existe/).waitFor();
+      await dialog().getByText(/49 transações já existem/).waitFor();
       r.check(
         await dialog().getByRole('button', { name: /Importar/ }).isDisabled(),
         'Reimportação: as 49 já existem e o botão Importar fica desativado (nada duplicado)'
@@ -1006,11 +1008,15 @@ async function runScenario(scenario, dbPath) {
       );
       await page.getByRole('button', { name: 'Importar', exact: true }).click();
       await dialog().locator('input[type="file"]').setInputFiles(brCsv);
-      await dialog().getByText(/3 transações encontradas no arquivo\. 1 pendentes/).waitFor();
+      await dialog().getByText(/3 transações encontradas no arquivo\. 1 pendente de conciliação/).waitFor();
       r.check(await dialog().getByText(/Linha 5: Data inválida/).isVisible(), 'Importação BR: linha com data inexistente é recusada e mostrada');
       await shot('11-importacao-formato-br');
       await dialog().getByRole('button', { name: 'Próximo' }).click();
-      await pick(dialog().getByRole('combobox', { name: 'Tipo da linha 4' }), '📈 Receita');
+      // "Preencher as que faltam": completa de uma vez o tipo das linhas sem tipo.
+      await pick(dialog().getByRole('combobox', { name: /Tipo \(1 sem tipo\)/ }), '📈 Receita');
+      await dialog().getByRole('button', { name: 'Aplicar' }).click();
+      await dialog().getByText(/Todas as transações já estão conciliadas/).waitFor();
+      r.ok('Importação: "Preencher as que faltam" completa o tipo das linhas sem tipo');
       await dialog().getByRole('button', { name: 'Próximo' }).click();
       await pick(dialog().getByRole('combobox', { name: 'Banco' }), 'Banco Novo');
       await dialog().getByRole('button', { name: 'Próximo' }).click();
@@ -1065,17 +1071,12 @@ async function runScenario(scenario, dbPath) {
       await page.getByLabel('E-mail').fill('carla@exemplo.com');
       await page.getByLabel('Senha', { exact: true }).fill('senha1234');
       await page.getByRole('button', { name: 'Cadastrar' }).click();
-      await page.getByText('Usuário cadastrado com sucesso.').waitFor();
-      await page.getByRole('button', { name: 'Entrar' }).waitFor();
-      await page.getByLabel('E-mail').fill('carla@exemplo.com');
-      await page.getByLabel('Senha', { exact: true }).fill('senha1234');
-      await page.getByRole('button', { name: 'Entrar' }).click();
-      await page.getByText('Bem-vindo, Carla Outra').waitFor();
+      await page.getByText('Olá, Carla Outra').waitFor();
       await expectSaldo('R$ 0,00', 'Outra pessoa: saldo zerado');
-      r.check(await page.getByText('Nenhuma transação cadastrada.').isVisible(), 'Outra pessoa: não vê as transações da Ana');
+      r.check(await page.getByText(/Você ainda não lançou nenhuma transação/).isVisible(), 'Outra pessoa: não vê as transações da Ana');
 
       await page.getByRole('link', { name: 'Bancos', exact: true }).click();
-      await page.getByText(/Nenhum banco encontrado/).waitFor();
+      await page.getByText(/Você ainda não cadastrou nenhum banco/).waitFor();
       r.ok('Outra pessoa: não vê os bancos da Ana');
       await shot('08-outra-pessoa');
 
@@ -1104,7 +1105,7 @@ async function runScenario(scenario, dbPath) {
         JSON.stringify(salarioDepois)
       );
 
-      await page.getByRole('button', { name: 'Voltar para o Dashboard' }).click();
+      await page.getByRole('button', { name: 'Voltar para o início' }).click();
       await page.getByRole('button', { name: 'Sair' }).click();
       await page.getByRole('button', { name: 'Entrar' }).waitFor();
       const aposSair = await page.evaluate(() =>

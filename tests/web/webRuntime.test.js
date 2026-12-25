@@ -43,6 +43,9 @@ function browser(persistence = memoryState(), options = {}) {
     createClient,
     config: { url: supabase.url, publishableKey: supabase.publishableKey },
     persistence,
+    authStorage: options.authStorage || null,
+    isOnline: options.isOnline,
+    restoreTimeoutMs: options.restoreTimeoutMs,
     debounceMs: options.debounceMs || 20,
     logger: quiet
   });
@@ -161,7 +164,7 @@ describe('dados na web', () => {
     await add(runtime, 'Pendente');
     const result = await runtime.logoutUser();
     expect(result).toMatchObject({ success: true, kept: 1 });
-    expect(result.message).toMatch(/ficaram guardadas neste navegador/);
+    expect(result.message).toMatch(/^1 alteração ainda não foi enviada e ficou guardada neste navegador\. Entre de novo com internet para enviá-la\.$/);
     expect(persistence.values.size).toBe(1);
 
     supabase.setOffline(false);
@@ -179,7 +182,7 @@ describe('dados na web', () => {
     expect((await runtime.syncNow()).message).toMatch(/Sem conexão/);
     expect((await runtime.status()).lastError).toMatch(/Sem conexão/);
     supabase.setOffline(false);
-    expect((await runtime.syncNow()).message).toBe('Sincronizado: 1 alteração(ões) enviada(s).');
+    expect((await runtime.syncNow()).message).toBe('Sincronizado: 1 alteração enviada.');
   });
 
   it('trocar a senha da nuvem pela web', async () => {
@@ -271,5 +274,112 @@ describe('qual plataforma o app usa', () => {
     expect(factory.isWebPlatform()).toBe(true);
     expect(factory.createUserRepository().constructor.name).toBe('WebUserRepository');
     expect(factory.createCloudRepository().constructor.name).toBe('WebCloudRepository');
+  });
+});
+
+/** O localStorage do navegador, que sobrevive a fechar a aba (e o app Android). */
+function fakeLocalStorage() {
+  const values = new Map();
+  return {
+    values,
+    getItem: (k) => (values.has(k) ? values.get(k) : null),
+    setItem: (k, v) => values.set(k, String(v)),
+    removeItem: (k) => values.delete(k)
+  };
+}
+
+describe('continuar conectado neste aparelho (web e Android)', () => {
+  const ana = { email: 'ana@exemplo.com', senha: 'senha1234' };
+
+  it('com a caixa marcada (o padrão), o app abre direto na próxima visita, com os mesmos dados', async () => {
+    const storage = fakeLocalStorage();
+    const persistence = memoryState();
+    const first = browser(persistence, { authStorage: storage }).runtime;
+    expect((await signUpAndLogin(first)).success).toBe(true);
+    await add(first, 'Pão');
+    expect(storage.getItem('financas-login')).toBeTruthy();
+    expect(storage.getItem('financas-continuar-conectado')).toBe('1');
+    first.stop();
+
+    // Fechou a aba (ou o Android fechou o app) e abriu de novo.
+    const again = browser(persistence, { authStorage: storage }).runtime;
+    expect(await again.restoreSession()).toMatchObject({ success: true, nome: 'Ana', offline: false });
+    expect(await descriptions(again)).toEqual(['Pão']);
+  });
+
+  it('sem a caixa, o login vive só na página: na próxima visita, pede a senha', async () => {
+    const storage = fakeLocalStorage();
+    const first = browser(memoryState(), { authStorage: storage }).runtime;
+    await first.registerUser({ nome: 'Ana', ...ana });
+    expect((await first.loginUser({ ...ana, continuarConectado: false })).success).toBe(true);
+    expect(storage.getItem('financas-login')).toBeNull();
+    expect(storage.getItem('financas-continuar-conectado')).toBe('0');
+    // A página continua funcionando com o login da memória.
+    await add(first, 'Café');
+    expect((await first.syncNow()).success).toBe(true);
+    first.stop();
+    expect(await browser(memoryState(), { authStorage: storage }).runtime.restoreSession()).toEqual({ success: false });
+  });
+
+  it('sem internet, abre os dados guardados neste aparelho e sincroniza quando a conexão volta', async () => {
+    const storage = fakeLocalStorage();
+    const persistence = memoryState();
+    const first = browser(persistence, { authStorage: storage }).runtime;
+    await signUpAndLogin(first);
+    await add(first, 'Pão');
+    first.stop();
+
+    supabase.setOffline(true);
+    const again = browser(persistence, { authStorage: storage, isOnline: () => false }).runtime;
+    expect(await again.restoreSession()).toMatchObject({ success: true, offline: true, nome: 'Ana' });
+    expect(await descriptions(again)).toEqual(['Pão']);
+    await add(again, 'Feira sem internet');
+
+    supabase.setOffline(false);
+    expect((await again.syncNow()).success).toBe(true);
+    const elsewhere = browser().runtime;
+    await elsewhere.loginUser(ana);
+    expect(await descriptions(elsewhere)).toEqual(['Feira sem internet', 'Pão']);
+  });
+
+  it('com a rede caída mas o aparelho achando que está online, desiste de esperar e abre os dados', async () => {
+    const storage = fakeLocalStorage();
+    const persistence = memoryState();
+    const first = browser(persistence, { authStorage: storage }).runtime;
+    await signUpAndLogin(first);
+    await add(first, 'Pão');
+    first.stop();
+    supabase.setOffline(true);
+    const again = browser(persistence, { authStorage: storage, restoreTimeoutMs: 300 }).runtime;
+    expect(await again.restoreSession()).toMatchObject({ success: true, nome: 'Ana' });
+    expect(await descriptions(again)).toEqual(['Pão']);
+  });
+
+  it('a conta excluída em outro aparelho: o login guardado deixa de valer', async () => {
+    const storage = fakeLocalStorage();
+    const first = browser(memoryState(), { authStorage: storage }).runtime;
+    await signUpAndLogin(first);
+    first.stop();
+    const other = browser().runtime;
+    await other.loginUser(ana);
+    expect((await other.deleteAccount({ senha: ana.senha })).success).toBe(true);
+
+    const again = browser(memoryState(), { authStorage: storage }).runtime;
+    expect(await again.restoreSession()).toEqual({ success: false });
+    expect(storage.getItem('financas-login')).toBeNull();
+  });
+
+  it('"Sair" esquece o login guardado', async () => {
+    const storage = fakeLocalStorage();
+    const first = browser(memoryState(), { authStorage: storage }).runtime;
+    await signUpAndLogin(first);
+    expect((await first.logoutUser()).success).toBe(true);
+    expect(storage.getItem('financas-login')).toBeNull();
+    expect(await browser(memoryState(), { authStorage: storage }).runtime.restoreSession()).toEqual({ success: false });
+  });
+
+  it('sem login guardado (ou sem armazenamento no navegador), não entra sozinho', async () => {
+    expect(await browser().runtime.restoreSession()).toEqual({ success: false });
+    expect(await browser(memoryState(), { authStorage: fakeLocalStorage() }).runtime.restoreSession()).toEqual({ success: false });
   });
 });

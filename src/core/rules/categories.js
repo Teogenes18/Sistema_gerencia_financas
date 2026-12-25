@@ -1,4 +1,4 @@
-const { sameName } = require('../text');
+const { sameName, contar } = require('../text');
 const { newId } = require('../ids');
 const { assertSession, byName } = require('./shared');
 
@@ -92,7 +92,7 @@ function createCategoryRules(store) {
         return {
           success: false,
           inUse,
-          message: `A categoria "${category.name}" tem ${inUse} transação(ões). Escolha para qual categoria movê-las.`
+          message: `A categoria "${category.name}" tem ${contar(inUse, 'transação', 'transações')}. Escolha para qual categoria movê-las.`
         };
       }
       if (replacementId === category.id) return { success: false, message: 'Escolha uma categoria diferente da que será excluída.' };
@@ -104,7 +104,7 @@ function createCategoryRules(store) {
     return {
       success: true,
       moved: inUse,
-      message: inUse ? `Categoria excluída. ${inUse} transação(ões) movida(s).` : 'Categoria excluída.'
+      message: inUse ? `Categoria excluída. ${contar(inUse, 'transação movida', 'transações movidas')}.` : 'Categoria excluída.'
     };
   }
 

@@ -58,7 +58,20 @@ export default function Charts() {
   const colors = CHART_COLORS[mode] || CHART_COLORS.light;
   const paper = theme.palette.background.paper;
   // Na legenda, o texto fica na cor de texto; só o ícone ao lado leva a cor da série.
-  const legendText = (value) => <span style={{ color: theme.palette.text.primary }}>{value}</span>;
+  // Legenda própria: a do Recharts dava ao ícone o nome "[object Object] legend icon" para
+  // leitores de tela. Aqui o ícone é decorativo e o nome da série é texto comum.
+  const legendContent = ({ payload }) => (
+    <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2 }}>
+      {(payload || []).map((entry) => (
+        <Box component="li" key={entry.value} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'text.primary', fontSize: 14 }}>
+          <svg width="14" height="14" aria-hidden="true" focusable="false">
+            <rect width="14" height="14" rx="2" fill={entry.color} stroke={entry.payload?.stroke || entry.color} />
+          </svg>
+          {entry.value}
+        </Box>
+      ))}
+    </Box>
+  );
   const axisTick = { fontSize: 12, fill: theme.palette.text.secondary };
   const tooltipStyle = { backgroundColor: paper, borderColor: theme.palette.divider, color: theme.palette.text.primary, borderRadius: 12 };
   // Com "esconder valores", o eixo dos valores também não mostra os números.
@@ -190,8 +203,9 @@ export default function Charts() {
         </Button>
       </Stack>
 
-      <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-end">
+      <Paper elevation={2} sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
+        {/* No celular, os campos ocupam a largura toda (antes ficavam espremidos à direita). */}
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ xs: 'stretch', md: 'flex-end' }}>
           <TextField
             select
             label="Tipo de Gráfico"
@@ -266,6 +280,7 @@ export default function Charts() {
                   <Tooltip 
                     contentStyle={tooltipStyle}
                     formatter={(value) => money(value)}
+                    labelFormatter={formatDateBR}
                     cursor={{ fill: 'transparent' }}
                   />
                   <defs>
@@ -274,7 +289,7 @@ export default function Charts() {
                       <line x1="0" y1="0" x2="0" y2="6" stroke={paper} strokeWidth="2" />
                     </pattern>
                   </defs>
-                  <Legend iconType="square" formatter={legendText} />
+                  <Legend content={legendContent} />
                   <Bar dataKey="receita" fill={colors.income} name="Receitas" barSize={20} radius={[4, 4, 0, 0]} />
                   <Bar dataKey="despesa" fill="url(#hachura-despesa)" stroke={colors.expense} name="Despesas" barSize={20} radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -301,8 +316,8 @@ export default function Charts() {
                     tick={axisTick}
                   />
                   <YAxis tick={axisTick} tickFormatter={valueTick} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(value) => money(value)} />
-                  <Legend formatter={legendText} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={(value) => money(value)} labelFormatter={formatDateBR} />
+                  <Legend content={legendContent} />
                   <Line type="monotone" dataKey="receita" stroke={colors.income} name="Receitas" strokeWidth={2} dot={false} />
                   <Line type="monotone" dataKey="despesa" stroke={colors.expense} name="Despesas" strokeWidth={2} strokeDasharray="6 4" dot={false} />
                 </LineChart>

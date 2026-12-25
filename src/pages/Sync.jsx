@@ -281,7 +281,7 @@ export default function Sync() {
 
       <Box mt={3}>
         <Button variant="text" startIcon={<ArrowBack />} onClick={() => navigate('/home')}>
-          Voltar para o Dashboard
+          Voltar para o início
         </Button>
       </Box>
 

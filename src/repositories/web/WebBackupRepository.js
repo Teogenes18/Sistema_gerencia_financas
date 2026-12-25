@@ -1,5 +1,6 @@
 import { BackupRepository } from '../BackupRepository';
 import { loadRuntime, withRules } from './webRules';
+import { contar } from '../../core/text';
 
 /** O mesmo limite do desktop (src/server/backupFile.js). */
 const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
@@ -57,7 +58,7 @@ export class WebBackupRepository extends BackupRepository {
       const { categories, banks, transactions } = backup.data;
       return {
         success: true,
-        message: `Backup baixado como ${name} (${transactions.length} transação(ões), ${banks.length} banco(s), ${categories.length} categoria(s) própria(s)).`
+        message: `Backup baixado como ${name} (${contar(transactions.length, 'transação', 'transações')}, ${contar(banks.length, 'banco', 'bancos')}, ${contar(categories.length, 'categoria própria', 'categorias próprias')}).`
       };
     } catch (error) {
       console.error('Erro ao fazer o backup:', error);

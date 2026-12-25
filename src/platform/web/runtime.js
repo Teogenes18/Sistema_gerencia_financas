@@ -24,6 +24,19 @@ async function loadConfig() {
   return CLOUD_PROJECT;
 }
 
+/** O localStorage, se o navegador deixar usar (no modo anônimo de alguns, não deixa). */
+function browserStorage() {
+  try {
+    const storage = window.localStorage;
+    const probe = '__financas__';
+    storage.setItem(probe, '1');
+    storage.removeItem(probe);
+    return storage;
+  } catch {
+    return null;
+  }
+}
+
 let runtime = null;
 
 export function getWebRuntime() {
@@ -32,7 +45,10 @@ export function getWebRuntime() {
       createWebRuntime({
         createClient,
         config,
-        persistence: typeof indexedDB !== 'undefined' ? indexedDbState : memoryState()
+        persistence: typeof indexedDB !== 'undefined' ? indexedDbState : memoryState(),
+        // O login guardado ("Continuar conectado"). No app Android, o localStorage da
+        // WebView também fica guardado entre uma abertura e outra.
+        authStorage: browserStorage()
       })
     );
     // Quando a internet volta, envia o que ficou pendente.

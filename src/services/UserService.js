@@ -17,6 +17,10 @@ export class UserService {
     return this.repository.logoutUser();
   }
 
+  async restoreSession() {
+    return this.repository.restoreSession();
+  }
+
   async checkUserExists() {
     return this.repository.checkUserExists();
   }

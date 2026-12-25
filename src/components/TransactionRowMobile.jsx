@@ -98,7 +98,11 @@ export default function TransactionRowMobile({ transaction, description, categor
           <Typography variant="body1" sx={{ fontWeight: 600, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>
             {description}
           </Typography>
-          <Typography variant="body2" color="text.secondary" noWrap>{details}</Typography>
+          {/* Categoria e banco também em até duas linhas: numa tela de 360 px, "Alimentação ·
+              Sem banco" virava "Alimenta…". */}
+          <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>
+            {details}
+          </Typography>
           {!done && <PendingBadge />}
         </Box>
         {/* Valor e, embaixo, a data: assim a descrição e a categoria ficam com mais espaço. */}

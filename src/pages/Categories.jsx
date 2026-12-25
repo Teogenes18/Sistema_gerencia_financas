@@ -26,6 +26,7 @@ import CategoryIcon from '@mui/icons-material/Category';
 import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
 import { useAuth } from '../context/AuthContext';
+import { contar } from '../core/text';
 import { categoryService } from '../services/CategoryService';
 import { transactionService } from '../services/TransactionService';
 import React from 'react';
@@ -105,7 +106,7 @@ export default function Categories() {
             )
           }
         >
-          <ListItemText primary={category.name} secondary={`${count} transação(ões)`} />
+          <ListItemText primary={category.name} secondary={contar(count, 'transação', 'transações')} />
         </ListItem>
       </React.Fragment>
     );
@@ -171,7 +172,7 @@ export default function Categories() {
 
       <Box mt={3}>
         <Button variant="text" startIcon={<ArrowBack />} onClick={() => navigate('/home')}>
-          Voltar para o Dashboard
+          Voltar para o início
         </Button>
       </Box>
 
@@ -239,7 +240,7 @@ function DeleteDialog({ category, categories, inUse, onClose, onDone }) {
         ) : (
           <>
             <Typography gutterBottom>
-              Esta categoria tem <strong>{inUse} transação(ões)</strong>. Para qual categoria elas devem ir?
+              Esta categoria tem <strong>{contar(inUse, 'transação', 'transações')}</strong>. Para qual categoria elas devem ir?
             </Typography>
             <TextField
               select

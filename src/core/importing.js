@@ -4,7 +4,7 @@
  * (que é quem decide). Faz parte do core: JavaScript puro, sem dependências.
  */
 const { isValidDate, validateTransaction, DESCRIPTION_MAX_LENGTH } = require('./validation');
-const { toCents, fromCents } = require('./money');
+const { toCents, fromCents, parseMoneyText } = require('./money');
 
 /** Máximo de linhas por importação, para a tela e o banco não travarem. */
 const IMPORT_MAX_ROWS = 10000;
@@ -12,75 +12,13 @@ const IMPORT_MAX_ROWS = 10000;
 const { simplify } = require('./text');
 
 /**
- * Valor monetário escrito por uma pessoa, um banco ou uma planilha.
- *
- * Aceita "1.234,56", "1234,56", "1234.56", "1,234.56", "R$ 50", "-50,00",
- * "50,00-" e "(50,00)" (negativo, como em extratos contábeis). Números também.
- * Com vírgula e ponto, o que aparece por último é o separador decimal. Só com
- * ponto, "1.234" (grupos de três) é milhar; "12.5" é decimal.
- *
- * @returns {{ cents: number, negative: boolean } | null} cents sempre positivo;
- *   null se não for um valor válido, se for zero ou se tiver mais de 2 casas decimais
+ * Valor de um extrato ou planilha (ver parseMoneyText em money.js). Zero não é um
+ * valor de transação: é recusado (linhas como "SALDO DO DIA 0,00").
+ * @returns {{ cents: number, negative: boolean } | null} cents sempre positivo
  */
 function parseAmount(value) {
-  if (typeof value === 'number') {
-    const cents = toCents(value);
-    if (cents === null || cents === 0 || Math.abs(value * 100 - cents) > 1e-6) return null;
-    return { cents: Math.abs(cents), negative: cents < 0 };
-  }
-  if (typeof value !== 'string') return null;
-
-  let text = value.replace(/[\s\u00a0]/g, '').replace(/^R\$/i, '');
-  let negative = false;
-  if (/^\(.*\)$/.test(text)) {
-    negative = true;
-    text = text.slice(1, -1);
-  }
-  if (/^[-−]/.test(text)) {
-    negative = !negative;
-    text = text.slice(1);
-  } else if (/[-−]$/.test(text)) {
-    negative = !negative;
-    text = text.slice(0, -1);
-  } else if (/^\+/.test(text)) {
-    text = text.slice(1);
-  }
-  text = text.replace(/^R\$/i, '');
-  if (!/^[\d.,]+$/.test(text) || !/\d/.test(text)) return null;
-
-  const lastComma = text.lastIndexOf(',');
-  const lastDot = text.lastIndexOf('.');
-  let integer;
-  let decimals = '';
-  if (lastComma >= 0 && lastDot >= 0) {
-    const decimalSep = lastComma > lastDot ? ',' : '.';
-    const thousandSep = decimalSep === ',' ? '.' : ',';
-    const [int, dec, extra] = text.split(decimalSep);
-    // A parte inteira usa o outro separador só entre grupos de três: "1.234.567".
-    const grouped = thousandSep === '.' ? /^\d{1,3}(\.\d{3})+$/ : /^\d{1,3}(,\d{3})+$/;
-    if (extra !== undefined || !grouped.test(int)) return null;
-    integer = int.split(thousandSep).join('');
-    decimals = dec;
-  } else if (lastComma >= 0) {
-    const parts = text.split(',');
-    if (parts.length !== 2) return null;
-    [integer, decimals] = parts;
-  } else if (lastDot >= 0) {
-    if (/^\d{1,3}(\.\d{3})+$/.test(text)) {
-      integer = text.split('.').join('');
-    } else {
-      const parts = text.split('.');
-      if (parts.length !== 2) return null;
-      [integer, decimals] = parts;
-    }
-  } else {
-    integer = text;
-  }
-
-  if (!/^\d+$/.test(integer || '0') || !/^\d{0,2}$/.test(decimals)) return null;
-  const cents = Number(integer || '0') * 100 + Number((decimals + '00').slice(0, 2));
-  if (!Number.isSafeInteger(cents) || cents === 0) return null;
-  return { cents, negative };
+  const parsed = parseMoneyText(value);
+  return parsed && parsed.cents !== 0 ? parsed : null;
 }
 
 /**

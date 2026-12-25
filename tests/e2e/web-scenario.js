@@ -108,7 +108,7 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     await page.getByLabel('E-mail').fill(email);
     await page.getByLabel('Senha', { exact: true }).fill(senha);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await page.getByText(/Bem-vindo,/).waitFor();
+    await page.getByText(/Olá,/).waitFor();
   };
 
   try {
@@ -182,11 +182,10 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     await page.getByLabel('E-mail').fill('bia.web@exemplo.com');
     await page.getByLabel('Senha', { exact: true }).fill('senha1234');
     await page.getByRole('button', { name: 'Cadastrar' }).click();
-    await page.getByText('Usuário cadastrado com sucesso.').waitFor();
+    // O cadastro já entra no app, com o nome digitado.
+    await page.getByText('Olá, Bia Web').waitFor();
     r.check(fake.accounts.has('bia.web@exemplo.com'), 'Cadastro na web cria a conta na nuvem');
-    await page.getByRole('button', { name: 'Entrar' }).waitFor();
-    await login('bia.web@exemplo.com', 'senha1234');
-    r.check(await page.getByText('Bem-vindo, Bia Web').isVisible(), 'Login na web mostra o nome do cadastro');
+    r.ok('Cadastro na web entra direto e mostra o nome');
     await page.getByRole('button', { name: 'Sair' }).click();
     await page.getByRole('heading', { name: 'Entrar' }).waitFor();
 
@@ -196,9 +195,29 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     r.ok('A web mostra a transação lançada no desktop');
     await shot('02-inicio');
 
+    // "Continuar conectado neste aparelho" vem marcado: fechar e abrir (aqui, recarregar)
+    // não pede a senha de novo, e a tela volta com os mesmos dados.
+    await page.reload();
+    await page.getByText('Feira do notebook').waitFor();
+    r.check(page.url().includes('#/home'), 'Continuar conectado: recarregar a página não pede o login de novo', page.url().split('#')[1]);
+
+    // Desmarcada (num computador emprestado), o login vive só na página.
+    await page.getByRole('button', { name: 'Sair' }).click();
+    await page.getByRole('heading', { name: 'Entrar' }).waitFor();
+    const caixa = page.getByRole('checkbox', { name: 'Continuar conectado neste aparelho' });
+    r.check(await caixa.isChecked(), 'Continuar conectado: a caixa vem marcada');
+    await caixa.uncheck();
+    r.check(!(await caixa.isChecked()), 'Continuar conectado: dá para desmarcar');
+    await login(account.email, account.password);
+    await page.reload();
+    await page.getByRole('heading', { name: 'Entrar' }).waitFor();
+    r.ok('Sem "Continuar conectado", recarregar a página pede o login de novo');
+    await login(account.email, account.password);
+    await page.getByText('Feira do notebook').waitFor();
+
     const desc = 'Mercado pela web';
     await page.getByRole('button', { name: 'Adicionar Transação' }).click();
-    await pick(dialog().getByRole('combobox', { name: 'Tipo' }), 'Despesa');
+    await dialog().getByRole('button', { name: 'Despesa', exact: true }).click();
     await dialog().getByLabel('Valor').fill('19.90');
     await dialog().getByLabel('Descrição').fill(desc);
     await pick(dialog().getByRole('combobox', { name: 'Categoria' }), 'Alimentação');
@@ -275,7 +294,7 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     await page.waitForTimeout(500); // fim da animação de abrir
     await shot('05-celular-nova-transacao');
     const mobileDesc = 'Café no celular';
-    await pick(dialog().getByRole('combobox', { name: 'Tipo' }), 'Despesa');
+    await dialog().getByRole('button', { name: 'Despesa', exact: true }).click();
     await dialog().getByLabel('Valor').fill('7.50');
     await dialog().getByLabel('Descrição').fill(mobileDesc);
     await pick(dialog().getByRole('combobox', { name: 'Categoria' }), 'Alimentação');
