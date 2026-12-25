@@ -1,4 +1,4 @@
-import { Box } from '@mui/material';
+import Box from '@mui/material/Box';
 
 // No Parcel 2, `import logo from '...svg'` não devolve o endereço da imagem. new URL(...,
 // import.meta.url) é a forma padrão e funciona em outros empacotadores.

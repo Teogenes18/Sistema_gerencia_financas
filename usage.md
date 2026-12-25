@@ -14,6 +14,10 @@ Bem-vindo ao manual de uso do **Gerenciador de Finanças**. Aqui está como usar
 
 **Desinstalar** o aplicativo não apaga os seus dados.
 
+**Outros aparelhos:**
+- **No navegador**, sem instalar nada: **https://teogenes18.github.io/Sistema_gerencia_financas/** (seção 13).
+- **No celular Android:** instale o arquivo `.apk` do app. O Android avisa que é um app de fora da Play Store: permita **instalar apps desconhecidos** para o app que abriu o arquivo (Arquivos, Chrome, Drive...) e toque em **Instalar**. Para atualizar, instale o APK novo por cima: os dados continuam.
+
 ---
 
 # 2. Cadastro e login

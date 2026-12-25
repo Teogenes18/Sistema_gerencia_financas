@@ -1,4 +1,4 @@
-import { Box } from '@mui/material';
+import Box from '@mui/material/Box';
 import { useIsMobile } from '../hooks/useIsMobile';
 import MobileNav, { MOBILE_NAV_HEIGHT } from './MobileNav';
 import TopBar from './TopBar';

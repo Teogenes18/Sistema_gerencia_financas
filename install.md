@@ -48,6 +48,7 @@ Este comando instala todas as dependências declaradas no arquivo `package.json`
 - **Electron** – Execução da aplicação como software desktop  
 - **Sequelize** – ORM para manipulação do banco de dados  
 - **better-sqlite3-multiple-ciphers** – Banco de dados local (SQLite) com criptografia  
+- **@supabase/supabase-js** – Conexão com a nuvem da sincronização  
 
 ### Frontend
 - **React / ReactDOM** – Construção da interface  
@@ -61,8 +62,13 @@ Este comando instala todas as dependências declaradas no arquivo `package.json`
 - **electron-builder** – Gera o instalador do Windows (executado pelo `npx`, não fica instalado no projeto)  
 - **electron-updater** – Atualização automática do app instalado (Releases do GitHub)  
 
+### Celular
+- **Capacitor** – App Android (a versão web dentro de um app; o APK é gerado no GitHub)  
+
 ### Qualidade
 - **Vitest** – Testes automatizados  
+- **Playwright** e **axe-core** – Teste de interface e auditoria de acessibilidade  
+- **PGlite** – PostgreSQL embutido, para testar o banco na nuvem sem conta no Supabase  
 
 ### Funcionalidades Extras
 - **Recharts** – Criação de gráficos financeiros  
@@ -129,7 +135,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **835 testes aprovados**.
+O resultado esperado é **837 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -156,6 +162,29 @@ npm run dist
 Gera `release/Gerenciador-de-Financas-Setup-<versão>.exe`. Não é preciso Visual Studio nem nenhuma ferramenta extra: na primeira vez, o `npx` baixa o `electron-builder` (versão fixa no `package.json`), e ele baixa o que precisa: no total, algumas centenas de MB, no cache do npm e em `%LOCALAPPDATA%\electron-builder` e `%LOCALAPPDATA%\electron`. Para testar o app empacotado sem instalar: `npm run test:pacote`. Para publicar uma versão, veja a seção "Gerando o instalador e publicando uma versão" do README.
 
 O instalador não é assinado: ao abri-lo, o Windows mostra o aviso do SmartScreen. Clique em **Mais informações** e em **Executar assim mesmo**.
+
+## 6.6 Versão Web
+
+```bash
+npm run dev-web      # para desenvolver: http://localhost:1235, com recarga automática
+npm run build:web    # gera o site em dist-web/
+```
+
+A versão web usa a conta da nuvem (veja o [Manual de Uso](./usage.md), seção 13). Ela é publicada sozinha no GitHub Pages a cada mudança na `main`: veja o [manual da equipe](./docs/operacao.md#3-publicar-uma-versão).
+
+## 6.7 App Android
+
+**Não é preciso instalar nada:** o GitHub gera e testa o APK a cada pull request. Como baixar, instalar no celular e gerar no próprio computador (com o Android Studio): [`android/README.md`](./android/README.md).
+
+## 6.8 Nuvem nos Testes e no Desenvolvimento
+
+**Ninguém precisa de conta no Supabase para desenvolver nem para rodar os testes**: eles usam um PostgreSQL embutido e um Supabase falso. Variáveis de ambiente úteis:
+
+| Variável | Para quê |
+|---|---|
+| `FINANCE_DISABLE_CLOUD=1` | abre o app do computador sem a sincronização |
+| `FINANCE_CLOUD_URL` e `FINANCE_CLOUD_KEY` | usa outro projeto do Supabase (por exemplo, um de testes) no lugar do oficial |
+| `electron_config_cache` | pasta onde o Electron é baixado na primeira vez (útil com pouco espaço no disco C:) |
 
 ---
 

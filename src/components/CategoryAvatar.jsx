@@ -1,15 +1,13 @@
-import { Box } from '@mui/material';
-import {
-  Category as CategoryIcon,
-  DirectionsCar,
-  Home as HomeIcon,
-  LocalHospital,
-  ReceiptLong,
-  Restaurant,
-  SportsEsports,
-  TrendingUp,
-  Work
-} from '@mui/icons-material';
+import Box from '@mui/material/Box';
+import CategoryIcon from '@mui/icons-material/Category';
+import DirectionsCar from '@mui/icons-material/DirectionsCar';
+import HomeIcon from '@mui/icons-material/Home';
+import LocalHospital from '@mui/icons-material/LocalHospital';
+import ReceiptLong from '@mui/icons-material/ReceiptLong';
+import Restaurant from '@mui/icons-material/Restaurant';
+import SportsEsports from '@mui/icons-material/SportsEsports';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Work from '@mui/icons-material/Work';
 import { simplify } from '../core/text';
 
 // Ícones das 8 categorias padrão (pelo nome, sem acento nem maiúscula). As categorias

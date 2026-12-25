@@ -1,40 +1,36 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { useNavigate } from 'react-router';
-import {
-  DeleteOutline,
-  FilterList,
-  Edit as EditIcon,
-  FileDownload,
-  FileUpload,
-  Search,
-  Close,
-  Add as AddIcon,
-  Visibility,
-  VisibilityOff
-} from '@mui/icons-material';
-import {
-  Box,
-  Button,
-  Chip,
-  Container,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  List,
-  ListItem,
-  ListItemText,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-  Switch,
-  InputAdornment,
-  Fab,
-  Tooltip
-} from '@mui/material';
+import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import FilterList from '@mui/icons-material/FilterList';
+import EditIcon from '@mui/icons-material/Edit';
+import FileDownload from '@mui/icons-material/FileDownload';
+import FileUpload from '@mui/icons-material/FileUpload';
+import Search from '@mui/icons-material/Search';
+import Close from '@mui/icons-material/Close';
+import AddIcon from '@mui/icons-material/Add';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Container from '@mui/material/Container';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import Switch from '@mui/material/Switch';
+import InputAdornment from '@mui/material/InputAdornment';
+import Fab from '@mui/material/Fab';
+import Tooltip from '@mui/material/Tooltip';
 import ResponsiveDialog from '../components/ResponsiveDialog';
 import TransactionRowMobile, { PendingBadge } from '../components/TransactionRowMobile';
 import CategoryAvatar from '../components/CategoryAvatar';
