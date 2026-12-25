@@ -413,3 +413,16 @@ O resumo do que fazer depois de baixar as alterações fica no
      - `tests/core/moneyInput.test.js`;
      - 7 casos de "continuar conectado" em `tests/web/webRuntime.test.js`;
      - o teste de interface digita valores como `1.000,00` e `45,90`, usa os botões de tipo e o "Preencher as que faltam", confere que o cadastro entra direto e que recarregar a página não pede o login (e pede, com a caixa desmarcada).
+40. **Preparação do lançamento da 1.0.0** (etapa 4.4, sem a licença e a seção Equipe, que ficam para depois). Nada novo para instalar.
+   - **Revisão dos textos legais** (feita pela equipe, sem advogado):
+     - **Exatidão:** a política, os termos e o site diziam que a nuvem é "só se você quiser" e que os dados ficam "só no seu aparelho". Isso vale só para o computador: no navegador e no Android, a conta do app é a conta da nuvem, e os dados vão também para lá. Os textos agora dizem isso.
+     - **Política de Privacidade:**
+       - direito à portabilidade (o arquivo de backup);
+       - prazo de resposta de 15 dias (art. 19);
+       - por que não há encarregado de dados: o projeto é agente de pequeno porte (Resolução CD/ANPD nº 2/2022), e o canal é o e-mail do projeto;
+       - as cópias no GitHub são uma transferência internacional (art. 33) e por isso vão criptografadas.
+     - **Termos de Uso:** a recuperação da senha esquecida só funciona no computador. No navegador e no Android, a senha é a única forma de entrar.
+     - **Tela de entrar:** "Seus dados ficam criptografados" virou "Só você vê os seus dados, com conexão segura". No navegador, os dados guardados no aparelho não são criptografados.
+     - **Fica pendente:** a política identifica a controladora só como "uma equipe de estudantes". A LGPD (art. 9º) pede a identificação, e isso fica para a decisão sobre a seção Equipe.
+   - **Notas da versão:** as novidades de cada versão ficam em `docs/versoes/X.Y.Z.md`, escritas para quem usa o app, e vão para a página do Release. O workflow recusa uma versão para todo mundo sem esse arquivo. A primeira é a [`1.0.0`](./versoes/1.0.0.md).
+   - **Manual da equipe:** o passo de escrever as notas antes da tag ([seção 3](./operacao.md#3-publicar-uma-versão)).

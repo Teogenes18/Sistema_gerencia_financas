@@ -109,6 +109,13 @@ describe('workflow "Publicar uma versão"', () => {
     expect(workflow.slice(0, workflow.indexOf('  publicar:'))).not.toMatch(/contents: write/);
   });
 
+  it('versão para todo mundo exige as notas em docs/versoes/X.Y.Z.md, e elas vão para o Release', () => {
+    expect(workflow).toContain('[ "$prerelease" = false ] && [ ! -f "docs/versoes/$base.md" ]');
+    expect(workflow).toContain('cat "docs/versoes/${VERSION%%-*}.md"');
+    const version = JSON.parse(read('package.json')).version;
+    expect(fs.existsSync(path.join(root, 'docs', 'versoes', `${version}.md`))).toBe(true);
+  });
+
   it('versão de teste vira pré-lançamento e não atualiza o site', () => {
     expect(workflow).toContain('flags+=(--prerelease)');
     expect(workflow).toMatch(/if: needs\.conferir\.outputs\.prerelease == 'false'\s*\n[\s\S]*gh workflow run web\.yml --ref main/);

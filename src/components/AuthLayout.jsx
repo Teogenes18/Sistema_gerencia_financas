@@ -7,7 +7,7 @@ import BrandMark from './BrandMark';
 const HIGHLIGHTS = [
   'Funciona mesmo sem internet',
   'Sincroniza o computador, a web e o celular',
-  'Seus dados ficam criptografados'
+  'Só você vê os seus dados, com conexão segura'
 ];
 
 /**

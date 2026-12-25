@@ -60,7 +60,12 @@ Automática: o merge na `main` publica em cerca de 3 minutos o site oficial em
 Publicar a versão web**.
 
 ### App do Windows e app Android (juntos, numa versão)
-1. **Mude o número da versão**, num pull request como os outros: `npm version patch --no-git-tag-version` (ou `minor`, ou `major`). Isso muda o `package.json` e o `package-lock.json`. Faça o commit ("versão 1.2.3"), abra o PR e faça o merge.
+1. **Mude o número da versão e escreva as notas**, num pull request como os outros:
+   - `npm version patch --no-git-tag-version` (ou `minor`, ou `major`). Isso muda o `package.json` e o `package-lock.json`.
+   - Crie `docs/versoes/1.2.3.md` com as novidades, escritas para quem usa o app (veja [`docs/versoes/1.0.0.md`](./versoes/1.0.0.md)). Elas vão para a página do Release, abaixo das instruções de download. Sem esse arquivo, o workflow recusa a versão; a versão de teste não precisa dele.
+   - Se a Política de Privacidade ou os Termos mudarem, conte isso nas notas: as duas páginas prometem esse aviso.
+
+   Faça o commit ("versão 1.2.3"), abra o PR e faça o merge.
 2. **Rode os testes locais** na `main` atualizada: `npm test`, `npm run test:e2e` e `npm run test:pacote`.
 3. **Crie e envie a tag**, com a mesma versão do `package.json`:
    ```bash
