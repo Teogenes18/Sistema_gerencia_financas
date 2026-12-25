@@ -21,10 +21,14 @@ export function AuthProvider({ children }) {
   const [notice, setNotice] = useState(null);
 
   useEffect(() => {
-    checkUserExists();
+    (async () => {
+      await checkUserExists({ keepLoading: true });
+      await restoreSession();
+      setLoading(false);
+    })();
   }, []);
 
-  const checkUserExists = async () => {
+  const checkUserExists = async ({ keepLoading = false } = {}) => {
     try {
       const result = await userService.checkUserExists();
       setUserExists(Boolean(result?.userExists));
@@ -35,7 +39,17 @@ export function AuthProvider({ children }) {
       console.error('Erro ao verificar usuário existente:', error);
       setUserExists(true);
     } finally {
-      setLoading(false);
+      if (!keepLoading) setLoading(false);
+    }
+  };
+
+  /** Na web e no Android, entra sozinho com o login guardado ("Continuar conectado"). */
+  const restoreSession = async () => {
+    try {
+      const result = await userService.restoreSession();
+      if (result?.success) setUser({ id: result.userId, nome: result.nome });
+    } catch (error) {
+      console.error('Erro ao voltar com o login guardado:', error);
     }
   };
 

@@ -22,8 +22,8 @@ Bem-vindo ao manual de uso do **Gerenciador de Finanças**. Aqui está como usar
 
 # 2. Cadastro e login
 
-- No primeiro acesso, clique em **Cadastre-se**, informe nome, e-mail e senha e clique em **Cadastrar**.
-- Depois, informe o e-mail e a senha e clique em **Entrar** (ou tecle Enter).
+- No primeiro acesso, clique em **Cadastre-se**, informe nome, e-mail e senha e clique em **Cadastrar**. O app já entra na sua conta.
+- Nas próximas vezes, informe o e-mail e a senha e clique em **Entrar** (ou tecle Enter).
 - **Mostrar senha:** o botão de **olho** dentro do campo de senha mostra o que você digitou, para conferir se está certo. Clique de novo para esconder. Ele existe também no cadastro e nas senhas da sincronização.
 - Várias pessoas podem usar o aplicativo no mesmo computador, cada uma com a própria conta: ninguém vê os dados de outra pessoa.
 - Para sair, clique em **Sair**, no canto superior direito.
@@ -53,8 +53,10 @@ O modo escuro e o "esconder valores" ficam guardados **neste aparelho** e valem 
 ## Adicionar
 
 1. Clique em **Adicionar Transação**.
-2. Preencha **Tipo** (receita ou despesa), **Valor**, **Data**, **Descrição**, **Categoria**, **Banco** (opcional) e **Status** (efetuada ou pendente).
-3. Clique em **Salvar Transação**.
+2. Escolha o **tipo** nos dois botões do alto: **Despesa** (já vem marcada, porque é o mais comum) ou **Receita**.
+3. Preencha **Valor**, **Descrição**, **Data**, **Categoria**, **Banco** (opcional; **Nenhum (sem banco)** se não quiser) e **Status** (efetuada ou pendente).
+   - O valor pode ser digitado como se escreve no Brasil: `1.250,00`, `1250,5` ou `45,90`. O ponto como decimal (`45.90`) também vale.
+4. Clique em **Salvar Transação**.
 
 ## Editar, marcar como pendente e excluir
 
@@ -78,7 +80,7 @@ Cada transação do extrato mostra o ícone da categoria, a descrição, a data,
 
 Em **Meus Bancos**:
 
-- **Novo Banco:** informe o nome e o saldo inicial.
+- **Novo Banco:** informe o nome e o saldo inicial (quanto havia no banco quando você começou a usar o app; pode ser 0 ou negativo), como `1.250,00`.
 - **Lápis:** muda o nome e o saldo inicial.
 - **Interruptor:** ativa ou desativa o banco. Um banco inativo não entra no saldo total.
 - **Lixeira:** exclui o banco. Se ele tiver transações, você escolhe se elas vão para outro banco ou ficam sem banco.
@@ -109,7 +111,7 @@ Só as transações efetuadas entram nos gráficos. **Exportar PDF** salva o gr�
 
 1. No extrato, clique em **Importar** e escolha o arquivo `.csv` (pode ser o extrato do seu banco ou uma planilha salva como CSV).
 2. **Revisar dados:** confira as transações encontradas. Linhas com valor ou data que não puderam ser lidos aparecem numa lista, com o número da linha.
-3. **Conciliação:** complete o que faltar (descrição, tipo ou categoria).
+3. **Conciliação:** complete o que faltar (descrição, tipo ou categoria). Em **Preencher as que faltam**, você escolhe um tipo e uma categoria e clica em **Aplicar**: eles vão para todas as linhas que estavam sem tipo ou sem categoria. Valor **positivo** sem tipo fica para você decidir: no extrato da conta costuma ser receita; na fatura do cartão, é despesa.
 4. **Banco:** escolha o banco das transações (opcional).
 5. **Confirmar:** o aplicativo avisa se alguma transação **já existe** (mesma data, valor, tipo, banco e descrição); ela é ignorada, a menos que você marque **Importar mesmo assim**.
 
@@ -176,8 +178,9 @@ O app também abre num navegador, no computador ou no celular: **https://teogene
 
 - **Entrar:** use o e-mail e a senha da **conta da nuvem**, a mesma da seção 12. Na web, ela é a sua conta do app. Quem ainda não tem pode clicar em **Cadastre-se**.
 - **Os mesmos dados:** o que você lança na web aparece nos seus computadores, e o que lança neles aparece na web.
-- **Sem internet**, a página continua funcionando enquanto estiver aberta, e as alterações vão para a nuvem quando a conexão voltar. Para **entrar**, precisa de internet.
-- **Sair:** use **Sair** na tela inicial, principalmente num computador que não é seu. Os seus dados são apagados do navegador, e continuam na nuvem e nos seus computadores. Se ainda houver alterações sem enviar (sem internet), elas ficam guardadas no navegador até você entrar de novo, e o app avisa.
+- **Continuar conectado neste aparelho:** a caixa da tela de entrar vem marcada. Com ela, o app abre direto nas próximas vezes, sem pedir a senha, e **até sem internet**: você vê e lança as transações, e elas vão para a nuvem quando a conexão voltar. Num computador emprestado ou compartilhado, **desmarque** a caixa: aí o login só vale enquanto a página estiver aberta. Se a conta for excluída em outro aparelho, o login guardado deixa de valer.
+- **Sem internet**, a página continua funcionando, e as alterações vão para a nuvem quando a conexão voltar. Para entrar com a senha (sem o login guardado), precisa de internet.
+- **Sair:** use **Sair** na tela inicial, principalmente num computador que não é seu. O login guardado é esquecido, os seus dados são apagados do navegador, e continuam na nuvem e nos seus computadores. Se ainda houver alterações sem enviar (sem internet), elas ficam guardadas no navegador até você entrar de novo, e o app avisa.
 - **Backup**, na web, baixa o arquivo pelo navegador, e a restauração pede que você escolha o arquivo.
 
 ## No celular

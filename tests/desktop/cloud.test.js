@@ -195,7 +195,7 @@ describe('conectado', () => {
     const reopened = createCloudSync({ createClient, config: config(), store: pc.device.store, sessions: pc.sessions, logger: quiet });
     expect(await reopened.status(pc.local())).toMatchObject({ connected: true, email: 'ana@exemplo.com' });
     await addTx(pc, 'Depois de reabrir');
-    expect((await reopened.syncNow(pc.local())).message).toMatch(/1 alteração\(ões\) enviada/);
+    expect((await reopened.syncNow(pc.local())).message).toMatch(/1 alteração enviada/);
   });
 
   it('sincronizar agora: envia, recebe e diz o que mudou', async () => {
@@ -206,7 +206,7 @@ describe('conectado', () => {
     await b.cloud.signIn(b.local(), { email: 'ana@exemplo.com', senha: 'senha1234' });
     await addTx(b, 'Do b');
     await b.cloud.syncNow(b.local());
-    expect((await a.cloud.syncNow(a.local())).message).toBe('Sincronizado: 1 recebida(s).');
+    expect((await a.cloud.syncNow(a.local())).message).toBe('Sincronizado: 1 recebida.');
   });
 
   it('sem internet: avisa, guarda o erro no status e funciona quando a conexão volta', async () => {

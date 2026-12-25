@@ -176,7 +176,7 @@ describe('deleteBank', () => {
     const itau = await createBank(ana, 'Itaú');
     await transactionController.addTransaction(ana, txPayload({ bankId: nubank.id }));
     const result = await bankController.deleteBank(ana, nubank.id, { transactions: 'move', targetBankId: itau.id });
-    expect(result).toMatchObject({ success: true, moved: 1, message: 'Banco excluído. 1 transação(ões) movida(s).' });
+    expect(result).toMatchObject({ success: true, moved: 1, message: 'Banco excluído. 1 transação movida.' });
     expect((await transactionController.listTransactions(ana))[0].bankId).toBe(itau.id);
   });
 

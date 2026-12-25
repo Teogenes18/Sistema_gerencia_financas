@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Correções do teste simulado com pessoas**: valores como `1.250,00` (antes viravam R$ 1,25), a despesa como tipo padrão, "Continuar conectado" na web e no Android (abre até sem internet), o cadastro já entra no app e o "Preencher as que faltam" da importação (item 39).
 - **Excluir a conta pelo app** (LGPD), com uma função nova na nuvem, já aplicada no projeto (item 38).
 - **Ajuda e sugestões** no app, o e-mail do projeto (contato.gerenciadorfinancas@gmail.com) e o guia para quem vai testar (item 37).
 - **Revisão do site**: mais leve, com prévia ao compartilhar o link, mapa do site e página 404 própria (item 36).
@@ -102,7 +103,7 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 | `npm run dev-web` | Versão web com recarga automática, em http://localhost:1235 |
 | `npm run test:pacote` | Gera o instalador e testa o app empacotado, sem instalar |
 
-O resultado esperado do `npm test` é **896 testes aprovados**.
+O resultado esperado do `npm test` é **910 testes aprovados**.
 
 **Sobre as "falhas esperadas":** um bug conhecido pode ser documentado como um teste marcado com `it.fails`. Ele falha de propósito e aparece como *expected fail* no resultado, o que é normal. Quando o bug for corrigido, o teste vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste. Hoje não há nenhum: todos os bugs registrados assim na auditoria já foram corrigidos.
 
@@ -114,7 +115,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`216 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`221 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste no Android (só no GitHub)

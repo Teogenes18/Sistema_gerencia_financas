@@ -11,14 +11,23 @@ import {
   syncMessage,
   changeCloudPassword,
   deleteCloudAccount,
-  pendingCount
+  pendingCount,
+  isOfflineError
 } from '../../core/sync/cloudAccount';
+
+/** Onde o cliente da nuvem guarda o login (com "Continuar conectado"). */
+export const LOGIN_STORAGE_KEY = 'financas-login';
+/** A escolha da caixa "Continuar conectado neste aparelho" ('1' ou '0'). */
+export const REMEMBER_KEY = 'financas-continuar-conectado';
 
 /**
  * A versão web do app: o navegador é mais um "aparelho".
  *
- * - O login é a própria conta da nuvem (e-mail e senha). O login só vive enquanto a
- *   aba está aberta: cada visita pede a senha, como no desktop.
+ * - O login é a própria conta da nuvem (e-mail e senha). Com "Continuar conectado neste
+ *   aparelho" (o padrão), ele fica guardado no navegador (authStorage) e o app abre
+ *   direto na próxima visita, até sem internet: no celular, o Android fecha o app em
+ *   segundo plano a toda hora, e pedir a senha a cada vez tornava o app inútil sem
+ *   rede. Sem a caixa, o login só vive enquanto a página está aberta.
  * - Os dados ficam num banco do navegador (o armazenamento em memória do core,
  *   guardado no IndexedDB) e usam as mesmas regras e o mesmo motor de sincronização
  *   do desktop. Sem internet, tudo continua funcionando na aba aberta.
@@ -32,6 +41,9 @@ export function createWebRuntime({
   createClient,
   config,
   persistence,
+  authStorage = null,
+  restoreTimeoutMs = 5000,
+  isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false,
   intervalMs = 5 * 60 * 1000,
   debounceMs = 5000,
   now = () => new Date(),
@@ -47,10 +59,41 @@ export function createWebRuntime({
 
   const fail = (message) => ({ success: false, message });
 
+  // O login fica no authStorage (que sobrevive a fechar a aba) só com "Continuar
+  // conectado"; sem a caixa, fica na memória desta página e some com ela.
+  const memoryLogin = new Map();
+  let remember = authStorage ? authStorage.getItem(REMEMBER_KEY) !== '0' : false;
+  const loginStorage = {
+    getItem: (k) => (memoryLogin.has(k) ? memoryLogin.get(k) : authStorage ? authStorage.getItem(k) : null),
+    setItem: (k, v) => {
+      if (remember && authStorage) {
+        authStorage.setItem(k, v);
+        memoryLogin.delete(k);
+      } else {
+        memoryLogin.set(k, v);
+        if (authStorage) authStorage.removeItem(k);
+      }
+    },
+    removeItem: (k) => {
+      memoryLogin.delete(k);
+      if (authStorage) authStorage.removeItem(k);
+    }
+  };
+
+  /** O login guardado neste aparelho, sem falar com a nuvem (para abrir sem internet). */
+  function storedLogin() {
+    try {
+      const saved = JSON.parse(loginStorage.getItem(LOGIN_STORAGE_KEY) || 'null');
+      return saved && saved.user && saved.user.id ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+
   function cloud() {
     if (!client) {
       client = createClient(config.url, config.publishableKey, {
-        auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false }
+        auth: { persistSession: true, storage: loginStorage, storageKey: LOGIN_STORAGE_KEY, autoRefreshToken: true, detectSessionInUrl: false }
       });
     }
     return client;
@@ -102,15 +145,25 @@ export function createWebRuntime({
    * Abre o banco do navegador da conta: o que estava guardado (se for do mesmo
    * workspace) ou um banco novo, com o workspace da nuvem.
    */
-  async function openWorkspace(user) {
+  /**
+   * @param {{ offline?: boolean }} [options] offline: sem internet, abre os dados já
+   *   guardados neste navegador (ao voltar com o login guardado).
+   */
+  async function openWorkspace(user, { offline = false } = {}) {
     const client = cloud();
-    // Sem workspace na nuvem (primeira entrada), cria um aqui; o motor de sincronização o
-    // cria na nuvem no primeiro envio (create_workspace), logo depois do login.
-    const workspaceId = chooseWorkspace(await listMemberships(client, user.id), null) || newId();
-    const store = createMemoryStore({ clock: now });
-
     const key = storageKey(user.id);
     const saved = await persistence.load(key);
+    // Sem workspace na nuvem (primeira entrada), cria um aqui; o motor de sincronização o
+    // cria na nuvem no primeiro envio (create_workspace), logo depois do login.
+    let workspaceId;
+    try {
+      workspaceId = chooseWorkspace(await listMemberships(client, user.id), null) || newId();
+    } catch (error) {
+      if (!offline || !saved || !isOfflineError(error)) throw error;
+      workspaceId = saved.workspaceId;
+    }
+    const store = createMemoryStore({ clock: now });
+
     if (saved && saved.workspaceId === workspaceId) {
       store.importState(saved.state);
     } else {
@@ -129,6 +182,14 @@ export function createWebRuntime({
 
     const session = { userId: user.id, workspaceId };
     return { user, session, store, key, rules: createRules(store), engine: createSyncEngine({ store, api: createCloudApi(client, store) }) };
+  }
+
+  /** O id e o nome da conta, como as telas esperam (sem o workspace). */
+  const whoIs = (user) => ({ userId: user.id, nome: (user.user_metadata && user.user_metadata.nome) || user.email });
+
+  function startTimers() {
+    cancelTimers();
+    intervalTimer = setInterval(backgroundSync, intervalMs);
   }
 
   const requireOpen = () => {
@@ -176,6 +237,9 @@ export function createWebRuntime({
       if (!available) return fail('A versão web não está disponível.');
       const email = normalizeEmail(credentials && credentials.email);
       if (!email || !credentials.senha) return fail('Preencha e-mail e senha.');
+      // A caixa vem marcada: só um false explícito deixa o login só nesta página.
+      remember = Boolean(authStorage) && credentials.continuarConectado !== false;
+      if (authStorage) authStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
       const { data, error } = await cloud().auth.signInWithPassword({ email, password: credentials.senha });
       if (error) {
         return fail(error.code === 'invalid_credentials' ? 'E-mail ou senha inválidos.' : friendlyCloudError(error));
@@ -188,11 +252,55 @@ export function createWebRuntime({
       }
       state = { syncing: false, lastSyncAt: null, lastError: null, failed: 0 };
       await runSync().catch(() => {});
-      cancelTimers();
-      intervalTimer = setInterval(backgroundSync, intervalMs);
-      const nome = (data.user.user_metadata && data.user.user_metadata.nome) || email;
+      startTimers();
       // Como o desktop (main.js): as telas recebem o id da conta (mas não o workspace).
-      return { success: true, message: 'Login bem-sucedido.', userId: data.user.id, nome };
+      return { success: true, message: 'Login bem-sucedido.', ...whoIs(data.user) };
+    },
+
+    /**
+     * Ao abrir o app: volta com o login guardado ("Continuar conectado"), sem pedir a
+     * senha. Sem internet, abre os dados guardados neste navegador; a sincronização
+     * volta sozinha com a conexão. Se a nuvem recusar o login (a senha foi trocada ou a
+     * conta foi excluída em outro aparelho), esquece o login e mostra a tela de entrar.
+     * @returns {Promise<{ success: boolean, userId?: string, nome?: string }>}
+     */
+    async restoreSession() {
+      if (!available) return { success: false };
+      if (current) return { success: true, ...whoIs(current.user) };
+      const saved = storedLogin();
+      if (!saved) return { success: false };
+
+      let user = saved.user;
+      let offline = !isOnline();
+      if (!offline) {
+        // getUser confere o login com a nuvem (e o renova se venceu): uma conta excluída em
+        // outro aparelho deixa de valer aqui. Sem resposta em alguns segundos, segue sem rede.
+        let timer;
+        const timeout = new Promise((resolve) => {
+          timer = setTimeout(() => resolve({ timedOut: true }), restoreTimeoutMs);
+        });
+        const result = await Promise.race([cloud().auth.getUser().catch((error) => ({ error })), timeout]);
+        clearTimeout(timer);
+        if (result.timedOut || (result.error && isOfflineError(result.error))) {
+          offline = true;
+        } else if (result.data && result.data.user) {
+          user = result.data.user;
+        } else {
+          await cloud().auth.signOut({ scope: 'local' }).catch(() => {});
+          loginStorage.removeItem(LOGIN_STORAGE_KEY);
+          return { success: false };
+        }
+      }
+      try {
+        current = await openWorkspace(user, { offline: true });
+      } catch (error) {
+        logger.warn('Não foi possível abrir os dados com o login guardado:', error);
+        return { success: false };
+      }
+      state = { syncing: false, lastSyncAt: null, lastError: null, failed: 0 };
+      if (!offline) await runSync().catch(() => {});
+      startTimers();
+      return { success: true, offline, ...whoIs(user) };
     },
 
     /**
@@ -211,7 +319,7 @@ export function createWebRuntime({
       await cloud().auth.signOut({ scope: 'local' }).catch(() => {});
       return pending === 0
         ? { success: true, kept: 0 }
-        : { success: true, kept: pending, message: `${pending} alteração(ões) ainda não foram enviadas e ficaram guardadas neste navegador. Entre de novo com internet para enviá-las.` };
+        : { success: true, kept: pending, message: pending === 1 ? '1 alteração ainda não foi enviada e ficou guardada neste navegador. Entre de novo com internet para enviá-la.' : `${pending} alterações ainda não foram enviadas e ficaram guardadas neste navegador. Entre de novo com internet para enviá-las.` };
     },
 
     /**

@@ -374,3 +374,42 @@ O resumo do que fazer depois de baixar as alterações fica no
      - novos casos em `tests/desktop/cloud.test.js` e `tests/web/webRuntime.test.js`;
      - o teste de interface exclui pela web a conta criada no cenário;
      - o Supabase falso esquece o login da conta excluída, como o de verdade.
+39. **Correções do teste simulado com pessoas** (etapa 4.3). Sem pessoas para testar agora, a equipe simulou duas: uma no celular (360 px), que nunca usou o app, e outra num notebook, importando o extrato do banco. Elas seguiram o [guia para quem vai testar](./roteiro-de-testes.md) na versão web, com a nuvem falsa dos testes. Nada novo para instalar.
+   - **Graves:**
+     - **Valores com ponto de milhar:** "1.250,00" no saldo do banco, ou "3.500,00" numa transação, viravam **R$ 1,25** e **R$ 3,50**, sem aviso. Os campos de valor agora entendem o jeito brasileiro (`1.250,00`, `1250,5`) e também o ponto decimal (`45.90`), e mostram "R$" na frente.
+     - **Despesa lançada como receita:** o tipo vinha em "Receita", numa lista que ninguém olha. Agora são dois botões grandes no alto, **Despesa** (o padrão) e **Receita**.
+     - **Web e Android pediam a senha toda vez:** o login não ficava guardado, e sem internet não dava nem para abrir os dados. A tela de entrar ganhou **"Continuar conectado neste aparelho"**, marcada por padrão (decisão do usuário em 2026-12-25). Com ela, o app abre direto, até sem internet. Num computador emprestado, a pessoa desmarca, e o login vive só enquanto a página estiver aberta.
+   - **Importação:**
+     - **"Preencher as que faltam"** escolhe o tipo e a categoria de todas as linhas incompletas de uma vez. Antes era uma por uma, e um extrato real tem dezenas de linhas.
+     - no modo escuro, o exemplo de arquivo estava ilegível (fundo claro com letras claras).
+   - **Cadastro:** depois de criar a conta, a pessoa já entra no app. Antes voltava para a tela de login e tinha que digitar tudo de novo.
+   - **Tela inicial:**
+     - quem está começando vê por onde começar: "Lançar a primeira transação" e "Cadastrar um banco";
+     - no celular, a categoria e o banco de cada transação aparecem em até duas linhas (antes, "Alimentação" virava "Alimenta…").
+   - **Formulário da transação:** "Nova" e "Editar" têm os mesmos campos, na mesma ordem; antes eram duas cópias, em ordens diferentes. "Nova" também ganhou "Nenhum (sem banco)".
+   - **Gráficos:**
+     - no celular, os filtros ocupam a largura toda;
+     - a legenda era anunciada a leitores de tela como "[object Object] legend icon";
+     - a data da dica aparece como 25/12/2026.
+   - **Textos:**
+     - "Olá, Carla" no lugar de "Bem-vindo";
+     - "1 transação" e "2 transações" no lugar de "transação(ões)", em todas as mensagens;
+     - "Voltar para o início" no lugar de "Voltar para o Dashboard";
+     - "Salvar banco" no lugar de "Salvar Conta";
+     - a busca do extrato com um texto que cabe no celular.
+
+   **Para quem desenvolve:**
+   - **Valores:**
+     - `parseMoneyText`, `parseMoneyInput` e `formatMoneyInput` ficam em [`src/core/money.js`](../src/core/money.js). A leitura é a mesma da importação: `parseAmount` passou a usá-la e continua recusando o zero.
+     - o campo é o [`MoneyField`](../src/components/MoneyField.jsx), com texto, `inputMode="decimal"` e as regras `positiveMoneyRules` e `balanceMoneyRules`. Não use `type="number"` para dinheiro.
+   - **Transação:** os campos de "Nova" e "Editar" estão em [`TransactionFields`](../src/components/TransactionFields.jsx).
+   - **Plural:** `contar(n, singular, plural)` fica em [`src/core/text.js`](../src/core/text.js).
+   - **Continuar conectado** ([`webRuntime.js`](../src/platform/web/webRuntime.js)):
+     - o cliente do Supabase guarda o login (`persistSession`) num armazenamento próprio. Com a caixa marcada, ele vai para o `localStorage`, na chave `financas-login`; sem ela, fica na memória da página. A escolha fica em `financas-continuar-conectado`;
+     - ao abrir o app, `restoreSession()` confere o login com `getUser`. Se a nuvem recusar (conta excluída), esquece o login. Sem resposta em 5 s, ou sem rede, abre os dados do IndexedDB (`openWorkspace(user, { offline: true })`);
+     - o desktop não muda: lá o login local é pedido a cada abertura.
+   - **Erros de rede:** o teste de "sem internet" virou `isOfflineError`, em [`cloudAccount.js`](../src/core/sync/cloudAccount.js).
+   - **Testes:**
+     - `tests/core/moneyInput.test.js`;
+     - 7 casos de "continuar conectado" em `tests/web/webRuntime.test.js`;
+     - o teste de interface digita valores como `1.000,00` e `45,90`, usa os botões de tipo e o "Preencher as que faltam", confere que o cadastro entra direto e que recarregar a página não pede o login (e pede, com a caixa desmarcada).

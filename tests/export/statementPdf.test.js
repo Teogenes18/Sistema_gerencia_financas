@@ -43,7 +43,7 @@ describe('buildStatementPdf', () => {
     expect(text).toMatch(/\(R\$\s1\.000,00\)/);
     expect(text).toMatch(/\(R\$\s250,50\)/);
     expect(text).toMatch(/\(R\$\s749,50\)/);
-    expect(text).toContain('1 pendente\\(s\\), que não entram nos totais.');
+    expect(text).toContain('1 pendente, que não entra nos totais.');
   });
 
   it('não altera a lista recebida', () => {

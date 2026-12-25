@@ -1,7 +1,7 @@
 const { fromCents } = require('../money');
 const { newId } = require('../ids');
 const { validateTransaction } = require('../validation');
-const { sameName } = require('../text');
+const { sameName, contar } = require('../text');
 const { assertSession, byName, compareText, time } = require('./shared');
 
 /**
@@ -202,7 +202,7 @@ function createBackupRules(store) {
 
     return {
       success: true,
-      message: `Backup restaurado: ${transactions.length} transação(ões), ${banks.length} banco(s) e ${categories.length} categoria(s) própria(s).`,
+      message: `Backup restaurado: ${contar(transactions.length, 'transação', 'transações')}, ${contar(banks.length, 'banco', 'bancos')} e ${contar(categories.length, 'categoria própria', 'categorias próprias')}.`,
       restored: counts(backup.data),
       safetyCopy
     };

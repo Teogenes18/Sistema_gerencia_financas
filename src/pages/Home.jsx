@@ -32,11 +32,14 @@ import InputAdornment from '@mui/material/InputAdornment';
 import Fab from '@mui/material/Fab';
 import Tooltip from '@mui/material/Tooltip';
 import ResponsiveDialog from '../components/ResponsiveDialog';
+import TransactionFields from '../components/TransactionFields';
+import { parseMoneyInput, formatMoneyInput } from '../core/money';
 import TransactionRowMobile, { PendingBadge } from '../components/TransactionRowMobile';
 import CategoryAvatar from '../components/CategoryAvatar';
 import { usePreferences } from '../context/PreferencesContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAuth } from '../context/AuthContext';
+import { contar } from '../core/text';
 import { buildStatementCsv, buildStatementPdf, downloadText, statementFileName } from '../export/statementExport';
 import { filterByPeriod, filterTransactions, formatDateBR, fullPeriod, statementSummary } from '../core/statement';
 import { expensesByCategory } from '../core/reports';
@@ -105,7 +108,7 @@ export default function Home() {
   
   const { control, register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm({
     defaultValues: {
-      tipo: 'receita',
+      tipo: 'despesa',
       valor: '',
       data: getTodayDate(),
       descricao: '',
@@ -170,7 +173,7 @@ export default function Home() {
     try {
       const result = await transactionService.addTransaction({
         transactionType: data.tipo,
-        amount: parseFloat(data.valor),
+        amount: parseMoneyInput(data.valor),
         occurredOn: data.data,
         description: data.descricao.trim(),
         categoryId: data.categoryId || null,
@@ -210,7 +213,7 @@ export default function Home() {
   const closeTransactionModal = () => {
     setIsModalOpen(false);
     reset({
-      tipo: 'receita',
+      tipo: 'despesa',
       valor: '',
       data: getTodayDate(),
       descricao: '',
@@ -226,7 +229,7 @@ export default function Home() {
       tipo: transaction.transactionType,
       status: transaction.status,
       descricao: transaction.description,
-      valor: transaction.amount,
+      valor: formatMoneyInput(transaction.amount),
       data: transaction.occurredOn,
       categoryId: transaction.categoryId,
       bankId: transaction.bankId ?? ''
@@ -247,7 +250,7 @@ export default function Home() {
         transactionType: data.tipo,
         status: Number(data.status),
         description: data.descricao.trim(),
-        amount: parseFloat(data.valor),
+        amount: parseMoneyInput(data.valor),
         occurredOn: data.data,
         categoryId: data.categoryId,
         bankId: data.bankId || null
@@ -376,7 +379,7 @@ export default function Home() {
     <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 3.5 }, px: { xs: 2, sm: 3 } }}>
       <Box sx={{ mb: 2.5 }}>
         {/* overflowWrap: um nome sem espaços (às vezes é o e-mail) quebra em vez de alargar a tela. */}
-        <Typography variant="h5" component="h1" sx={{ overflowWrap: 'anywhere' }}>Bem-vindo, {user?.nome || 'usuário'}</Typography>
+        <Typography variant="h5" component="h1" sx={{ overflowWrap: 'anywhere' }}>Olá, {user?.nome || 'tudo bem?'}</Typography>
         <Typography variant="body2" color="text.secondary">Resumo de {month.label}</Typography>
       </Box>
 
@@ -456,7 +459,7 @@ export default function Home() {
           Exportar
         </Button>
         <TextField
-          placeholder="Buscar por descrição, categoria ou banco"
+          placeholder="Buscar no extrato"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           sx={{ flex: '1 1 260px', '& .MuiOutlinedInput-root': { borderRadius: 999, minHeight: 48 } }}
@@ -495,7 +498,7 @@ export default function Home() {
           <Typography variant="h6" component="h2">Extrato</Typography>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             <Chip
-              label={isFiltered ? `${displayedTransactions.length} de ${transactions.length} item(s)` : `${transactions.length} item(s)`}
+              label={isFiltered ? `${displayedTransactions.length} de ${contar(transactions.length, 'item', 'itens')}` : contar(transactions.length, 'item', 'itens')}
               variant="outlined"
             />
             <Button
@@ -693,9 +696,23 @@ export default function Home() {
               <Button size="small" onClick={clearFilters}>Limpar filtros e busca</Button>
             </Stack>
           ) : (
-            <Typography color="text.secondary">
-              Nenhuma transação cadastrada.
-            </Typography>
+            // Quem acabou de criar a conta chega aqui: diz por onde começar.
+            <Stack spacing={1.5} alignItems="flex-start" sx={{ mt: 1 }}>
+              <Typography color="text.secondary">
+                Você ainda não lançou nenhuma transação. Comece por uma despesa ou receita de hoje
+                {banks.length === 0 ? ', e cadastre os seus bancos para acompanhar o saldo de cada um' : ''}.
+              </Typography>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', sm: 'auto' } }}>
+                <Button variant="contained" startIcon={<AddIcon />} onClick={openTransactionModal}>
+                  Lançar a primeira transação
+                </Button>
+                {banks.length === 0 && (
+                  <Button variant="outlined" onClick={() => navigate('/bank')}>
+                    Cadastrar um banco
+                  </Button>
+                )}
+              </Stack>
+            </Stack>
           )
         ) : (
           <List sx={{
@@ -838,141 +855,7 @@ export default function Home() {
         <Box component="form" onSubmit={handleSubmit(onSubmit)}>
           <DialogTitle>Nova Transação</DialogTitle>
           <DialogContent dividers>
-            <TextField
-              select
-              label="Tipo"
-              fullWidth
-              margin="normal"
-              defaultValue="receita"
-              {...register('tipo', {
-                required: 'Selecione o tipo de transação'
-              })}
-              error={Boolean(errors.tipo)}
-              helperText={errors.tipo?.message}
-            >
-              <MenuItem value="receita">Receita</MenuItem>
-              <MenuItem value="despesa">Despesa</MenuItem>
-            </TextField>
-
-            <TextField
-              label="Valor"
-              type="number"
-              fullWidth
-              margin="normal"
-              inputProps={{ step: '0.01', min: '0.01', inputMode: 'decimal' }}
-              {...register('valor', {
-                required: 'Por favor, preencha o valor',
-                min: {
-                  value: 0.01,
-                  message: 'O valor deve ser maior que zero'
-                },
-                validate: {
-                  isPositive: (value) =>
-                    parseFloat(value) > 0 || 'O valor deve ser maior que zero'
-                }
-              })}
-              error={Boolean(errors.valor)}
-              helperText={errors.valor?.message}
-            />
-
-            <TextField
-              label="Data"
-              type="date"
-              fullWidth
-              margin="normal"
-              InputLabelProps={{ shrink: true }}
-              {...register('data', {
-                required: 'Por favor, selecione uma data'
-              })}
-              error={Boolean(errors.data)}
-              helperText={errors.data?.message}
-            />
-
-            <TextField
-              label="Descrição"
-              fullWidth
-              margin="normal"
-              placeholder="Descrição da transação"
-              {...register('descricao', {
-                required: 'Por favor, preencha a descrição',
-                minLength: {
-                  value: 3,
-                  message: 'A descrição deve ter pelo menos 3 caracteres'
-                }
-              })}
-              error={Boolean(errors.descricao)}
-              helperText={errors.descricao?.message}
-            />
-
-      <TextField
-              select
-              label="Status"
-              fullWidth
-              margin="normal"
-              defaultValue={1}
-              {...register('status', { required: true })}
-            >
-              <MenuItem value={1}>Efetuada</MenuItem>
-              <MenuItem value={0}>Pendente</MenuItem>
-            </TextField>
-
-            <Controller
-              name="categoryId"
-              control={control}
-              rules={{ required: 'Selecione a categoria da transação' }}
-              defaultValue={''}
-              render={({ field, fieldState }) => (
-                <TextField
-                  {...field}
-                  select
-                  label="Categoria"
-                  fullWidth
-                  margin="normal"
-                  error={Boolean(fieldState.error)}
-                  helperText={fieldState.error?.message}
-                >
-                  {categories && categories.length > 0 ? (
-                    categories.map((c) => (
-                      <MenuItem key={c.id} value={c.id}>
-                        {c.name}
-                      </MenuItem>
-                    ))
-                  ) : (
-                    <MenuItem disabled>Nenhuma categoria</MenuItem>
-                  )}
-                </TextField>
-              )}
-            />
-
-            <Controller
-              name="bankId"
-              control={control}
-              defaultValue={''}
-              render={({ field, fieldState }) => (
-                <TextField
-                  {...field}
-                  select
-                  label="Banco"
-                  fullWidth
-                  margin="normal"
-                  error={Boolean(fieldState.error)}
-                  helperText={fieldState.error?.message}
-                >
-                  {banks && banks.length > 0 ? (
-                    banks
-                    .filter(b => b.isActive)
-                    .map((b) => (
-                      <MenuItem key={b.id} value={b.id}>
-                        {b.name}
-                      </MenuItem>
-                    ))
-                  ) : (
-                    <MenuItem disabled>Nenhum Banco cadastrado</MenuItem>
-                  )}
-                </TextField>
-              )}
-            />
-
+            <TransactionFields control={control} register={register} errors={errors} categories={categories} banks={banks} />
           </DialogContent>
           <DialogActions>
             <Button onClick={closeTransactionModal} color="inherit">
@@ -989,142 +872,7 @@ export default function Home() {
         <Box component="form" onSubmit={editHandleSubmit(onEditSubmit)}>
           <DialogTitle>Editar Transação</DialogTitle>
           <DialogContent dividers>
-            <Controller
-              name="tipo"
-              control={editControl}
-              defaultValue="despesa"
-              rules={{ required: 'Selecione o tipo de transação' }}
-              render={({ field, fieldState }) => (
-                <TextField
-                  {...field}
-                  select
-                  label="Tipo"
-                  fullWidth
-                  margin="normal"
-                  error={Boolean(fieldState.error)}
-                  helperText={fieldState.error?.message}
-                >
-                  <MenuItem value="receita">Receita</MenuItem>
-                  <MenuItem value="despesa">Despesa</MenuItem>
-                </TextField>
-              )}
-            />
-
-            <TextField
-              label="Descrição"
-              fullWidth
-              margin="normal"
-              placeholder="Descrição da transação"
-              {...editRegister('descricao', {
-                required: 'Por favor, preencha a descrição',
-                minLength: {
-                  value: 3,
-                  message: 'A descrição deve ter pelo menos 3 caracteres'
-                }
-              })}
-              error={Boolean(editErrors.descricao)}
-              helperText={editErrors.descricao?.message}
-            />
-
-            <TextField
-              label="Valor"
-              type="number"
-              fullWidth
-              margin="normal"
-              inputProps={{ step: '0.01', min: '0.01', inputMode: 'decimal' }}
-              {...editRegister('valor', {
-                required: 'Por favor, preencha o valor',
-                min: {
-                  value: 0.01,
-                  message: 'O valor deve ser maior que zero'
-                }
-              })}
-              error={Boolean(editErrors.valor)}
-              helperText={editErrors.valor?.message}
-            />
-
-            <TextField
-              label="Data"
-              type="date"
-              fullWidth
-              margin="normal"
-              InputLabelProps={{ shrink: true }}
-              {...editRegister('data', {
-                required: 'Por favor, selecione uma data'
-              })}
-              error={Boolean(editErrors.data)}
-              helperText={editErrors.data?.message}
-            />
-
-            <Controller
-              name="categoryId"
-              control={editControl}
-              rules={{ required: 'Selecione a categoria' }}
-              render={({ field, fieldState }) => (
-                <TextField
-                  {...field}
-                  select
-                  label="Categoria"
-                  fullWidth
-                  margin="normal"
-                  error={Boolean(fieldState.error)}
-                  helperText={fieldState.error?.message}
-                >
-                  {categories && categories.length > 0 ? (
-                    categories.map((c) => (
-                      <MenuItem key={c.id} value={c.id}>
-                        {c.name}
-                      </MenuItem>
-                    ))
-                  ) : (
-                    <MenuItem disabled>Nenhuma categoria</MenuItem>
-                  )}
-                </TextField>
-              )}
-            />
-
-            <Controller
-              name="bankId"
-              control={editControl}
-              defaultValue={''}
-              render={({ field, fieldState }) => (
-                <TextField
-                  {...field}
-                  select
-                  label="Banco"
-                  fullWidth
-                  margin="normal"
-                  error={Boolean(fieldState.error)}
-                  helperText={fieldState.error?.message}
-                  // Mostra "Nenhum (sem banco)" quando o valor é vazio, em vez de um campo em branco.
-                  SelectProps={{ displayEmpty: true }}
-                  InputLabelProps={{ shrink: true }}
-                >
-                  {/* Antes não havia como tirar o banco de uma transação. */}
-                  <MenuItem value="">Nenhum (sem banco)</MenuItem>
-                  {(banks || [])
-                    // Bancos inativos não aparecem para escolha, exceto o atual desta transação.
-                    .filter((b) => b.isActive || b.id === editingTransaction?.bankId)
-                    .map((b) => (
-                      <MenuItem key={b.id} value={b.id}>
-                        {b.isActive ? b.name : `${b.name} (inativo)`}
-                      </MenuItem>
-                    ))}
-                </TextField>
-              )}
-            />
-
-            <Controller
-              name="status"
-              control={editControl}
-              defaultValue={1}
-              render={({ field }) => (
-                <TextField {...field} select label="Status" fullWidth margin="normal">
-                  <MenuItem value={1}>Efetuada</MenuItem>
-                  <MenuItem value={0}>Pendente</MenuItem>
-                </TextField>
-              )}
-            />
+            <TransactionFields control={editControl} register={editRegister} errors={editErrors} categories={categories} banks={banks} currentBankId={editingTransaction?.bankId} />
           </DialogContent>
           <DialogActions>
             <Button onClick={closeEditModal} color="inherit">

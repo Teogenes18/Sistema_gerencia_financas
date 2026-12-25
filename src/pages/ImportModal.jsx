@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { contar } from '../core/text';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -165,8 +166,8 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
       setRejected(refused);
       const pendingCount = accepted.filter((row) => Object.keys(normalizeImportRow(row, categories).errors).length).length;
       setMessage(
-        `✅ ${accepted.length} transações encontradas no arquivo. ${pendingCount} pendentes de conciliação.` +
-          (refused.length ? `\n⚠️ ${refused.length} linha(s) recusada(s) por valor ou data inválidos (veja abaixo).` : '')
+        `✅ ${contar(accepted.length, 'transação encontrada', 'transações encontradas')} no arquivo. ${contar(pendingCount, 'pendente', 'pendentes')} de conciliação.` +
+          (refused.length ? `\n⚠️ ${contar(refused.length, 'linha recusada', 'linhas recusadas')} por valor ou data inválidos (veja abaixo).` : '')
       );
       setMessageSeverity(refused.length ? 'warning' : 'success');
       setStep(1);
@@ -194,10 +195,10 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
       setStep(2);
     } else if (step === 2) {
       if (pending.length > 0) {
-        setMessage(`⚠️ ${pending.length} transação(ões) pendentes de conciliação. ${ready.length} pronta(s) para importação.`);
+        setMessage(`⚠️ ${contar(pending.length, 'transação pendente', 'transações pendentes')} de conciliação. ${contar(ready.length, 'pronta', 'prontas')} para importação.`);
         setMessageSeverity('warning');
       } else {
-        setMessage(`✅ Todas as transações foram conciliadas. ${ready.length} pronta(s) para importação.`);
+        setMessage(`✅ Todas as transações foram conciliadas. ${contar(ready.length, 'pronta', 'prontas')} para importação.`);
         setMessageSeverity('success');
       }
       setStep(3);
@@ -227,7 +228,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
       setImportResults(result.results || null);
       const details = result.results?.errors?.length ? `\n${result.results.errors.slice(0, 10).join('\n')}` : '';
       const skipped = rows.length - toImport.length;
-      const notice = result.success && skipped > 0 ? `\n⚠️ ${skipped} transação(ões) não foram importadas por falta de conciliação.` : '';
+      const notice = result.success && skipped > 0 ? `\n⚠️ ${contar(skipped, 'transação não foi importada', 'transações não foram importadas')} por falta de conciliação.` : '';
       setMessage(`${result.message}${details}${notice}`);
       setMessageSeverity(result.success ? (notice ? 'warning' : 'success') : 'error');
 
@@ -247,6 +248,24 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
 
   const handleConciliationFieldChange = (index, field, value) => {
     setRows((prev) => prev.map((row, rowIndex) => (rowIndex === index ? { ...row, [field]: value } : row)));
+  };
+
+  // Preencher em lote: num extrato com dezenas de linhas, escolher a categoria uma a uma
+  // cansa (achado do teste simulado). Só preenche o que está faltando em cada linha.
+  const [bulkType, setBulkType] = useState('');
+  const [bulkCategory, setBulkCategory] = useState('');
+  const missingType = checked.filter((row) => !row.transactionType).length;
+  const missingCategory = checked.filter((row) => !row.categoryId).length;
+  const applyBulk = () => {
+    setRows((prev) =>
+      prev.map((row) => ({
+        ...row,
+        transactionType: row.transactionType || bulkType || row.transactionType,
+        categoryId: row.categoryId || bulkCategory || row.categoryId
+      }))
+    );
+    setBulkType('');
+    setBulkCategory('');
   };
 
   const typeLabel = (type) => (type === 'receita' ? '📈 Receita' : type === 'despesa' ? '📉 Despesa' : '—');
@@ -279,7 +298,8 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
               (negativo é despesa); datas como 15/02/2026. A categoria pode vir pelo nome. O CSV exportado pelo
               próprio app também pode ser importado.
             </Typography>
-            <Paper variant="outlined" sx={{ p: 2, mb: 3, backgroundColor: '#f5f5f5' }}>
+            {/* Fundo do tema: o cinza fixo (#f5f5f5) deixava o exemplo ilegível no modo escuro. */}
+            <Paper variant="outlined" sx={{ p: 2, mb: 3, bgcolor: 'action.hover', color: 'text.primary' }}>
               <Typography variant="caption" component="div" sx={{ mb: 1, fontFamily: 'monospace' }}>
                 <strong>Exemplo de arquivo:</strong>
               </Typography>
@@ -308,7 +328,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
             <TableContainer component={Paper} variant="outlined">
               <Table size="small">
                 <TableHead>
-                  <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
+                  <TableRow sx={{ bgcolor: 'action.hover' }}>
                     <TableCell><strong>Data</strong></TableCell>
                     <TableCell><strong>Descrição</strong></TableCell>
                     <TableCell><strong>Tipo</strong></TableCell>
@@ -346,13 +366,64 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
               </Alert>
             ) : (
               <Alert severity="warning" sx={{ mb: 2 }}>
-                {pending.length} transação(ões) com descrição, tipo ou categoria faltando. Só as conciliadas serão importadas.
+                {contar(pending.length, 'transação', 'transações')} com descrição, tipo ou categoria faltando. Só as conciliadas serão importadas.
               </Alert>
+            )}
+            {(missingType > 0 || missingCategory > 0) && (
+              <Paper variant="outlined" sx={{ p: 2, mb: 2 }} component="section" aria-labelledby="preencher-em-lote">
+                <Typography id="preencher-em-lote" variant="subtitle2" component="h3" sx={{ mb: 0.5 }}>
+                  Preencher as que faltam
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                  Vale só para as linhas sem tipo ou sem categoria. Depois você ainda pode mudar qualquer linha na tabela.
+                </Typography>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} useFlexGap flexWrap="wrap">
+                  {missingType > 0 && (
+                    <TextField
+                      select
+                      size="small"
+                      label={`Tipo (${missingType} sem tipo)`}
+                      value={bulkType}
+                      onChange={(e) => setBulkType(e.target.value)}
+                      sx={{ minWidth: 220, flex: '1 1 220px' }}
+                    >
+                      <MenuItem value="">Não preencher</MenuItem>
+                      <MenuItem value="receita">📈 Receita</MenuItem>
+                      <MenuItem value="despesa">📉 Despesa</MenuItem>
+                    </TextField>
+                  )}
+                  {missingCategory > 0 && (
+                    <TextField
+                      select
+                      size="small"
+                      label={`Categoria (${missingCategory} sem categoria)`}
+                      value={bulkCategory}
+                      onChange={(e) => setBulkCategory(e.target.value)}
+                      sx={{ minWidth: 260, flex: '1 1 260px' }}
+                    >
+                      <MenuItem value="">Não preencher</MenuItem>
+                      {categories.map((category) => (
+                        <MenuItem key={category.id} value={category.id}>
+                          {category.name}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  )}
+                  <Button variant="outlined" onClick={applyBulk} disabled={!bulkType && !bulkCategory}>
+                    Aplicar
+                  </Button>
+                </Stack>
+                {missingType > 0 && (
+                  <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+                    Valor positivo sem tipo: no extrato da conta, costuma ser receita; na fatura do cartão, é despesa.
+                  </Typography>
+                )}
+              </Paper>
             )}
             <TableContainer component={Paper} variant="outlined">
               <Table size="small">
                 <TableHead>
-                  <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
+                  <TableRow sx={{ bgcolor: 'action.hover' }}>
                     <TableCell><strong>Data</strong></TableCell>
                     <TableCell><strong>Tipo</strong></TableCell>
                     <TableCell align="right"><strong>Valor</strong></TableCell>
@@ -481,7 +552,7 @@ export default function ImportModal({ open, onClose, banks, onImportSuccess }) {
               {duplicates.length > 0 && (
                 <Alert severity="info">
                   <Typography variant="body2" gutterBottom>
-                    {duplicates.length} transação(ões) já existe(m) no app, com a mesma data, valor, tipo, banco e descrição,
+                    {duplicates.length === 1 ? '1 transação já existe' : `${duplicates.length} transações já existem`} no app, com a mesma data, valor, tipo, banco e descrição,
                     e {duplicates.length === 1 ? 'será ignorada' : 'serão ignoradas'} para não duplicar o extrato:
                   </Typography>
                   <Box component="ul" sx={{ m: 0, pl: 3 }}>
@@ -535,7 +606,7 @@ function RejectedLines({ rejected }) {
   return (
     <Alert severity="warning" sx={{ mt: 2, textAlign: 'left' }}>
       <Typography variant="body2" gutterBottom>
-        {rejected.length} linha(s) do arquivo não puderam ser lidas e não serão importadas:
+        {rejected.length === 1 ? '1 linha do arquivo não pôde ser lida e não será importada:' : `${rejected.length} linhas do arquivo não puderam ser lidas e não serão importadas:`}
       </Typography>
       <Box component="ul" sx={{ m: 0, pl: 3 }}>
         {rejected.slice(0, 10).map((item) => (

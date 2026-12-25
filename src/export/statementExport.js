@@ -11,6 +11,7 @@ import { jsPDF } from 'jspdf';
 // na primeira página sumiam do PDF.
 import { autoTable } from 'jspdf-autotable';
 import { formatDateBR, sortChronologically, statementSummary, toCsv } from '../core/statement';
+import { contar } from '../core/text';
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const money = (value) => currency.format(value);
@@ -70,8 +71,8 @@ export function buildStatementPdf({ transactions, period, filters = [], generate
   let y = doc.lastAutoTable.finalY + 4;
   doc.setFontSize(9);
   doc.setTextColor(...GRAY);
-  const counts = `${summary.count} transação(ões) no período.`;
-  const pending = summary.pendingCount ? ` ${summary.pendingCount} pendente(s), que não entram nos totais.` : '';
+  const counts = `${contar(summary.count, 'transação', 'transações')} no período.`;
+  const pending = summary.pendingCount ? ` ${contar(summary.pendingCount, 'pendente, que não entra', 'pendentes, que não entram')} nos totais.` : '';
   doc.text(counts + pending, left, y);
   doc.setTextColor(0, 0, 0);
 

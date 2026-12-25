@@ -65,6 +65,7 @@ if (!process.env.FINANCE_DB_STORAGE) {
 const { configureEncryption, initializeDatabase } = require('./src/server/database');
 const { loadOrCreateKey } = require('./src/server/database/encryptionKey');
 const { helpLink } = require('./src/core/helpLinks');
+const { contar } = require('./src/core/text');
 const {
   backupController,
   bankController,
@@ -311,7 +312,7 @@ function registerIpcHandlers() {
       return {
         success: true,
         filePath,
-        message: `Backup salvo em ${filePath} (${transactions.length} transação(ões), ${banks.length} banco(s), ${categories.length} categoria(s) própria(s)).`
+        message: `Backup salvo em ${filePath} (${contar(transactions.length, 'transação', 'transações')}, ${contar(banks.length, 'banco', 'bancos')}, ${contar(categories.length, 'categoria própria', 'categorias próprias')}).`
       };
     } catch (error) {
       console.error('Erro ao salvar o backup:', error);

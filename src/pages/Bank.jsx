@@ -25,6 +25,8 @@ import RadioGroup from '@mui/material/RadioGroup';
 import Radio from '@mui/material/Radio';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import ResponsiveDialog from '../components/ResponsiveDialog';
+import MoneyField, { balanceMoneyRules } from '../components/MoneyField';
+import { parseMoneyInput, formatMoneyInput } from '../core/money';
 import { usePreferences } from '../context/PreferencesContext';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import Savings from '@mui/icons-material/Savings';
@@ -32,6 +34,7 @@ import Add from '@mui/icons-material/Add';
 import Edit from '@mui/icons-material/Edit';
 import Delete from '@mui/icons-material/Delete';
 import { useAuth } from '../context/AuthContext';
+import { contar } from '../core/text';
 import { bankService } from '../services/BankService';
 import { transactionService } from '../services/TransactionService';
 import { bankBalance } from '../core/balance';
@@ -120,7 +123,7 @@ export default function Bank() {
       setApiMessage('');
       const result = await bankService.addBank({
         nome: data.nome.trim(),
-        saldo: parseFloat(data.saldo)
+        saldo: parseMoneyInput(data.saldo)
       });
 
       if (result.success) {
@@ -247,7 +250,7 @@ export default function Bank() {
         {banks.length === 0 && (
           <Box p={4} textAlign="center">
             <Typography color="text.secondary">
-              Nenhum banco encontrado. Clique em "Novo Banco" para começar.
+              Você ainda não cadastrou nenhum banco. Use o botão "Novo Banco" para começar.
             </Typography>
           </Box>
         )}
@@ -255,7 +258,7 @@ export default function Bank() {
 
       <Box mt={3}>
         <Button variant="text" startIcon={<ArrowBack />} onClick={() => navigate('/home')}>
-          Voltar para o Dashboard
+          Voltar para o início
         </Button>
       </Box>
 
@@ -292,16 +295,13 @@ export default function Bank() {
               error={Boolean(errors.nome)}
               helperText={errors.nome?.message}
             />
-            <TextField
+            <MoneyField
               label="Saldo Inicial"
-              type="number"
               fullWidth
               margin="normal"
-              placeholder="0.00"
-              inputProps={{ step: '0.01' }}
-              {...register('saldo', { required: 'Saldo obrigatório' })}
+              {...register('saldo', balanceMoneyRules)}
               error={Boolean(errors.saldo)}
-              helperText={errors.saldo?.message}
+              helperText={errors.saldo?.message || 'Quanto havia no banco antes de você começar a lançar aqui. Pode ser 0.'}
             />
           </DialogContent>
           <DialogActions sx={{ px: 3, py: 2 }}>
@@ -309,7 +309,7 @@ export default function Bank() {
               Cancelar
             </Button>
             <Button type="submit" variant="contained" disabled={isSubmitting}>
-              {isSubmitting ? 'Salvando...' : 'Salvar Conta'}
+              {isSubmitting ? 'Salvando...' : 'Salvar banco'}
             </Button>
           </DialogActions>
         </form>
@@ -323,15 +323,20 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
 /** Editar nome e saldo inicial. */
 function EditBankDialog({ bank, onClose, onSaved }) {
   const [nome, setNome] = useState(bank.name);
-  const [saldo, setSaldo] = useState(String(bank.balance));
+  const [saldo, setSaldo] = useState(formatMoneyInput(bank.balance));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const save = async (event) => {
     event.preventDefault();
+    const valor = parseMoneyInput(saldo);
+    if (valor === null) {
+      setError('Saldo inválido. Use, por exemplo, 1.250,00');
+      return;
+    }
     setSaving(true);
     try {
-      const result = await bankService.updateBank(bank.id, { nome, saldo: parseFloat(saldo) });
+      const result = await bankService.updateBank(bank.id, { nome, saldo: valor });
       if (result.success) onSaved(result.message);
       else setError(result.message || 'Não foi possível salvar.');
     } catch (err) {
@@ -349,12 +354,10 @@ function EditBankDialog({ bank, onClose, onSaved }) {
         <DialogContent dividers>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           <TextField label="Nome do Banco" fullWidth margin="normal" value={nome} onChange={(e) => setNome(e.target.value)} />
-          <TextField
+          <MoneyField
             label="Saldo Inicial"
-            type="number"
             fullWidth
             margin="normal"
-            inputProps={{ step: '0.01' }}
             value={saldo}
             onChange={(e) => setSaldo(e.target.value)}
             helperText="O saldo atual é o saldo inicial mais as transações efetuadas neste banco."
@@ -405,7 +408,7 @@ function DeleteBankDialog({ bank, banks, inUse, onClose, onDeleted }) {
         ) : (
           <>
             <Typography gutterBottom>
-              Este banco tem <strong>{inUse} transação(ões)</strong>. O que fazer com elas?
+              Este banco tem <strong>{contar(inUse, 'transação', 'transações')}</strong>. O que fazer com elas?
             </Typography>
             <RadioGroup value={action} onChange={(e) => setAction(e.target.value)}>
               <FormControlLabel value="move" control={<Radio />} label="Mover para outro banco" disabled={others.length === 0} />

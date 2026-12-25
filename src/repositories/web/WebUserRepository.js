@@ -15,6 +15,10 @@ export class WebUserRepository extends UserRepository {
     return (await loadRuntime()).logoutUser();
   }
 
+  async restoreSession() {
+    return (await loadRuntime()).restoreSession();
+  }
+
   async checkUserExists() {
     return (await loadRuntime()).checkUserExists();
   }

@@ -1,4 +1,4 @@
-const { sameName } = require('../text');
+const { sameName, contar } = require('../text');
 const { toCents, fromCents } = require('../money');
 const { newId } = require('../ids');
 const { assertSession, byName } = require('./shared');
@@ -107,7 +107,7 @@ function createBankRules(store) {
         return {
           success: false,
           inUse,
-          message: `O banco "${bank.name}" tem ${inUse} transação(ões). Escolha se elas vão para outro banco ou ficam sem banco.`
+          message: `O banco "${bank.name}" tem ${contar(inUse, 'transação', 'transações')}. Escolha se elas vão para outro banco ou ficam sem banco.`
         };
       }
       if (action === 'move') {
@@ -119,7 +119,7 @@ function createBankRules(store) {
 
     await store.banks.remove(session.workspaceId, bank.id, inUse > 0 ? { transactionsTo: targetBankId } : {});
 
-    const what = !inUse ? '' : action === 'move' ? ` ${inUse} transação(ões) movida(s).` : ` ${inUse} transação(ões) ficaram sem banco.`;
+    const what = !inUse ? '' : action === 'move' ? ` ${contar(inUse, 'transação movida', 'transações movidas')}.` : ` ${contar(inUse, 'transação ficou', 'transações ficaram')} sem banco.`;
     return { success: true, moved: inUse, message: `Banco excluído.${what}` };
   }
 
