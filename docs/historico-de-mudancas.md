@@ -334,3 +334,21 @@ O resumo do que fazer depois de baixar as alterações fica no
    - **Teste de interface:**
      - o servidor do teste responde como o GitHub Pages: o `404.html` nos endereços que não existem;
      - o cenário web confere a 404 (com os estilos) e a imagem de compartilhamento e o mapa do site publicados.
+37. **Ajuda e sugestões e o contato do projeto** (etapa 4.1, início da Fase 4). Nada novo para instalar.
+   - **No app:** o ícone de interrogação na barra de cima (no celular, em "Mais") abre **Ajuda e sugestões**, com quatro opções:
+     - "Encontrei um problema" e "Tenho uma sugestão", que são formulários nas Issues do GitHub;
+     - "Escrever para a equipe";
+     - o manual.
+   - **E-mail do projeto:** **contato.gerenciadorfinancas@gmail.com**, também na Política de Privacidade e nos Termos de Uso.
+   - **Site:**
+     - "Colaboradores" no rodapé, com o link para a página do GitHub que lista quem contribuiu;
+     - a mesma linha aparece na seção Equipe, quando ela tiver integrantes;
+     - uma pergunta frequente nova: como avisar um problema.
+   - **[Guia para quem vai testar](./roteiro-de-testes.md):** como instalar a versão de teste, o que experimentar e como contar o que achou.
+   - Abaixo de 1200 px, o "Sair" da barra superior também fica só com o ícone, para a barra caber numa linha.
+
+   **Para quem desenvolve:**
+   - **Links de ajuda:** ficam em [`src/core/helpLinks.js`](../src/core/helpLinks.js). As telas pedem um link pelo nome.
+   - **No desktop:** o canal `openHelpLink` do processo principal só abre os endereços dessa lista, com `shell.openExternal`. Um teste confere que é o único lugar que abre endereços externos.
+   - **Na web e no Android:** o [`HelpService`](../src/services/HelpService.js) abre o link no navegador.
+   - **Formulários das Issues:** `problema.yml` e `sugestao.yml`, com o aviso de que tudo fica público, e o `config.yml`, que aponta para a Política de Privacidade nos assuntos privados.

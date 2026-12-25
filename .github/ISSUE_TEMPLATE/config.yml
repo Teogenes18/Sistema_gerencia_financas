@@ -1,0 +1,6 @@
+# Formulários para abrir uma issue: problema, sugestão e equipe.
+blank_issues_enabled: true
+contact_links:
+  - name: Falar com a equipe em particular (ou pedir a exclusão dos seus dados)
+    url: https://teogenes18.github.io/Sistema_gerencia_financas/privacidade.html
+    about: O e-mail de contato está na Política de Privacidade. Use-o para assuntos privados.

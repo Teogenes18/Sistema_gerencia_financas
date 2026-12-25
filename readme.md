@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Ajuda e sugestões** no app, o e-mail do projeto (contato.gerenciadorfinancas@gmail.com) e o guia para quem vai testar (item 37).
 - **Revisão do site**: mais leve, com prévia ao compartilhar o link, mapa do site e página 404 própria (item 36).
 - **Privacidade e termos de uso** no site, e a seção Equipe (só com autorização, pelo formulário das Issues) (item 35).
 - **Versões publicadas pelo GitHub**: uma tag `vX.Y.Z` gera o instalador do Windows e o APK e publica o Release. O site mostra os downloads (item 34).
@@ -100,7 +101,7 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 | `npm run dev-web` | Versão web com recarga automática, em http://localhost:1235 |
 | `npm run test:pacote` | Gera o instalador e testa o app empacotado, sem instalar |
 
-O resultado esperado do `npm test` é **881 testes aprovados**.
+O resultado esperado do `npm test` é **887 testes aprovados**.
 
 **Sobre as "falhas esperadas":** um bug conhecido pode ser documentado como um teste marcado com `it.fails`. Ele falha de propósito e aparece como *expected fail* no resultado, o que é normal. Quando o bug for corrigido, o teste vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste. Hoje não há nenhum: todos os bugs registrados assim na auditoria já foram corrigidos.
 
@@ -112,7 +113,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`210 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`212 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste no Android (só no GitHub)
@@ -178,6 +179,7 @@ A estrutura do banco é mantida por **migrações**: arquivos numerados em [`src
 | [Arquitetura](./docs/arquitetura.md) | quem desenvolve | como o projeto está organizado e por quê |
 | [Manual da equipe](./docs/operacao.md) | quem administra | segredos, publicação de versões, nuvem, backups e o que fazer quando algo dá errado |
 | [Histórico de mudanças](./docs/historico-de-mudancas.md) | quem desenvolve | cada mudança, na ordem, com o que ela exige |
+| [Guia para quem vai testar](./docs/roteiro-de-testes.md) | quem testa a versão de teste | como instalar, o que experimentar e como contar o que achou |
 | [Banco na nuvem](./supabase/README.md) | quem desenvolve ou administra | tabelas, regras de acesso, sincronização, contas e backup |
 | [App Android](./android/README.md) | quem desenvolve ou administra | gerar o APK, instalar e a chave da equipe |
 

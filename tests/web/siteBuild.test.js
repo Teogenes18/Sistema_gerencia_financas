@@ -44,6 +44,7 @@ describe('seção "Equipe" do site', () => {
     expect(html).toContain('href="https://github.com/mariasouza">GitHub<span class="so-leitor"> de Maria Souza</span>');
     expect(html).toContain('>MS<');
     expect(html).toContain('João &lt;b&gt;');
+    expect(html).toContain('>Veja todos os colaboradores no GitHub</a>');
     expect(html).not.toContain('<b>');
   });
 

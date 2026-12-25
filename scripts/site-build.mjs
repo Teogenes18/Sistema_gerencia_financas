@@ -11,6 +11,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { resolve } from 'node:path';
 import { fetchLatest, parseSums, renderComingSoon, renderDownloads } from './site-release.mjs';
 
+export const CONTRIBUTORS = 'https://github.com/Teogenes18/Sistema_gerencia_financas/graphs/contributors';
+
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** Troca o bloco entre <!-- nome:inicio --> e <!-- nome:fim --> (os marcadores saem junto). */
@@ -76,6 +78,7 @@ export function renderTeam(people) {
           <ul class="cartoes cartoes--equipe">
             ${cards}
           </ul>
+          <p class="equipe__mais"><a href="${CONTRIBUTORS}">Veja todos os colaboradores no GitHub</a></p>
         </div>
       </section>`;
 }

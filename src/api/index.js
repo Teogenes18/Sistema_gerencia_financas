@@ -56,7 +56,8 @@ export const apiClient = {
   cloudSignOut: () => call('cloudSignOut'),
   cloudSyncNow: () => call('cloudSyncNow'),
   cloudResendAll: () => call('cloudResendAll'),
-  cloudChangePassword: (passwords) => call('cloudChangePassword', passwords)
+  cloudChangePassword: (passwords) => call('cloudChangePassword', passwords),
+  openHelpLink: (name) => call('openHelpLink', name)
 };
 
 export default apiClient;
