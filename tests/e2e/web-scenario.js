@@ -359,6 +359,39 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
         })
     );
     r.check(saved === 0, 'Sair na web apaga os dados guardados no navegador (nada ficou pendente)', `${saved} registro(s)`);
+
+    // Excluir a conta pela web (LGPD): a conta criada no começo deste cenário.
+    const errorsBeforeDeletion = errors.length;
+    await login('bia.web@exemplo.com', 'senha1234');
+    await page.getByRole('button', { name: 'Sincronização' }).click();
+    await page.getByRole('button', { name: 'Excluir minha conta' }).click();
+    await dialog().getByRole('heading', { name: 'Excluir a sua conta?' }).waitFor();
+    const excluir = dialog().getByRole('button', { name: 'Excluir para sempre' });
+    await dialog().getByLabel('Senha da nuvem', { exact: true }).fill('errada123');
+    r.check(await excluir.isDisabled(), 'Excluir conta: o botão só funciona depois de marcar "Entendo que não dá para desfazer"');
+    await dialog().getByLabel('Entendo que não dá para desfazer').check();
+    await page.waitForTimeout(400);
+    await shot('08-excluir-conta');
+    await excluir.click();
+    await page.getByText('A senha atual está incorreta.').waitFor();
+    r.check(fake.accounts.has('bia.web@exemplo.com'), 'Excluir conta: com a senha errada, nada é excluído');
+    await dialog().getByLabel('Senha da nuvem', { exact: true }).fill('senha1234');
+    await excluir.click();
+    await page.getByRole('heading', { name: 'Entrar' }).waitFor();
+    const avisou = await page
+      .getByText('A sua conta e os seus dados foram excluídos')
+      .waitFor({ timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    r.check(!fake.accounts.has('bia.web@exemplo.com') && avisou, 'Excluir conta: com a senha certa, a conta e os dados somem, e o app volta para o login avisando');
+    await shot('09-conta-excluida');
+    await page.getByLabel('E-mail').fill('bia.web@exemplo.com');
+    await page.getByLabel('Senha', { exact: true }).fill('senha1234');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.getByRole('alert').filter({ hasText: /incorretos|inválidos/ }).waitFor();
+    r.ok('Excluir conta: a conta excluída não entra mais');
+    // As senhas erradas de propósito (no diálogo e no login da conta excluída) aparecem no console como 400.
+    for (let i = errors.length - 1; i >= errorsBeforeDeletion; i--) if (/status of 400/.test(errors[i])) errors.splice(i, 1);
     r.check(errors.length === 0, 'Web: sem erros no console', errors.slice(0, 3).join(' | '));
   } catch (error) {
     r.fail('Cenário da web interrompido', error.message.split('\n')[0]);

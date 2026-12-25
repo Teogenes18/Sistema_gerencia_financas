@@ -57,6 +57,7 @@ export const apiClient = {
   cloudSyncNow: () => call('cloudSyncNow'),
   cloudResendAll: () => call('cloudResendAll'),
   cloudChangePassword: (passwords) => call('cloudChangePassword', passwords),
+  cloudDeleteAccount: (confirmation) => call('cloudDeleteAccount', confirmation),
   openHelpLink: (name) => call('openHelpLink', name)
 };
 

@@ -29,6 +29,10 @@ export class ElectronCloudRepository extends CloudRepository {
   async changePassword(passwords) {
     return apiClient.cloudChangePassword(passwords);
   }
+
+  async deleteAccount(confirmation) {
+    return apiClient.cloudDeleteAccount(confirmation);
+  }
 }
 
 export default ElectronCloudRepository;

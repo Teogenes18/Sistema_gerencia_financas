@@ -204,6 +204,32 @@ describe('dados na web', () => {
   });
 });
 
+describe('excluir a conta pela web (LGPD)', () => {
+  it('senha errada não exclui; a certa apaga a conta, a nuvem e os dados deste navegador, até as cópias', async () => {
+    const { runtime, persistence } = browser();
+    await signUpAndLogin(runtime);
+    await add(runtime, 'Feira');
+    await runtime.syncNow();
+    // Uma cópia de segurança no navegador (feita antes de restaurar um backup).
+    const { rules, session } = runtime.open();
+    await rules.backup.restoreWorkspace(session, await rules.backup.exportWorkspace(session));
+    expect(persistence.values.size).toBe(2);
+
+    expect(await runtime.deleteAccount({ senha: 'errada123' })).toEqual({ success: false, message: 'A senha atual está incorreta.' });
+    expect(persistence.values.size).toBe(2);
+
+    const result = await runtime.deleteAccount({ senha: 'senha1234' });
+    expect(result).toEqual({ success: true, message: 'A sua conta e os seus dados foram excluídos, na nuvem e neste navegador.' });
+    expect(persistence.values.size).toBe(0);
+    expect(() => runtime.open()).toThrow();
+    expect((await supabase.cloud.db.query('select count(*)::int as n from public.transactions')).rows[0].n).toBe(0);
+    expect((await runtime.logoutUser()).success).toBe(true);
+
+    const again = browser().runtime;
+    expect((await again.loginUser({ email: 'ana@exemplo.com', senha: 'senha1234' })).success).toBe(false);
+  });
+});
+
 describe('web e desktop na mesma conta', () => {
   it('o que o desktop envia aparece na web, e o que a web lança chega ao desktop', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-web-desktop-'));

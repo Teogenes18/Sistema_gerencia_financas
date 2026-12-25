@@ -352,3 +352,25 @@ O resumo do que fazer depois de baixar as alterações fica no
    - **No desktop:** o canal `openHelpLink` do processo principal só abre os endereços dessa lista, com `shell.openExternal`. Um teste confere que é o único lugar que abre endereços externos.
    - **Na web e no Android:** o [`HelpService`](../src/services/HelpService.js) abre o link no navegador.
    - **Formulários das Issues:** `problema.yml` e `sugestao.yml`, com o aviso de que tudo fica público, e o `config.yml`, que aponta para a Política de Privacidade nos assuntos privados.
+38. **Excluir a conta pelo próprio app** (etapa 4.2, LGPD). A nuvem ganhou uma função nova: a migração `supabase/migrations/20261226120000_excluir_conta.sql`, aplicada no projeto em 2026-12-25 ([`supabase/README.md`](../supabase/README.md#projeto-e-migrações-aplicadas)). Quem montar outro projeto do Supabase precisa aplicá-la também.
+   - **Onde:** na tela **Sincronização → Excluir a conta**, a pessoa apaga a conta da nuvem e todos os dados dela. O app pede a senha da nuvem e a confirmação "Entendo que não dá para desfazer".
+   - **No computador:** os dados continuam no computador e ficam prontos para subir de novo, se a pessoa criar outra conta.
+   - **Na web:** a conta do app é a da nuvem. Os dados do navegador também somem, até as cópias de segurança guardadas nele, e o login avisa que a conta foi excluída.
+   - **Na Política de Privacidade:** agora ela diz que a exclusão pode ser feita no próprio app.
+
+   **Para quem desenvolve:**
+   - **Nuvem:** a função `delete_my_account()` (security definer) apaga:
+     - os workspaces em que a pessoa é o único membro, e os dados deles vão junto;
+     - nos compartilhados, só a participação dela;
+     - por último, a conta (`auth.users`).
+
+     A pessoa conectada continua sem poder apagar nada direto nas tabelas.
+   - **Aparelhos:** `deleteCloudAccount` ([`src/core/sync/cloudAccount.js`](../src/core/sync/cloudAccount.js)) confere a senha e chama a função.
+     - **Desktop:** marca tudo para reenvio (`markAllForResend`) e desconecta. O canal é `cloudDeleteAccount`.
+     - **Web:** apaga o IndexedDB da conta e as cópias (`removePrefix`).
+   - **O aviso do login depois de sair** (alterações pendentes na web, ou conta excluída) agora fica no `AuthContext` (`logout({ notice })`). Antes ele ia na navegação e podia se perder, porque a proteção das rotas leva ao login primeiro.
+   - **Testes:**
+     - `tests/cloud/deleteAccount.test.js`;
+     - novos casos em `tests/desktop/cloud.test.js` e `tests/web/webRuntime.test.js`;
+     - o teste de interface exclui pela web a conta criada no cenário;
+     - o Supabase falso esquece o login da conta excluída, como o de verdade.

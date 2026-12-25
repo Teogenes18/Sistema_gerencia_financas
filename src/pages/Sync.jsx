@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
@@ -20,6 +22,8 @@ import CloudUpload from '@mui/icons-material/CloudUpload';
 import Key from '@mui/icons-material/Key';
 import Logout from '@mui/icons-material/Logout';
 import SyncIcon from '@mui/icons-material/Sync';
+import DeleteForever from '@mui/icons-material/DeleteForever';
+import { useAuth } from '../context/AuthContext';
 import { cloudService } from '../services/CloudService';
 import ResponsiveDialog from '../components/ResponsiveDialog';
 import PasswordField from '../components/PasswordField';
@@ -41,12 +45,14 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  */
 export default function Sync() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [status, setStatus] = useState(null);
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [dialog, setDialog] = useState(null); // 'password' | 'resend' | 'signout'
+  const [dialog, setDialog] = useState(null); // 'password' | 'resend' | 'signout' | 'delete'
+  const [deletion, setDeletion] = useState({ senha: '', entendi: false });
   const [passwords, setPasswords] = useState({ atual: '', nova: '', confirmar: '' });
 
   const refresh = useCallback(async () => {
@@ -100,6 +106,21 @@ export default function Sync() {
       setDialog(null);
       setPasswords({ atual: '', nova: '', confirmar: '' });
     }
+  };
+
+  const closeDeletion = () => {
+    setDialog(null);
+    setDeletion({ senha: '', entendi: false });
+  };
+
+  /** Exclui a conta da nuvem (LGPD). Na web, a conta do app é a da nuvem: a pessoa sai do app. */
+  const deleteAccount = async () => {
+    const web = status && status.web;
+    const result = await run(() => cloudService.deleteAccount(deletion.senha), 'Não foi possível excluir a conta.');
+    if (!result.success) return;
+    closeDeletion();
+    // Na web, a conta do app era a da nuvem: a pessoa sai, e o login mostra o aviso.
+    if (web) await logout({ notice: result.message });
   };
 
   const confirmDialog = async (action, fallback) => {
@@ -241,6 +262,20 @@ export default function Sync() {
               )}
             </Stack>
           </Paper>
+
+          <Paper elevation={2} sx={{ p: { xs: 2, sm: 3 } }}>
+            <Typography variant="h6" component="h2" gutterBottom>
+              Excluir a conta
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              {status.web
+                ? 'Apaga a sua conta e todos os seus dados, na nuvem e neste navegador. Não dá para desfazer.'
+                : 'Apaga a conta da nuvem e os dados guardados nela. Os dados deste computador continuam aqui. Não dá para desfazer.'}
+            </Typography>
+            <Button variant="outlined" color="error" startIcon={<DeleteForever />} onClick={() => setDialog('delete')} disabled={busy}>
+              {status.web ? 'Excluir minha conta' : 'Excluir conta da nuvem'}
+            </Button>
+          </Paper>
         </Stack>
       )}
 
@@ -282,6 +317,44 @@ export default function Sync() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ResponsiveDialog open={dialog === 'delete'} onClose={closeDeletion} fullWidth maxWidth="sm" aria-labelledby="excluir-titulo">
+        <DialogTitle id="excluir-titulo">{status && status.web ? 'Excluir a sua conta?' : 'Excluir a conta da nuvem?'}</DialogTitle>
+        <DialogContent>
+          <DialogContentText component="div">
+            <p style={{ marginTop: 0 }}>
+              Vão ser apagados <strong>para sempre</strong> a conta da nuvem <strong>{status && status.email}</strong> e todos
+              os dados guardados nela: transações, bancos e categorias.
+            </p>
+            <p>
+              {status && status.web
+                ? 'Os dados deste navegador também são apagados, e você sai do app.'
+                : 'Os dados deste computador continuam aqui. Outros aparelhos ligados a esta conta deixam de sincronizar.'}{' '}
+              As cópias de segurança da nuvem que ainda tiverem os dados somem em até 30 dias.
+            </p>
+            <p>Quer guardar uma cópia antes? Use a tela Backup.</p>
+          </DialogContentText>
+          <Stack spacing={1.5} mt={1}>
+            <PasswordField
+              label="Senha da nuvem"
+              autoComplete="current-password"
+              value={deletion.senha}
+              onChange={(e) => setDeletion({ ...deletion, senha: e.target.value })}
+              fullWidth
+            />
+            <FormControlLabel
+              control={<Checkbox checked={deletion.entendi} onChange={(e) => setDeletion({ ...deletion, entendi: e.target.checked })} />}
+              label="Entendo que não dá para desfazer"
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={closeDeletion}>Cancelar</Button>
+          <Button variant="contained" color="error" onClick={deleteAccount} disabled={busy || !deletion.entendi || !deletion.senha}>
+            Excluir para sempre
+          </Button>
+        </DialogActions>
+      </ResponsiveDialog>
 
       <Dialog open={dialog === 'signout'} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
         <DialogTitle>Desconectar da nuvem?</DialogTitle>

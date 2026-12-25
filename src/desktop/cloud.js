@@ -7,6 +7,7 @@ const {
   chooseWorkspace,
   syncMessage,
   changeCloudPassword,
+  deleteCloudAccount,
   pendingCount
 } = require('../core/sync/cloudAccount');
 
@@ -236,6 +237,25 @@ function createCloudSync({
     return changeCloudPassword(clientFor(local.userId), user.email, passwords);
   }
 
+  /**
+   * Exclui a conta da nuvem e os dados dela (LGPD). Os dados deste computador ficam, e
+   * todos voltam a ser pendências: se a pessoa conectar outra conta, tudo sobe de novo.
+   */
+  async function deleteAccount(local, { senha } = {}) {
+    const user = await cloudUser(local.userId);
+    if (!user) return fail('Conecte-se à nuvem primeiro.');
+    const result = await deleteCloudAccount(clientFor(local.userId), user.email, senha);
+    if (!result.success) return result;
+    await store.sync.markAllForResend(local.workspaceId);
+    await disconnect(local.userId);
+    states.delete(local.userId);
+    if (active && active.userId === local.userId) cancelTimers();
+    return {
+      success: true,
+      message: 'A conta da nuvem e os dados dela foram excluídos. Os dados deste computador continuam aqui.'
+    };
+  }
+
   async function signOut(local) {
     const wasConnected = Boolean(await cloudUser(local.userId));
     await disconnect(local.userId);
@@ -256,6 +276,7 @@ function createCloudSync({
     syncNow: (local) => syncNow(local),
     resendAll: (local) => syncNow(local, { resend: true }),
     changePassword,
+    deleteAccount,
 
     /** A pessoa entrou no app: se a conta estiver conectada à nuvem, sincroniza já e a cada intervalo. */
     start(local) {

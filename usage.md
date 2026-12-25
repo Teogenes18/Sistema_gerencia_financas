@@ -160,6 +160,16 @@ Se aparecer **"Este e-mail já tem conta na nuvem"** e não foi você quem a cri
 
 ---
 
+## Excluir a conta da nuvem
+
+Na tela **Sincronização**, em **Excluir a conta**, você apaga para sempre a conta da nuvem e todos os dados guardados nela. O app pede a **senha da nuvem** e que você marque "Entendo que não dá para desfazer".
+
+- **No computador:** os dados deste computador continuam aqui, e a sincronização para. Se um dia você criar outra conta da nuvem, tudo sobe de novo.
+- **No navegador:** a conta do app é a da nuvem. Os dados do navegador também são apagados, e você sai do app.
+- As cópias de segurança da nuvem que ainda tiverem os seus dados somem em até 30 dias.
+
+---
+
 # 13. Versão web (no navegador)
 
 O app também abre num navegador, no computador ou no celular: **https://teogenes18.github.io/Sistema_gerencia_financas/app/**. O site do app, com as novidades e os downloads, fica em https://teogenes18.github.io/Sistema_gerencia_financas/

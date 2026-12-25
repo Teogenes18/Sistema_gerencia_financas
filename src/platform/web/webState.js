@@ -36,7 +36,9 @@ async function run(mode, action) {
 export const indexedDbState = {
   load: (key) => run('readonly', (store) => store.get(key)).then((value) => value || null),
   save: (key, value) => run('readwrite', (store) => store.put(value, key)),
-  remove: (key) => run('readwrite', (store) => store.delete(key))
+  remove: (key) => run('readwrite', (store) => store.delete(key)),
+  /** Apaga as chaves que começam com `prefix` (as cópias de segurança de uma conta). */
+  removePrefix: (prefix) => run('readwrite', (store) => store.delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`)))
 };
 
 /** Persistência só em memória (testes e navegadores sem IndexedDB). */
@@ -50,6 +52,9 @@ export function memoryState() {
     },
     remove: async (key) => {
       values.delete(key);
+    },
+    removePrefix: async (prefix) => {
+      for (const key of [...values.keys()]) if (key.startsWith(prefix)) values.delete(key);
     }
   };
 }

@@ -124,6 +124,10 @@ O certificado do APK assinado tem a impressão digital SHA-256
 
 ### Apagar uma conta da nuvem e os dados dela (pedido pela LGPD)
 
+**A própria pessoa pode excluir a conta pelo app:** tela **Sincronização → Excluir a
+conta**, com a senha da nuvem. Responda os pedidos por e-mail indicando esse caminho.
+
+Se a pessoa não conseguir (esqueceu a senha, por exemplo), a equipe apaga pelo painel.
 Apagar o usuário em **Authentication → Users** não basta: os dados financeiros ficam no
 "workspace" da conta, que não é apagado junto. Faça nesta ordem, no painel do Supabase:
 

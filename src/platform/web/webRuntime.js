@@ -10,6 +10,7 @@ import {
   chooseWorkspace,
   syncMessage,
   changeCloudPassword,
+  deleteCloudAccount,
   pendingCount
 } from '../../core/sync/cloudAccount';
 
@@ -254,6 +255,24 @@ export function createWebRuntime({
     async changePassword(passwords) {
       const opened = requireOpen();
       return changeCloudPassword(cloud(), opened.user.email, passwords);
+    },
+
+    /**
+     * Exclui a conta (que na web é a da nuvem) e todos os dados dela, na nuvem e neste
+     * navegador. Depois, a pessoa sai do app.
+     */
+    async deleteAccount({ senha } = {}) {
+      const opened = requireOpen();
+      const result = await deleteCloudAccount(cloud(), opened.user.email, senha);
+      if (!result.success) return result;
+      cancelTimers();
+      await saving;
+      await persistence.remove(opened.key);
+      // As cópias de segurança feitas antes de restaurar um backup (chave da conta + ":").
+      if (persistence.removePrefix) await persistence.removePrefix(`${opened.key}:`);
+      current = null;
+      await cloud().auth.signOut({ scope: 'local' }).catch(() => {});
+      return { success: true, message: 'A sua conta e os seus dados foram excluídos, na nuvem e neste navegador.' };
     },
 
     /** Para tudo (testes). */

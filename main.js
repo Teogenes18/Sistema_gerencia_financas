@@ -367,6 +367,7 @@ function registerIpcHandlers() {
   handle('cloudSignOut', async () => cloud.signOut(current()));
   handle('cloudSyncNow', async () => cloud.syncNow(current()));
   handle('cloudResendAll', async () => cloud.resendAll(current()));
+  handle('cloudDeleteAccount', async (event, confirmation) => cloud.deleteAccount(current(), confirmation));
   handle('cloudChangePassword', async (event, passwords) => cloud.changePassword(current(), passwords));
 
   // Importação
