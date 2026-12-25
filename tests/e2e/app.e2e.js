@@ -407,6 +407,27 @@ async function runScenario(scenario, dbPath) {
       await page.waitForTimeout(400);
       const fundoClaro = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       r.check(fundoClaro === 'rgb(238, 243, 246)', 'Modo claro volta', fundoClaro);
+
+      // Ajuda e sugestões: o processo principal abre o link fora do app, e só os da lista.
+      await app.evaluate(({ shell }) => {
+        global.__linksAbertos = [];
+        shell.openExternal = async (url) => {
+          global.__linksAbertos.push(url);
+        };
+      });
+      await page.getByRole('button', { name: 'Ajuda e sugestões' }).click();
+      await dialog().getByRole('heading', { name: 'Ajuda e sugestões' }).waitFor();
+      await page.waitForTimeout(400);
+      await shot('02g-ajuda');
+      await dialog().getByRole('button', { name: 'Escrever para a equipe' }).click();
+      await page.waitForTimeout(300);
+      const abertos = await app.evaluate(() => global.__linksAbertos);
+      r.check(abertos.length === 1 && abertos[0].startsWith('mailto:contato.gerenciadorfinancas@gmail.com'), 'Ajuda: "Escrever para a equipe" abre o e-mail do projeto', abertos.join(', '));
+      const recusado = await page.evaluate(() => window.api.openHelpLink('https://exemplo.com'));
+      const depois = await app.evaluate(() => global.__linksAbertos.length);
+      r.check(recusado && recusado.success === false && depois === 1, 'Ajuda: um endereço fora da lista é recusado pelo processo principal');
+      await dialog().getByRole('button', { name: 'Fechar' }).click();
+      await dialog().waitFor({ state: 'detached' });
     }
 
     if (scenario === 'novo') {

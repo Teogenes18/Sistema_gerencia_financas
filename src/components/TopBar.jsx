@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -12,6 +13,8 @@ import CloudSync from '@mui/icons-material/CloudSync';
 import DarkMode from '@mui/icons-material/DarkMode';
 import LightMode from '@mui/icons-material/LightMode';
 import Logout from '@mui/icons-material/Logout';
+import HelpOutline from '@mui/icons-material/HelpOutline';
+import HelpDialog from './HelpDialog';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import BrandMark from './BrandMark';
@@ -34,10 +37,12 @@ export default function TopBar() {
   const { logout } = useAuth();
   const { mode, toggleMode } = usePreferences();
   const themeLabel = mode === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro';
-  // Telas largas (1200 px ou mais): Sincronização e Backup com o nome escrito. Abaixo disso,
-  // só o ícone (o nome aparece na dica e é lido pelo leitor de tela), para a barra caber numa linha.
+  // Telas largas (1200 px ou mais): Sincronização, Backup e Sair com o nome escrito. Abaixo
+  // disso, só o ícone (o nome aparece na dica e é lido pelo leitor de tela), para a barra
+  // caber numa linha.
   const wide = useMediaQuery(useTheme().breakpoints.up('lg'), { noSsr: true });
   const iconButtonSx = { width: 44, height: 44, border: 1, borderColor: 'divider' };
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const leave = async () => {
     const result = await logout();
@@ -108,16 +113,30 @@ export default function TopBar() {
               </Tooltip>
             </>
           )}
+          <Tooltip title="Ajuda e sugestões">
+            <IconButton aria-label="Ajuda e sugestões" onClick={() => setHelpOpen(true)} sx={iconButtonSx}>
+              <HelpOutline />
+            </IconButton>
+          </Tooltip>
           <Tooltip title={themeLabel}>
             <IconButton aria-label={themeLabel} onClick={toggleMode} sx={iconButtonSx}>
               {mode === 'dark' ? <LightMode /> : <DarkMode />}
             </IconButton>
           </Tooltip>
-          <Button variant="outlined" color="inherit" startIcon={<Logout />} onClick={leave}>
-            Sair
-          </Button>
+          {wide ? (
+            <Button variant="outlined" color="inherit" startIcon={<Logout />} onClick={leave}>
+              Sair
+            </Button>
+          ) : (
+            <Tooltip title="Sair">
+              <IconButton aria-label="Sair" onClick={leave} sx={iconButtonSx}>
+                <Logout />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       </Stack>
+      <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
     </Box>
   );
 }

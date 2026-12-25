@@ -160,6 +160,18 @@ A seção "Quem faz o app" só mostra quem **autorizou**, pelo formulário do Gi
 
 Com a lista vazia, a seção e o item "Equipe" do menu não aparecem.
 
+### Problemas, sugestões e e-mail
+
+- **Issues do GitHub:** os formulários "Encontrei um problema" e "Tenho uma sugestão" chegam com as etiquetas `problema` e `sugestão`. Responda, e feche a issue quando o problema for corrigido, citando o pull request.
+- **E-mail** (contato.gerenciadorfinancas@gmail.com): os pedidos sobre dados pessoais (LGPD) têm prazo de 15 dias. Veja "Apagar uma conta da nuvem".
+- O e-mail aparece no app (Ajuda e sugestões, em [`src/core/helpLinks.js`](../src/core/helpLinks.js)) e no site ([`site/projeto.json`](../site/projeto.json)). Se ele mudar, troque nos dois: um teste confere que são iguais.
+
+### Testes com pessoas
+
+1. Crie uma **versão de teste**, `vX.Y.Z-teste.N` (seção 3). Ela sai como pré-lançamento, e o site não a mostra.
+2. Mande para quem vai testar o link do Release dessa versão e o [guia para quem vai testar](./roteiro-de-testes.md).
+3. As respostas chegam pelas Issues e pelo e-mail. Corrija o que aparecer e, se precisar, crie uma nova versão de teste (`-teste.2`...).
+
 ### O site nos buscadores e no compartilhamento
 
 - **Prévia do link:** a imagem é `site/static/compartilhar.png` (1200 × 630 px). Depois de mudar, confira como o link aparece colando o endereço no WhatsApp, ou em https://www.opengraph.xyz.

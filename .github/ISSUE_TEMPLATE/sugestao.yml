@@ -1,0 +1,21 @@
+name: Tenho uma sugestão
+description: Uma ideia para melhorar o app.
+title: "Sugestão: "
+labels: ["sugestão"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Toda ideia é bem-vinda. O que você escrever aqui fica **público**.
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Qual é a ideia
+      description: O que você gostaria que o app fizesse.
+    validations:
+      required: true
+  - type: textarea
+    id: por-que
+    attributes:
+      label: Por que ela ajudaria
+      description: Em que situação você usaria isso.

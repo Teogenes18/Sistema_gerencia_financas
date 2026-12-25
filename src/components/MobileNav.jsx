@@ -16,6 +16,8 @@ import DarkMode from '@mui/icons-material/DarkMode';
 import LightMode from '@mui/icons-material/LightMode';
 import HomeIcon from '@mui/icons-material/Home';
 import Logout from '@mui/icons-material/Logout';
+import HelpOutline from '@mui/icons-material/HelpOutline';
+import HelpDialog from './HelpDialog';
 import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
@@ -41,6 +43,7 @@ export default function MobileNav() {
   const { logout } = useAuth();
   const { mode, toggleMode } = usePreferences();
   const [moreAnchor, setMoreAnchor] = useState(null);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const current = PAGES.some((p) => p.path === pathname) ? pathname : MORE.includes(pathname) ? 'mais' : false;
 
@@ -102,12 +105,23 @@ export default function MobileNav() {
           <ListItemIcon>{mode === 'dark' ? <LightMode fontSize="small" /> : <DarkMode fontSize="small" />}</ListItemIcon>
           {mode === 'dark' ? 'Modo claro' : 'Modo escuro'}
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMoreAnchor(null);
+            setHelpOpen(true);
+          }}
+          sx={{ minHeight: 48 }}
+        >
+          <ListItemIcon><HelpOutline fontSize="small" /></ListItemIcon>
+          Ajuda e sugestões
+        </MenuItem>
         <Divider />
         <MenuItem onClick={leave} sx={{ minHeight: 48, color: 'error.main' }}>
           <ListItemIcon><Logout fontSize="small" color="error" /></ListItemIcon>
           Sair
         </MenuItem>
       </Menu>
+      <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
     </Paper>
   );
 }

@@ -194,7 +194,17 @@ No celular (no navegador ou no app Android), as telas se ajustam ao tamanho da t
 
 ---
 
-# 15. Acessibilidade
+# 15. Ajuda e sugestões
+
+Encontrou um problema ou tem uma ideia? Clique no ícone de **interrogação** na barra de cima (no celular, em **Mais → Ajuda e sugestões**):
+
+- **Encontrei um problema** e **Tenho uma sugestão** abrem os formulários no GitHub, que pedem uma conta lá. O que você escreve fica público: não coloque senhas nem dados pessoais.
+- **Escrever para a equipe** abre o seu programa de e-mail, para **contato.gerenciadorfinancas@gmail.com**. Use para assuntos privados, como pedir a exclusão da sua conta da nuvem.
+- **Manual de uso** abre este manual.
+
+---
+
+# 16. Acessibilidade
 
 - Todas as telas podem ser usadas pelo **teclado**: Tab avança, Shift+Tab volta, Enter confirma e Esc fecha as janelas.
 - Botões e interruptores têm nomes descritivos para **leitores de tela** (por exemplo, "Excluir Mercado").

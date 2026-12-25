@@ -1,0 +1,46 @@
+name: Encontrei um problema
+description: Algo no app não funcionou como deveria.
+title: "Problema: "
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por avisar! O que você escrever aqui fica **público**: não coloque senhas, valores ou dados pessoais. Se precisar falar algo privado, escreva para contato.gerenciadorfinancas@gmail.com.
+  - type: dropdown
+    id: aparelho
+    attributes:
+      label: Onde aconteceu
+      options:
+        - App do Windows
+        - Navegador no computador
+        - Navegador no celular
+        - App do Android
+    validations:
+      required: true
+  - type: textarea
+    id: o-que-aconteceu
+    attributes:
+      label: O que aconteceu
+      description: O que você fez, o que esperava e o que apareceu na tela.
+      placeholder: "Cliquei em Exportar, escolhi PDF e apareceu a mensagem..."
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como repetir o problema (se souber)
+      placeholder: |
+        1. Abri a tela de Bancos
+        2. Cliquei em Novo Banco
+        3. ...
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do app (se souber)
+      placeholder: "1.0.0"
+  - type: textarea
+    id: imagem
+    attributes:
+      label: Captura de tela (opcional)
+      description: Arraste uma imagem para esta caixa. Confira antes que ela não mostra dados que você não quer tornar públicos.

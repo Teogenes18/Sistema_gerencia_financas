@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, session: electronSession, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, session: electronSession, Menu, shell } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const { getDataDirectory, prepareDatabaseFile } = require('./src/server/database/location');
@@ -64,6 +64,7 @@ if (!process.env.FINANCE_DB_STORAGE) {
 
 const { configureEncryption, initializeDatabase } = require('./src/server/database');
 const { loadOrCreateKey } = require('./src/server/database/encryptionKey');
+const { helpLink } = require('./src/core/helpLinks');
 const {
   backupController,
   bankController,
@@ -183,6 +184,15 @@ function registerIpcHandlers() {
       if (WRITE_CHANNELS.has(channel) && session.getSession()) cloud.onLocalChange(session.getSession());
       return result;
     });
+
+  // Ajuda e sugestões: a tela pede um link pelo nome, e só os endereços de
+  // src/core/helpLinks.js podem ser abertos (no navegador ou no programa de e-mail).
+  handle('openHelpLink', async (event, name) => {
+    const url = helpLink(name);
+    if (!url) return { success: false, message: 'Link de ajuda desconhecido.' };
+    await shell.openExternal(url);
+    return { success: true };
+  });
 
   // Conta e sessão
   handle('registerUser', async (event, user) => {
