@@ -1,0 +1,50 @@
+name: "Equipe: quero aparecer no site"
+description: Para integrantes da equipe que autorizam aparecer na seção "Quem faz o app" do site oficial.
+title: "Equipe: "
+labels: ["equipe"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Preencha só o que você quer que apareça no site oficial (https://teogenes18.github.io/Sistema_gerencia_financas/).
+        **Atenção:** o que você escrever aqui fica público, como o site. Você pode pedir para sair do site quando quiser: comente nesta issue ou abra outra.
+  - type: input
+    id: nome
+    attributes:
+      label: Nome como deve aparecer
+      description: Pode ser só o primeiro nome e um sobrenome.
+      placeholder: Maria Souza
+    validations:
+      required: true
+  - type: input
+    id: funcao
+    attributes:
+      label: O que você faz no projeto
+      description: Uma frase curta. Opcional.
+      placeholder: Desenvolvimento das telas e testes
+  - type: input
+    id: github
+    attributes:
+      label: Usuário do GitHub para o link
+      description: Opcional. Só o usuário, sem o endereço.
+      placeholder: mariasouza
+  - type: input
+    id: linkedin
+    attributes:
+      label: Endereço do LinkedIn
+      description: Opcional.
+      placeholder: https://www.linkedin.com/in/mariasouza
+  - type: textarea
+    id: foto
+    attributes:
+      label: Foto (opcional)
+      description: Arraste uma foto quadrada para esta caixa. Sem foto, aparecem as suas iniciais.
+  - type: checkboxes
+    id: autorizacoes
+    attributes:
+      label: Autorizações
+      options:
+        - label: Autorizo a publicação, no site oficial, do nome, da função e dos links que informei acima.
+          required: true
+        - label: Autorizo também a publicação da foto que anexei (deixe sem marcar se não enviou foto ou não quer foto).
+          required: false

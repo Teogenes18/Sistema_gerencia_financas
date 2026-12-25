@@ -297,3 +297,27 @@ O resumo do que fazer depois de baixar as alterações fica no
    - **Tags de teste:** uma tag como `v1.2.3-teste.1` vira pré-lançamento, e o site e a atualização automática não a usam.
    - **APK das versões:** o `versionCode` sai da versão (1.2.3 vira 1002003), sempre acima dos APKs da `main` e dos pull requests.
    - **O site sem scripts:** os downloads entram no HTML na hora do build. O [`scripts/site-release.mjs`](../scripts/site-release.mjs) copia `site/` para `.site-build/` e troca o bloco entre `<!-- downloads:inicio -->` e `<!-- downloads:fim -->` pela última versão publicada. Sem versão, ou sem internet no computador, mostra "Em breve". No GitHub, uma falha da consulta interrompe a publicação. Para testar com uma versão de exemplo: `SITE_RELEASE_FILE=arquivo.json npm run build:site`.
+35. **Privacidade, termos de uso e a seção "Equipe" do site** (etapa 3.3). Nada novo para instalar.
+   - **[Política de Privacidade](https://teogenes18.github.io/Sistema_gerencia_financas/privacidade.html)**, pela LGPD:
+     - os dados que ficam só no aparelho e os que vão para a nuvem com a sincronização;
+     - os fornecedores (Supabase e GitHub, com as cópias de segurança de 30 dias fora do Brasil);
+     - por quanto tempo os dados ficam;
+     - os direitos de cada pessoa e a ANPD.
+   - **[Termos de Uso](https://teogenes18.github.io/Sistema_gerencia_financas/termos.html):**
+     - o app não é banco nem dá conselho financeiro;
+     - a senha da nuvem não é recuperável;
+     - o que não é permitido;
+     - a disponibilidade e a limitação de responsabilidade.
+   - **Seção "Equipe":** só aparece quem autorizar, pelo formulário **"Equipe: quero aparecer no site"** nas Issues do GitHub. Por enquanto a lista está vazia, e a seção não aparece.
+   - **"Código público" no lugar de "código aberto"** no site e no login, enquanto o projeto não tiver uma licença.
+
+   **Para quem desenvolve:**
+   - O [`scripts/site-build.mjs`](../scripts/site-build.mjs) prepara o site (antes era o `site-release.mjs`, que agora só cuida dos downloads) e troca os blocos marcados:
+     - os downloads;
+     - a Equipe, de [`site/equipe.json`](../site/equipe.json), que é validada: sem autorização, o build falha;
+     - o contato, de [`site/projeto.json`](../site/projeto.json).
+   - O site agora tem três páginas (`index`, `privacidade` e `termos`), cada uma com a CSP que proíbe scripts.
+   - O manual da equipe ganhou:
+     - o procedimento para **apagar uma conta da nuvem e os dados dela**. Só apagar o usuário deixa os dados no workspace;
+     - como pôr alguém na seção Equipe e tirar.
+   - Um teste reprova "código aberto" no site e no app enquanto não houver um arquivo `LICENSE`.

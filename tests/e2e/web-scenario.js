@@ -138,6 +138,16 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     }
     await mobile(false);
     await page.waitForTimeout(300);
+    // Política de Privacidade e Termos de Uso, pelo rodapé.
+    for (const [link, title, name] of [['Política de Privacidade', 'Política de Privacidade', '00c-privacidade'], ['Termos de uso', 'Termos de Uso', '00d-termos']]) {
+      await page.getByRole('contentinfo').getByRole('link', { name: link }).click();
+      await page.getByRole('heading', { level: 1, name: title }).waitFor();
+      const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '');
+      r.check(csp.includes("script-src 'none'"), `Site: a página "${title}" abre pelo rodapé, sem scripts`);
+      await shot(name);
+      await page.getByRole('link', { name: 'Voltar para o site' }).click();
+      await page.getByRole('heading', { level: 1, name: /Suas finanças organizadas/ }).waitFor();
+    }
     // Do site para o app: o botão "Usar no navegador" abre o app em app/.
     await page.getByRole('main').getByRole('link', { name: 'Usar no navegador' }).first().click();
     await page.getByRole('heading', { name: 'Entrar' }).waitFor({ timeout: 30000 });

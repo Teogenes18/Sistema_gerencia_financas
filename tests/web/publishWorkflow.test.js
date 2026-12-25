@@ -49,6 +49,6 @@ describe('publicação da versão web (GitHub Pages)', () => {
     expect(pkg.scripts['build:web']).toMatch(/web-config\.mjs/);
     // O site oficial na raiz e o app em app/ (scripts/pages.mjs).
     expect(pkg.scripts['build:pages']).toMatch(/build:site.*build:web.*pages\.mjs/);
-    expect(pkg.scripts['build:site']).toMatch(/csp\.mjs dist-pages\/index\.html --site/);
+    expect(pkg.scripts['build:site']).toMatch(/csp\.mjs dist-pages\/index\.html .*--site/);
   });
 });

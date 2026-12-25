@@ -45,7 +45,7 @@ aparelhos continuam funcionando e reenviam tudo depois.
 | [`supabase/`](../supabase) | o banco na nuvem: tabelas, regras de acesso e as funções da sincronização | PostgreSQL |
 | [`android/`](../android) | o "invólucro" do app Android, gerado pelo Capacitor | Capacitor |
 | [`assets/`](../assets) | a logo (SVG) e os ícones gerados dela | — |
-| [`site/`](../site) | o site oficial (HTML e CSS, sem scripts) | — |
+| [`site/`](../site) | o site oficial: a página inicial, a Política de Privacidade e os Termos de Uso (HTML e CSS, sem scripts), e os dados da Equipe e do contato (`equipe.json` e `projeto.json`) | — |
 | [`scripts/`](../scripts) | utilitários do build: CSP, configuração da web, montagem do GitHub Pages, ícones e o atalho do Vitest | Node, Electron |
 | [`tests/`](../tests) | os testes (seção 7) | tudo |
 

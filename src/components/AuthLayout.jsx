@@ -50,7 +50,7 @@ export default function AuthLayout({ children }) {
           </Box>
         </Box>
         <Typography component="p" variant="body2" sx={(theme) => ({ display: { xs: 'none', md: 'block' }, color: theme.palette.app.heroMuted })}>
-          Grátis e de código aberto
+          Grátis, com o código público
         </Typography>
       </Box>
       <Box sx={{ flex: { md: '1 1 0' }, display: 'flex', alignItems: 'center', justifyContent: 'center', px: { xs: 2, sm: 4 }, py: { xs: 4, md: 7 } }}>
