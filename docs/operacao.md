@@ -160,6 +160,11 @@ A seção "Quem faz o app" só mostra quem **autorizou**, pelo formulário do Gi
 
 Com a lista vazia, a seção e o item "Equipe" do menu não aparecem.
 
+### O site nos buscadores e no compartilhamento
+
+- **Prévia do link:** a imagem é `site/static/compartilhar.png` (1200 × 630 px). Depois de mudar, confira como o link aparece colando o endereço no WhatsApp, ou em https://www.opengraph.xyz.
+- **Google (opcional):** para aparecer mais rápido na busca, cadastre o site no Google Search Console (https://search.google.com/search-console) e envie o mapa do site, `https://teogenes18.github.io/Sistema_gerencia_financas/sitemap.xml`. O Search Console pede para provar que o site é de vocês; o jeito mais simples é pela "tag HTML" no `site/index.html`.
+
 ### Contato do projeto
 
 O e-mail que aparece na Política de Privacidade e nos Termos de Uso fica em

@@ -112,3 +112,50 @@ describe('páginas do site', () => {
     for (const file of [...PAGES, 'src/components/AuthLayout.jsx']) expect(read(file).toLowerCase(), file).not.toContain('código aberto');
   });
 });
+
+describe('compartilhamento, buscadores e página 404', () => {
+  const BASE = 'https://teogenes18.github.io/Sistema_gerencia_financas/';
+  const pngSize = (buffer) => ({ width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) });
+
+  it.each([
+    ['site/index.html', ''],
+    ['site/privacidade.html', 'privacidade.html'],
+    ['site/termos.html', 'termos.html']
+  ])('%s: endereço oficial (canonical) e prévia ao compartilhar (Open Graph)', (file, page) => {
+    const html = read(file);
+    expect(html).toContain(`<link rel="canonical" href="${BASE}${page}">`);
+    expect(html).toContain(`<meta property="og:url" content="${BASE}${page}">`);
+    expect(html).toContain(`<meta property="og:image" content="${BASE}compartilhar.png">`);
+    expect(html).toMatch(/<meta property="og:title" content="[^"]+">/);
+    expect(html).toMatch(/<meta property="og:description" content="[^"]{40,}">/);
+    expect(html).toMatch(/<meta property="og:image:alt" content="[^"]{20,}">/);
+    expect(html).toContain('<meta property="og:locale" content="pt_BR">');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+  });
+
+  it('a imagem de compartilhamento tem 1200 x 630 px (o tamanho que as redes usam)', () => {
+    const image = fs.readFileSync(path.join(root, 'site/static/compartilhar.png'));
+    expect(pngSize(image)).toEqual({ width: 1200, height: 630 });
+    expect(image.length).toBeLessThan(600 * 1024);
+  });
+
+  it('o mapa do site lista as páginas', () => {
+    const sitemap = read('site/static/sitemap.xml');
+    for (const page of ['', 'privacidade.html', 'termos.html', 'app/']) expect(sitemap).toContain(`<loc>${BASE}${page}</loc>`);
+  });
+
+  it('a página 404 não é indexada, não tem scripts e só usa links absolutos', () => {
+    const html = read('site/404.html');
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    expect(html).not.toMatch(/<script/i);
+    for (const [, href] of html.matchAll(/<a [^>]*href="([^"]+)"/g)) expect(href.startsWith(BASE)).toBe(true);
+    expect(read('package.json')).toMatch(/"publicUrl": "\/Sistema_gerencia_financas\/"/);
+  });
+
+  it('as capturas do site são leves (JPEG, até 150 KB cada)', () => {
+    for (const [, src] of read('site/index.html').matchAll(/src="\.\/img\/([^"]+)"/g)) {
+      expect(src).toMatch(/\.jpg$/);
+      expect(fs.statSync(path.join(root, 'site/img', src)).size).toBeLessThan(150 * 1024);
+    }
+  });
+});

@@ -36,8 +36,10 @@ function serveWeb(dir, fake) {
     }
     const file = path.join(dir, decodeURIComponent(relative));
     if (!file.startsWith(dir) || !fs.existsSync(file)) {
-      res.writeHead(404);
-      return res.end();
+      // Como o GitHub Pages: um endereço que não existe mostra o 404.html do site.
+      const notFound = path.join(dir, '404.html');
+      res.writeHead(404, { 'content-type': 'text/html' });
+      return res.end(fs.existsSync(notFound) ? fs.readFileSync(notFound) : '');
     }
     let body = fs.readFileSync(file);
     // Só o app fala com a nuvem: a CSP dele passa a liberar o endereço do Supabase falso.
@@ -148,6 +150,22 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
       await page.getByRole('link', { name: 'Voltar para o site' }).click();
       await page.getByRole('heading', { level: 1, name: /Suas finanças organizadas/ }).waitFor();
     }
+    // Endereço que não existe, numa pasta qualquer: a página 404 do site, com os estilos.
+    const siteUrl = page.url().split('#')[0];
+    const errorsBefore = errors.length;
+    await page.goto(new URL('pasta/que-nao-existe', siteUrl).href);
+    await page.getByRole('heading', { level: 1, name: 'Página não encontrada' }).waitFor();
+    // O navegador avisa no console o 404 que o próprio teste provocou: esse aviso não conta.
+    for (let i = errors.length - 1; i >= errorsBefore; i--) if (/status of 404/.test(errors[i])) errors.splice(i, 1);
+    const fundo404 = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    r.check(fundo404 === 'rgb(238, 243, 246)', 'Site: endereço que não existe mostra a página 404, com os estilos do site', fundo404);
+    await shot('00e-404');
+    // Compartilhamento e buscadores: a imagem de prévia e o mapa do site existem.
+    // Pelo próprio teste (a CSP do site proíbe conexões a partir da página).
+    const status = async (rel) => (await fetch(new URL(rel, siteUrl))).status;
+    r.check((await status('compartilhar.png')) === 200 && (await status('sitemap.xml')) === 200, 'Site: a imagem de compartilhamento e o mapa do site estão publicados');
+    await page.goto(siteUrl);
+    await page.getByRole('heading', { level: 1, name: /Suas finanças organizadas/ }).waitFor();
     // Do site para o app: o botão "Usar no navegador" abre o app em app/.
     await page.getByRole('main').getByRole('link', { name: 'Usar no navegador' }).first().click();
     await page.getByRole('heading', { name: 'Entrar' }).waitFor({ timeout: 30000 });
