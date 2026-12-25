@@ -134,7 +134,15 @@ export async function startFakeSupabase({ publishableKey = 'sb_publishable_teste
     const route = url.pathname.replace('/rest/v1', '');
     try {
       if (route.startsWith('/rpc/') && req.method === 'POST') {
-        const result = await serialized(() => cloud.rpc(userId, route.slice(5), body));
+        const name = route.slice(5);
+        const result = await serialized(() => cloud.rpc(userId, name, body));
+        if (name === 'delete_my_account') {
+          // Como no Supabase: a conta apagada não entra mais, e as sessões dela deixam de valer.
+          const account = accountById(userId);
+          if (account) accounts.delete(account.email);
+          for (const [token, id] of [...tokens]) if (id === userId) tokens.delete(token);
+          for (const [token, id] of [...refreshTokens]) if (id === userId) refreshTokens.delete(token);
+        }
         return send(res, 200, result === undefined ? null : result);
       }
       if (route === '/workspace_members' && req.method === 'GET') {

@@ -30,6 +30,10 @@ export class WebCloudRepository extends CloudRepository {
   async changePassword(passwords) {
     return (await loadRuntime()).changePassword(passwords);
   }
+
+  async deleteAccount(confirmation) {
+    return (await loadRuntime()).deleteAccount(confirmation);
+  }
 }
 
 export default WebCloudRepository;

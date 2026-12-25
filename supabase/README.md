@@ -49,6 +49,13 @@ servidor, para um relógio adiantado não ganhar todos os conflitos.
 
 Chamadas pelos aparelhos com `supabase.rpc(...)`:
 
+### `delete_my_account()`
+A pessoa conectada exclui a própria conta e os dados dela (LGPD). Os workspaces em que ela é o
+único membro são apagados, com as categorias, os bancos e as transações. Num workspace com
+outras pessoas, só a participação dela sai. Por último, a conta (`auth.users`). É a única
+exclusão de verdade na nuvem. O app pede a senha da nuvem antes de chamar. Migração:
+`20261226120000_excluir_conta.sql`.
+
 ### `create_workspace(p_id, p_name)`
 Cria o workspace na nuvem com o mesmo ID do aparelho, com a pessoa conectada como dona.
 Chamar de novo é inofensivo. O ID de um workspace de outra conta é recusado.
@@ -146,6 +153,7 @@ tudo, cole numa query nova e clique em **Run**. Por isso o painel mostra "No mig
 | Migração | Aplicada em |
 |---|---|
 | `20261223120000_sincronizacao.sql` | 2026-12-23 |
+| `20261226120000_excluir_conta.sql` | 2026-12-25 |
 
 Depois de aplicar, confira as tabelas e as regras de acesso com:
 

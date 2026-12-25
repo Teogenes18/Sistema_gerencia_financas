@@ -26,6 +26,10 @@ export class CloudRepository {
   async changePassword(passwords) {
     throw new Error('changePassword must be implemented by a platform repository.');
   }
+
+  async deleteAccount(confirmation) {
+    throw new Error('deleteAccount must be implemented by a platform repository.');
+  }
 }
 
 export default CloudRepository;

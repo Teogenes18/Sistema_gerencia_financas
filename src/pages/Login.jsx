@@ -16,10 +16,11 @@ export default function Login() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm();
   const [apiMessage, setApiMessage] = useState('');
   const [messageSeverity, setMessageSeverity] = useState('info');
-  const { login, userExists } = useAuth();
+  const { login, userExists, notice: authNotice, clearNotice } = useAuth();
   const navigate = useNavigate();
-  // Aviso deixado pelo "Sair" (na web: alterações guardadas no navegador sem enviar).
-  const notice = useLocation().state?.notice;
+  // Aviso deixado pelo "Sair" (na web: alterações guardadas no navegador sem enviar) ou pela
+  // exclusão da conta. Ele some quando a pessoa entra de novo.
+  const notice = useLocation().state?.notice || authNotice;
 
   const onSubmit = async (data) => {
     try {
@@ -27,6 +28,7 @@ export default function Login() {
       const result = await login(data);
 
       if (result.success) {
+        clearNotice();
         // Navega na hora. Antes, um setTimeout de 1 s repetia esta navegação depois que a
         // tela inicial já estava aberta, e quem trocava de tela nesse intervalo voltava para ela.
         navigate('/home', { replace: true });

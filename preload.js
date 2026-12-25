@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('api', {
   cloudSyncNow: () => ipcRenderer.invoke('cloudSyncNow'),
   cloudResendAll: () => ipcRenderer.invoke('cloudResendAll'),
   cloudChangePassword: (passwords) => ipcRenderer.invoke('cloudChangePassword', passwords),
+  cloudDeleteAccount: (confirmation) => ipcRenderer.invoke('cloudDeleteAccount', confirmation),
   // Só o nome do link vai para o processo principal, que conhece os endereços.
   openHelpLink: (name) => ipcRenderer.invoke('openHelpLink', name)
 });

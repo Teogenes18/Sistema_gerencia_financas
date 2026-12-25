@@ -267,6 +267,49 @@ describe('conectado', () => {
   });
 });
 
+describe('excluir a conta da nuvem (LGPD)', () => {
+  const count = async (table) => (await supabase.cloud.db.query(`select count(*)::int as n from ${table}`)).rows[0].n;
+
+  it('pede a senha da nuvem: senha errada não exclui nada', async () => {
+    const pc = await computer('pc');
+    await addTx(pc, 'Mercado');
+    await pc.cloud.signUp(pc.local(), { email: 'ana@exemplo.com', senha: 'senha1234' });
+    expect((await pc.cloud.deleteAccount(pc.local(), { senha: '' })).message).toBe('Digite a senha da nuvem para confirmar.');
+    expect(await pc.cloud.deleteAccount(pc.local(), { senha: 'errada123' })).toEqual({ success: false, message: 'A senha atual está incorreta.' });
+    expect(await count('public.transactions')).toBe(1);
+    expect((await pc.cloud.status(pc.local())).connected).toBe(true);
+  });
+
+  it('apaga a conta e os dados da nuvem, mantém os do computador e deixa tudo pronto para subir de novo', async () => {
+    const pc = await computer('pc');
+    await addTx(pc, 'Mercado');
+    await pc.cloud.signUp(pc.local(), { email: 'ana@exemplo.com', senha: 'senha1234' });
+    expect((await pc.cloud.status(pc.local())).pending).toBe(0);
+
+    const result = await pc.cloud.deleteAccount(pc.local(), { senha: 'senha1234' });
+    expect(result).toEqual({ success: true, message: 'A conta da nuvem e os dados dela foram excluídos. Os dados deste computador continuam aqui.' });
+    expect(await count('public.transactions')).toBe(0);
+    expect(await count('public.workspaces')).toBe(0);
+    expect(await count('auth.users')).toBe(0);
+    expect(fs.existsSync(path.join(dir, 'pc', `${pc.local().userId}.bin`))).toBe(false);
+    expect((await pc.cloud.status(pc.local())).connected).toBe(false);
+    expect(await descriptions(pc)).toEqual(['Mercado']);
+
+    // A conta não entra mais.
+    const other = await computer('outro');
+    expect((await other.cloud.signIn(other.local(), { email: 'ana@exemplo.com', senha: 'senha1234' })).success).toBe(false);
+
+    // Com uma conta nova, os dados do computador sobem de novo, inteiros.
+    expect((await pc.cloud.signUp(pc.local(), { email: 'ana2@exemplo.com', senha: 'senha1234' })).success).toBe(true);
+    expect(await count('public.transactions')).toBe(1);
+  });
+
+  it('sem conta conectada, não há o que excluir', async () => {
+    const pc = await computer('pc');
+    expect(await pc.cloud.deleteAccount(pc.local(), { senha: 'senha1234' })).toEqual({ success: false, message: 'Conecte-se à nuvem primeiro.' });
+  });
+});
+
 describe('sincronização automática', () => {
   it('depois de uma alteração, sincroniza sozinho em alguns segundos', async () => {
     const pc = await computer('pc', { debounceMs: 30 });

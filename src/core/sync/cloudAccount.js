@@ -107,6 +107,19 @@ async function changeCloudPassword(client, email, { atual, nova } = {}) {
   return { success: true, message: 'Senha da nuvem trocada.' };
 }
 
+/**
+ * Exclui a conta da nuvem e os dados dela (LGPD), pela função delete_my_account
+ * (supabase/migrations). Antes, confere a senha: quem só deixou o app aberto não exclui.
+ */
+async function deleteCloudAccount(client, email, senha) {
+  if (!senha) return { success: false, message: 'Digite a senha da nuvem para confirmar.' };
+  const check = await client.auth.signInWithPassword({ email, password: senha });
+  if (check.error) return { success: false, message: friendlyCloudError(check.error, 'password') };
+  const { error } = await client.rpc('delete_my_account');
+  if (error) return { success: false, message: friendlyCloudError(cloudError(error)) };
+  return { success: true };
+}
+
 const pendingCount = async (store, workspaceId) => {
   const pending = await store.sync.listPending(workspaceId);
   return pending.categories.length + pending.banks.length + pending.transactions.length;
@@ -121,5 +134,6 @@ module.exports = {
   chooseWorkspace,
   syncMessage,
   changeCloudPassword,
+  deleteCloudAccount,
   pendingCount
 };

@@ -42,6 +42,11 @@ export class CloudService {
   async changePassword(atual, nova) {
     return this.repository.changePassword({ atual, nova });
   }
+
+  /** Exclui a conta da nuvem e os dados dela (pede a senha da nuvem para confirmar). */
+  async deleteAccount(senha) {
+    return this.repository.deleteAccount({ senha });
+  }
 }
 
 export const cloudService = new CloudService();
