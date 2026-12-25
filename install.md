@@ -135,7 +135,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **837 testes aprovados**.
+O resultado esperado é **845 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 
@@ -151,7 +151,7 @@ npm run test:watch
 npm run test:e2e
 ```
 
-Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`200 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`206 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
 
 ## 6.5 Gerar o Instalador
 
@@ -170,13 +170,24 @@ npm run dev-web      # para desenvolver: http://localhost:1235, com recarga auto
 npm run build:web    # gera o site em dist-web/
 ```
 
-A versão web usa a conta da nuvem (veja o [Manual de Uso](./usage.md), seção 13). Ela é publicada sozinha no GitHub Pages a cada mudança na `main`: veja o [manual da equipe](./docs/operacao.md#3-publicar-uma-versão).
+A versão web usa a conta da nuvem (veja o [Manual de Uso](./usage.md), seção 13). Ela é publicada sozinha no GitHub Pages, em `app/`, junto com o site oficial, a cada mudança na `main`: veja o [manual da equipe](./docs/operacao.md#3-publicar-uma-versão).
 
-## 6.7 App Android
+## 6.7 Site Oficial
+
+O site fica em [`site/`](./site): só HTML e CSS, sem scripts, com as cores do app.
+
+```bash
+npm run build:site    # gera o site em dist-pages/
+npm run build:pages   # o site e, em dist-pages/app/, a versão web: o que vai para o GitHub Pages
+```
+
+Para ver no computador, abra `dist-pages/index.html` no navegador. As imagens de `site/img/` são capturas reais do app, tiradas das telas do teste de interface.
+
+## 6.8 App Android
 
 **Não é preciso instalar nada:** o GitHub gera e testa o APK a cada pull request. Como baixar, instalar no celular e gerar no próprio computador (com o Android Studio): [`android/README.md`](./android/README.md).
 
-## 6.8 Nuvem nos Testes e no Desenvolvimento
+## 6.9 Nuvem nos Testes e no Desenvolvimento
 
 **Ninguém precisa de conta no Supabase para desenvolver nem para rodar os testes**: eles usam um PostgreSQL embutido e um Supabase falso. Variáveis de ambiente úteis:
 

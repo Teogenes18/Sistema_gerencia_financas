@@ -274,3 +274,14 @@ O resumo do que fazer depois de baixar as alterações fica no
    **Para quem desenvolve:**
    - **Importe cada componente e cada ícone do MUI pelo próprio caminho:** `import Button from '@mui/material/Button'` e `import Add from '@mui/icons-material/Add'`. Não use `import { Button } from '@mui/material'`, porque o Parcel não lê o campo `exports` dos pacotes e leva a biblioteca inteira. `useTheme`, `ThemeProvider` e `createTheme` vêm de `@mui/material/styles`. Um teste ([`tests/renderer/imports.test.js`](../tests/renderer/imports.test.js)) reprova se aparecer a importação de uma vez.
    - O endereço e a chave publishable da nuvem ficam em [`src/core/cloudProject.js`](../src/core/cloudProject.js), usados pelo desktop, pela web e pelo Android. O `src/desktop/cloudConfig.js` só lê as variáveis de ambiente dos testes.
+33. **Site oficial** (etapa 3.1, início da Fase 3). O site do app está em **https://teogenes18.github.io/Sistema_gerencia_financas/**. O app web **mudou de endereço** para **https://teogenes18.github.io/Sistema_gerencia_financas/app/**. Quem salvou o endereço antigo cai no site, e o botão "Usar no navegador" leva ao app. Nada novo para instalar.
+
+   **Para quem desenvolve:**
+   - O site fica em [`site/`](../site): só HTML e CSS, sem scripts, com as cores do app (um teste compara com `src/theme/tokens.js`) e capturas reais do app em `site/img/`.
+   - **Builds:**
+     - `npm run build:site` gera o site em `dist-pages/`, com uma CSP que proíbe scripts e conexões;
+     - `npm run build:pages` junta o site e o app ([`scripts/pages.mjs`](../scripts/pages.mjs)), e é o que o workflow publica no GitHub Pages.
+   - **Teste de interface:**
+     - o cenário web agora começa pelo site: a CSP, as imagens, o menu e os celulares de 375 e 320 px sem rolagem para os lados;
+     - depois entra no app pelo botão "Usar no navegador";
+     - o `npm run test:e2e` gera o site junto.

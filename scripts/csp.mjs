@@ -9,18 +9,34 @@
 // recebe a CSP: o recarregamento automático do Parcel precisa de liberdades que
 // o app compilado não deve ter.
 //
-// Uso: node scripts/csp.mjs [caminho do index.html] [--web]   (roda sozinho no npm run build e build:web)
+// Uso: node scripts/csp.mjs [caminho do index.html] [--web | --site]   (roda sozinho no npm run build e build:web)
 //
 // --web: versão web (dist-web). Além do próprio site, as telas só podem se conectar ao
 // projeto do Supabase (src/core/cloudProject.js). O desktop não se conecta a nada:
 // quem fala com a nuvem é o processo principal.
+// --site: site oficial (dist-pages/index.html). É só HTML e CSS: nenhum script, nenhum
+// estilo embutido e nenhuma conexão.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export function buildPolicy(inlineScriptHashes, { connect = [] } = {}) {
+export function buildPolicy(inlineScriptHashes, { connect = [], site = false } = {}) {
   const hashes = inlineScriptHashes.map((h) => `'sha256-${h}'`).join(' ');
+  if (site) {
+    return [
+      "default-src 'none'",
+      "script-src 'none'",
+      "style-src 'self'",
+      "img-src 'self'",
+      "font-src 'self'",
+      "connect-src 'none'",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-src 'none'"
+    ].join('; ');
+  }
   return [
     "default-src 'none'",
     `script-src 'self'${hashes ? ` ${hashes}` : ''}`,
@@ -59,7 +75,9 @@ if (isCli) {
     const { CLOUD_PROJECT } = createRequire(import.meta.url)('../src/core/cloudProject.js');
     connect.push(new URL(CLOUD_PROJECT.url).origin);
   }
-  const { html, hashes } = applyCsp(readFileSync(file, 'utf8'), { connect });
+  const site = args.includes('--site');
+  const { html, hashes } = applyCsp(readFileSync(file, 'utf8'), { connect, site });
+  if (site && hashes.length) throw new Error('O site oficial não deve ter scripts embutidos.');
   writeFileSync(file, html);
   console.log(`CSP gravada em ${file} (${hashes.length} script(s) embutido(s) permitido(s) por hash).`);
 }

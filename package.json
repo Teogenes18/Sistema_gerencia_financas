@@ -12,10 +12,12 @@
     "build:web": "node -e \"require('fs').rmSync('dist-web', { recursive: true, force: true })\" && cross-env FINANCE_TARGET=web parcel build index.html --target web --no-source-maps && node scripts/csp.mjs dist-web/index.html --web && node scripts/web-config.mjs",
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",
-    "test:e2e": "npm run build && npm run build:web && node tests/e2e/app.e2e.js",
+    "test:e2e": "npm run build && npm run build:pages && node tests/e2e/app.e2e.js",
     "dist": "npm run build && npx --yes electron-builder@26.18.1 --win --publish never",
     "release": "npm run build && npx --yes electron-builder@26.18.1 --win --publish always",
-    "test:pacote": "npm run dist && node tests/e2e/pacote.e2e.js"
+    "test:pacote": "npm run dist && node tests/e2e/pacote.e2e.js",
+    "build:site": "node -e \"require('fs').rmSync('dist-pages', { recursive: true, force: true })\" && parcel build site/index.html --target site --no-source-maps && node scripts/csp.mjs dist-pages/index.html --site",
+    "build:pages": "npm run build:site && npm run build:web && node scripts/pages.mjs"
   },
   "targets": {
     "renderer": {
@@ -26,6 +28,11 @@
     "web": {
       "context": "browser",
       "distDir": "dist-web",
+      "publicUrl": "./"
+    },
+    "site": {
+      "context": "browser",
+      "distDir": "dist-pages",
       "publicUrl": "./"
     }
   },

@@ -45,7 +45,8 @@ aparelhos continuam funcionando e reenviam tudo depois.
 | [`supabase/`](../supabase) | o banco na nuvem: tabelas, regras de acesso e as funções da sincronização | PostgreSQL |
 | [`android/`](../android) | o "invólucro" do app Android, gerado pelo Capacitor | Capacitor |
 | [`assets/`](../assets) | a logo (SVG) e os ícones gerados dela | — |
-| [`scripts/`](../scripts) | utilitários do build: CSP, configuração da web, ícones e o atalho do Vitest | Node, Electron |
+| [`site/`](../site) | o site oficial (HTML e CSS, sem scripts) | — |
+| [`scripts/`](../scripts) | utilitários do build: CSP, configuração da web, montagem do GitHub Pages, ícones e o atalho do Vitest | Node, Electron |
 | [`tests/`](../tests) | os testes (seção 7) | tudo |
 
 **O caminho de um clique**, por exemplo "salvar transação":
@@ -154,7 +155,8 @@ Nenhum teste fala com a nuvem de verdade nem toca nos dados de quem roda.
 |---|---|---|
 | Telas do computador | `npm run build` | `dist/` |
 | Instalador do Windows | `npm run dist` / `npm run release` | `release/` e Releases do GitHub |
-| Versão web | `npm run build:web`; publicada sozinha pelo workflow **Publicar a versão web** a cada mudança na `main` | `dist-web/` → GitHub Pages |
+| Site oficial | `npm run build:site` (a pasta [`site/`](../site): só HTML e CSS) | `dist-pages/` → raiz do GitHub Pages |
+| Versão web | `npm run build:web`; o `npm run build:pages` junta o site e o app, e o workflow **Publicar a versão web** publica os dois a cada mudança na `main` | `dist-web/` → `app/` do GitHub Pages |
 | App Android | workflow **App Android** (a cada pull request e mudança na `main`) | artefato `app-android` da execução |
 | Backup da nuvem | workflow **Backup da nuvem**, todo dia | artefato da execução, criptografado |
 

@@ -1,8 +1,9 @@
 /**
- * Cenário "web" do teste de interface: a versão web compilada (dist-web/), servida
- * por um servidor local e aberta como num navegador comum, falando com o Supabase
- * falso. Usa a conta da nuvem criada pelo cenário "nuvem" (desktop), para conferir
- * que web e desktop veem os mesmos dados.
+ * Cenário "web" do teste de interface: o que vai para o GitHub Pages (dist-pages/: o
+ * site oficial na raiz e a versão web em app/), servido por um servidor local e aberto
+ * como num navegador comum, falando com o Supabase falso. Começa pelo site e entra no
+ * app pelo botão "Usar no navegador". Usa a conta da nuvem criada pelo cenário "nuvem"
+ * (desktop), para conferir que web e desktop veem os mesmos dados.
  */
 const fs = require('fs');
 const http = require('http');
@@ -10,13 +11,13 @@ const os = require('os');
 const path = require('path');
 const { _electron } = require('playwright-core');
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 // O mesmo caminho do GitHub Pages: o site não fica na raiz do endereço.
 const BASE = '/Sistema_gerencia_financas/';
 
 /**
- * Servidor estático do dist-web no caminho do GitHub Pages, com o config.json do
+ * Servidor estático do dist-pages no caminho do GitHub Pages, com o config.json do
  * Supabase falso (no lugar do que o build grava) e a CSP liberando o endereço dele.
  */
 function serveWeb(dir, fake) {
@@ -27,18 +28,20 @@ function serveWeb(dir, fake) {
       res.writeHead(404);
       return res.end();
     }
-    const relative = url.pathname.slice(BASE.length);
-    if (relative === 'config.json') {
+    let relative = url.pathname.slice(BASE.length);
+    if (relative === '' || relative.endsWith('/')) relative += 'index.html';
+    if (relative === 'app/config.json') {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ url: fake.url, publishableKey: fake.publishableKey }));
     }
-    const file = path.join(dir, relative === '' ? 'index.html' : decodeURIComponent(relative));
+    const file = path.join(dir, decodeURIComponent(relative));
     if (!file.startsWith(dir) || !fs.existsSync(file)) {
       res.writeHead(404);
       return res.end();
     }
     let body = fs.readFileSync(file);
-    if (file.endsWith('index.html')) body = Buffer.from(String(body).replace(/connect-src ([^;"]*)/, `connect-src $1 ${origin}`));
+    // Só o app fala com a nuvem: a CSP dele passa a liberar o endereço do Supabase falso.
+    if (relative === 'app/index.html') body = Buffer.from(String(body).replace(/connect-src ([^;"]*)/, `connect-src $1 ${origin}`));
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
     res.end(body);
   });
@@ -48,12 +51,12 @@ function serveWeb(dir, fake) {
 async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createReporter, audit, account }) {
   const scenario = 'web';
   const r = createReporter(scenario);
-  const distWeb = path.join(PROJECT_DIR, 'dist-web');
-  if (!fs.existsSync(path.join(distWeb, 'index.html'))) {
-    r.fail('Versão web compilada não encontrada (rode npm run build:web)');
+  const distPages = path.join(PROJECT_DIR, 'dist-pages');
+  if (!fs.existsSync(path.join(distPages, 'index.html')) || !fs.existsSync(path.join(distPages, 'app', 'index.html'))) {
+    r.fail('Site e versão web compilados não encontrados (rode npm run build:pages)');
     return r.results;
   }
-  const server = await serveWeb(distWeb, fake);
+  const server = await serveWeb(distPages, fake);
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-web-'));
   const env = { ...process.env, WEB_URL: `http://127.0.0.1:${server.address().port}${BASE}`, WEB_USER_DATA: userData };
   delete env.NODE_ENV;
@@ -107,6 +110,38 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
   };
 
   try {
+    // O site oficial, na raiz do endereço (site/).
+    await page.getByRole('heading', { level: 1, name: /Suas finanças organizadas/ }).waitFor({ timeout: 30000 });
+    const siteCsp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '');
+    r.check(siteCsp.includes("script-src 'none'") && siteCsp.includes("connect-src 'none'"), 'Site: CSP sem scripts e sem conexões', siteCsp.slice(0, 70));
+    // Rola até o fim para carregar as imagens adiadas (loading="lazy").
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(800);
+    const images = await page.evaluate(async () => {
+      const all = [...document.images];
+      await Promise.all(all.map((img) => (img.complete ? null : new Promise((done) => { img.onload = img.onerror = done; }))));
+      return all.map((img) => [img.getAttribute('src'), img.naturalWidth]);
+    });
+    r.check(images.length >= 5 && images.every(([, width]) => width > 0), 'Site: a logo e as capturas do app carregam', images.filter(([, w]) => !w).map(([src]) => src).join(', ') || `${images.length} imagens`);
+    await page.getByRole('navigation', { name: 'Seções do site' }).getByRole('link', { name: 'Baixar' }).click();
+    await page.waitForTimeout(600);
+    r.check((await page.evaluate(() => location.hash)) === '#baixar' && (await page.getByRole('heading', { name: 'Comece agora' }).isVisible()), 'Site: o menu leva à seção "Baixar"');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(400);
+    await shot('00-site');
+    for (const size of [{ width: 375, height: 812 }, { width: 320, height: 640 }]) {
+      await mobile(true, size);
+      await page.waitForTimeout(500);
+      const extra = await overflow();
+      r.check(extra <= 0, `Site no celular (${size.width} px): sem rolagem para os lados`, `${extra}px a mais${extra > 0 ? await widest() : ''}`);
+      if (size.width === 375) await shot('00b-site-celular');
+    }
+    await mobile(false);
+    await page.waitForTimeout(300);
+    // Do site para o app: o botão "Usar no navegador" abre o app em app/.
+    await page.getByRole('main').getByRole('link', { name: 'Usar no navegador' }).first().click();
+    await page.getByRole('heading', { name: 'Entrar' }).waitFor({ timeout: 30000 });
+    r.check(new URL(page.url()).pathname === `${BASE}app/`, 'Site: "Usar no navegador" abre o app em app/', new URL(page.url()).pathname);
     await page.getByRole('heading', { name: 'Entrar' }).waitFor({ timeout: 30000 });
     r.check(!(await page.getByText('Abra pelo aplicativo').count()), 'A versão web abre a tela de login (e não "Abra pelo aplicativo")');
     const noApi = await page.evaluate(() => typeof window.api === 'undefined' && typeof window.__ELECTRON__ === 'undefined');

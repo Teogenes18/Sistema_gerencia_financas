@@ -2,7 +2,8 @@
 
 O **Gerenciador de Finanças** é um app para controlar receitas e despesas no **computador (Windows)**, no **navegador** e no **celular Android**. Os dados ficam no próprio aparelho, e o app funciona sem internet. A **sincronização**, grátis e opcional, junta tudo numa conta na nuvem.
 
-- **Versão web:** https://teogenes18.github.io/Sistema_gerencia_financas/
+- **Site oficial:** https://teogenes18.github.io/Sistema_gerencia_financas/
+- **Versão web (o app no navegador):** https://teogenes18.github.io/Sistema_gerencia_financas/app/
 - **Como usar:** [Manual de Uso](./usage.md)
 - **Como o projeto está organizado:** [Arquitetura](./docs/arquitetura.md)
 
@@ -19,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Site oficial** na raiz do GitHub Pages. O app web mudou para `.../app/` (item 33).
 - **Logo nova**: o F de Finanças com a moeda de R$ 1. Os ícones saem de `assets/logo.svg` (item 31).
 - **Visual novo**: azul-petróleo, modo escuro, "esconder valores" e "mostrar senha". A fonte agora é a Inter, e por isso é preciso rodar `npm install` (item 30).
 - **Atualizações de segurança**: Electron 45 e React Router 7. O Electron passou a ser baixado na primeira vez que o app abre (item 29).
@@ -89,12 +91,13 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 |---|---|
 | `npm test` | Executa todos os testes uma vez |
 | `npm run test:watch` | Executa os testes e repete automaticamente a cada alteração no código |
-| `npm run test:e2e` | Teste de interface: faz os builds (desktop e web), abre o app e o usa sozinho |
+| `npm run test:e2e` | Teste de interface: faz os builds (desktop, web e site), abre o app e o usa sozinho |
 | `npm run build:web` | Gera a versão web em `dist-web/` |
+| `npm run build:pages` | Gera o site oficial e a versão web juntos, em `dist-pages/` (o que vai para o GitHub Pages) |
 | `npm run dev-web` | Versão web com recarga automática, em http://localhost:1235 |
 | `npm run test:pacote` | Gera o instalador e testa o app empacotado, sem instalar |
 
-O resultado esperado do `npm test` é **837 testes aprovados**.
+O resultado esperado do `npm test` é **845 testes aprovados**.
 
 **Sobre as "falhas esperadas":** um bug conhecido pode ser documentado como um teste marcado com `it.fails`. Ele falha de propósito e aparece como *expected fail* no resultado, o que é normal. Quando o bug for corrigido, o teste vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste. Hoje não há nenhum: todos os bugs registrados assim na auditoria já foram corrigidos.
 
@@ -106,7 +109,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`200 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`206 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste no Android (só no GitHub)
