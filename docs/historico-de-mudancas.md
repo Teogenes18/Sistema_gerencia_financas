@@ -285,3 +285,15 @@ O resumo do que fazer depois de baixar as alterações fica no
      - o cenário web agora começa pelo site: a CSP, as imagens, o menu e os celulares de 375 e 320 px sem rolagem para os lados;
      - depois entra no app pelo botão "Usar no navegador";
      - o `npm run test:e2e` gera o site junto.
+34. **Downloads no site e versões publicadas pelo GitHub** (etapa 3.2). Uma versão nova agora é publicada **enviando uma tag** `vX.Y.Z` (passo a passo no [manual da equipe](./operacao.md#3-publicar-uma-versão)). O GitHub gera o instalador do Windows e o APK assinado e publica tudo num Release, com o SHA-256 de cada arquivo. A seção "Comece agora" do site passa a mostrar os downloads, com o tamanho, o SHA-256 e as explicações do aviso do Windows (SmartScreen) e da instalação no Android. Nada novo para instalar.
+
+   **Para quem desenvolve:**
+   - **O workflow [`versao.yml`](../.github/workflows/versao.yml):**
+     - confere que a tag é a versão do `package.json`;
+     - reaproveita o workflow do Android (`workflow_call`: os testes, o APK assinado e o emulador);
+     - gera o instalador numa máquina Windows;
+     - publica o Release com nomes fixos (`Gerenciador-de-Financas-Windows.exe` e `Gerenciador-de-Financas-Android.apk`) e o `SHA256SUMS.txt`;
+     - pede uma nova publicação do site na `main`, porque o GitHub Pages só publica a partir dela.
+   - **Tags de teste:** uma tag como `v1.2.3-teste.1` vira pré-lançamento, e o site e a atualização automática não a usam.
+   - **APK das versões:** o `versionCode` sai da versão (1.2.3 vira 1002003), sempre acima dos APKs da `main` e dos pull requests.
+   - **O site sem scripts:** os downloads entram no HTML na hora do build. O [`scripts/site-release.mjs`](../scripts/site-release.mjs) copia `site/` para `.site-build/` e troca o bloco entre `<!-- downloads:inicio -->` e `<!-- downloads:fim -->` pela última versão publicada. Sem versão, ou sem internet no computador, mostra "Em breve". No GitHub, uma falha da consulta interrompe a publicação. Para testar com uma versão de exemplo: `SITE_RELEASE_FILE=arquivo.json npm run build:site`.

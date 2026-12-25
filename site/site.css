@@ -93,13 +93,29 @@ p { margin: 0 0 14px; }
 .cartao h3 { margin-bottom: 8px; }
 .cartao p { color: var(--texto-2); }
 .cartao--download { display: flex; flex-direction: column; align-items: flex-start; }
-.cartao--download .botao { margin-top: auto; }
+.cartao--download .descricao { min-height: 5em; }
 .cartao .em-breve { margin-top: auto; display: inline-block; padding: 6px 14px; border-radius: 999px; background: var(--suave); color: var(--tinta); font-weight: 600; font-size: 15px; }
 
 .aparelhos, .escuro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
 .escuro { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
 .lista-aparelhos { padding-left: 20px; margin: 0 0 16px; }
 .lista-aparelhos li { margin-bottom: 8px; }
+
+/* Downloads */
+.versao { color: var(--texto-2); margin-bottom: 20px; }
+.cartao--download .botao { margin-bottom: 12px; }
+@media (max-width: 900px) { .cartao--download .descricao { min-height: 0; } }
+.hash { font-size: 13px; margin: 12px 0 0; }
+.hash code, .conferir code { overflow-wrap: anywhere; font-size: 13px; }
+.ajuda { background: transparent; border: 0; padding: 0; margin: 0; width: 100%; }
+.ajuda summary { padding: 8px 0; }
+.ajuda ol { padding-left: 20px; color: var(--texto-2); margin: 8px 0 0; }
+.aviso-ilustracao { display: flex; flex-direction: column; gap: 10px; background: #1E5AA8; color: #FFFFFF; border-radius: 12px; padding: 16px 18px; margin: 8px 0; font-size: 15px; }
+.aviso-ilustracao__titulo { font-weight: 700; font-size: 17px; }
+.aviso-ilustracao__link { text-decoration: underline; }
+.aviso-ilustracao__botao { align-self: flex-end; border: 2px solid #FFFFFF; border-radius: 6px; padding: 6px 14px; font-weight: 600; }
+.conferir { margin-top: 20px; }
+pre { background: var(--fundo); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
 
 /* Perguntas */
 details { background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px; padding: 0 22px; margin-bottom: 12px; }

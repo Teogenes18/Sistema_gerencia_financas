@@ -2,10 +2,12 @@
 # testa o app num emulador Android.
 #
 # - A cada mudança na main e em cada pull request para a main, e também sob demanda.
+# - Também é chamado pelo workflow "Publicar uma versão" (versao.yml), numa tag vX.Y.Z.
 # - Antes de gerar o APK, roda todos os testes do projeto.
-# - Na main, com a chave da equipe nos segredos (ANDROID_KEYSTORE_BASE64,
-#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD), gera o APK
-#   assinado para distribuir. Sem a chave (ou num pull request), gera o APK de teste.
+# - Na main e nas tags de versão, com a chave da equipe nos segredos
+#   (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+#   ANDROID_KEY_PASSWORD), gera o APK assinado. Sem a chave (ou num pull request), gera o
+#   APK de teste.
 # Passo a passo da chave e como instalar no celular: android/README.md
 name: App Android
 
@@ -15,6 +17,7 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch: {}
+  workflow_call: {}
 
 permissions:
   contents: read
@@ -54,8 +57,8 @@ jobs:
           npm run build:web
           npx cap sync android
 
-      - name: Preparar a chave da equipe (só na main)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Preparar a chave da equipe (só na main e nas tags de versão)
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -83,8 +86,13 @@ jobs:
           export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS
           version="$(node -p "require('../package.json').version")"
           if [ -n "${ANDROID_KEYSTORE_FILE:-}" ]; then task=assembleRelease; kind=release; suffix=""; else task=assembleDebug; kind=debug; suffix="-teste"; fi
+          # O número da versão (versionCode) precisa crescer a cada APK para instalar por cima.
+          # Nas versões publicadas (tags), sai da versão: 1.2.3 vira 1002003, sempre acima dos
+          # APKs da main e dos pull requests, que usam o número da execução.
+          code="${{ github.run_number }}"
+          case "$GITHUB_REF" in refs/tags/v*) code="$(node -p "const [a,b,c]=require('../package.json').version.split(/[.-]/).map(Number); a*1000000+b*1000+c")";; esac
           chmod +x gradlew
-          ./gradlew --no-daemon "$task" -PversionCode="${{ github.run_number }}" -PversionName="$version"
+          ./gradlew --no-daemon "$task" -PversionCode="$code" -PversionName="$version"
           mkdir -p "$RUNNER_TEMP/apk"
           cp "app/build/outputs/apk/$kind/"*.apk "$RUNNER_TEMP/apk/Gerenciador-de-Financas-$version$suffix.apk"
           rm -f "$RUNNER_TEMP/equipe.jks"

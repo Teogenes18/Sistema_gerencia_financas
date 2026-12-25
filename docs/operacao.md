@@ -27,9 +27,8 @@ com **mais de uma pessoa da equipe**.
 ([`src/core/cloudProject.js`](../src/core/cloudProject.js)). Eles vão dentro do app. Quem
 protege os dados são as regras de acesso do banco.
 
-**Para publicar o instalador do Windows**, quem publica usa no próprio computador a
-variável `GH_TOKEN`, com um token do GitHub com permissão de escrita no repositório. Ela
-não fica no GitHub.
+**Para publicar uma versão** não é preciso token nenhum: o workflow "Publicar uma versão"
+usa a permissão do próprio GitHub (seção 3).
 
 **Ao colar um segredo**, não deixe Enter nem espaço no fim. Os workflows já limpam, mas
 é a causa mais comum de "senha incorreta".
@@ -42,6 +41,7 @@ não fica no GitHub.
 |---|---|---|
 | **Publicar a versão web** ([`web.yml`](../.github/workflows/web.yml)) | a cada mudança na `main`, ou à mão | roda os testes, gera o site oficial e o app web (em `app/`) e publica os dois no GitHub Pages. Se um teste falhar, nada é publicado |
 | **App Android** ([`android.yml`](../.github/workflows/android.yml)) | em cada pull request, a cada mudança na `main`, ou à mão | roda os testes, gera o APK e testa no emulador. Na `main`, o APK sai assinado com a chave da equipe |
+| **Publicar uma versão** ([`versao.yml`](../.github/workflows/versao.yml)) | ao enviar uma tag `vX.Y.Z` | gera o instalador do Windows e o APK assinado (com os testes e o emulador), publica o Release com o SHA-256 de cada arquivo e gera o site de novo com os downloads (seção 3) |
 | **Backup da nuvem** ([`backup-nuvem.yml`](../.github/workflows/backup-nuvem.yml)) | todo dia às 03:30 (Brasília), ou à mão | copia o banco da nuvem, criptografa e guarda por 30 dias |
 
 **Rodar à mão:** **Actions →** o workflow **→ Run workflow**.
@@ -59,24 +59,36 @@ Automática: o merge na `main` publica em cerca de 3 minutos o site oficial em
 **https://teogenes18.github.io/Sistema_gerencia_financas/** e o app em **https://teogenes18.github.io/Sistema_gerencia_financas/app/**. Confira em **Actions →
 Publicar a versão web**.
 
-### App do computador (Windows)
-1. Atualize o número da versão: `npm version patch` (ou `minor`, ou `major`).
-2. Rode `npm test`, `npm run test:e2e` e `npm run test:pacote`.
-3. Com o `GH_TOKEN` definido, rode `npm run release`. Ele cria um **Release em rascunho** no GitHub.
-4. No GitHub, confira o rascunho (o `.exe`, o `latest.yml` e o `.blockmap` precisam estar lá), escreva as novidades e clique em **Publish release**.
-5. Envie a tag: `git push --follow-tags`. A partir daí, o app de quem já instalou encontra a versão nova sozinho.
+### App do Windows e app Android (juntos, numa versão)
+1. **Mude o número da versão**, num pull request como os outros: `npm version patch --no-git-tag-version` (ou `minor`, ou `major`). Isso muda o `package.json` e o `package-lock.json`. Faça o commit ("versão 1.2.3"), abra o PR e faça o merge.
+2. **Rode os testes locais** na `main` atualizada: `npm test`, `npm run test:e2e` e `npm run test:pacote`.
+3. **Crie e envie a tag**, com a mesma versão do `package.json`:
+   ```bash
+   git tag v1.2.3
+   git push origin v1.2.3
+   ```
+4. **O GitHub faz o resto** (workflow **Publicar uma versão**, cerca de 15 minutos):
+   - confere que a tag é a versão do `package.json`;
+   - roda todos os testes, gera o APK assinado e o testa num emulador;
+   - gera o instalador do Windows numa máquina Windows;
+   - publica o **Release**: o instalador e o APK, com os nomes da versão e com nomes fixos (`Gerenciador-de-Financas-Windows.exe` e `Gerenciador-de-Financas-Android.apk`), o `latest.yml` e o `.blockmap` da atualização automática, o `ASSINATURA.txt` do APK e o `SHA256SUMS.txt`;
+   - gera o site de novo, que passa a mostrar a versão nova na seção "Comece agora", com o tamanho e o SHA-256 de cada arquivo.
 
-### App Android
-1. Depois do merge na `main`, abra **Actions → App Android →** a execução da `main` **→ Artifacts → app-android**. Esse pacote tem três arquivos:
-   - o APK assinado;
-   - a soma SHA-256 do APK;
-   - o `ASSINATURA.txt`.
-2. Confira no `ASSINATURA.txt` a impressão digital do certificado:
-   `a8ca72db0c2c8fa7773a7dd94ca182f9cb7150ca18d1ad28e9c74e9d29b4ff1b`.
-3. Anexe o APK e a soma ao Release do GitHub dessa versão. O artefato some depois de 30 dias, e o Release fica.
+   Se algum passo falhar, nada é publicado: corrija, apague a tag (`git push origin :v1.2.3` e `git tag -d v1.2.3`) e crie de novo.
+5. **Depois:**
+   - o app do Windows de quem já instalou encontra a versão nova sozinho;
+   - no Android, a pessoa baixa e instala por cima.
 
-O número da versão do APK sobe sozinho (é o número da execução), para que cada APK
-instale por cima do anterior. O nome da versão vem do `package.json`.
+**Versão de teste:** uma tag como `v1.2.3-teste.1` faz tudo isso, mas o Release sai como **pré-lançamento**. Nem o site nem a atualização automática do Windows usam essa versão, então dá para testar os arquivos antes de lançar.
+
+**Número da versão do APK** (o `versionCode`, que precisa crescer para instalar por cima):
+- nas versões publicadas, ele sai da versão: 1.2.3 vira 1002003;
+- nos APKs da `main` e dos pull requests, é o número da execução, sempre menor.
+
+Por isso, os APKs dos artefatos da `main` servem só para testar. As pessoas instalam o APK do Release.
+
+O certificado do APK assinado tem a impressão digital SHA-256
+`a8ca72db0c2c8fa7773a7dd94ca182f9cb7150ca18d1ad28e9c74e9d29b4ff1b`, que aparece no `ASSINATURA.txt` de cada versão.
 
 ---
 

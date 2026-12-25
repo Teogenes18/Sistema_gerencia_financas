@@ -29,3 +29,4 @@ tests/e2e/output/
 # Arquivos temporários dos testes (ficam no disco D:)
 .testes-temp/
 dist-pages/
+.site-build/

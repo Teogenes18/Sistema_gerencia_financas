@@ -1,4 +1,5 @@
 # Publica no GitHub Pages (grátis), a cada mudança na main, o site oficial e a versão web.
+# O workflow "Publicar uma versão" também o chama, para o site mostrar os downloads novos.
 #
 # Site:     https://teogenes18.github.io/Sistema_gerencia_financas/
 # App web:  https://teogenes18.github.io/Sistema_gerencia_financas/app/
@@ -43,6 +44,9 @@ jobs:
         run: npm test
 
       - name: Gerar o site oficial e a versão web (o app vai para app/)
+        # O token só lê as versões publicadas (os downloads do site) na API do GitHub.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: npm run build:pages
 
       - uses: actions/configure-pages@v6

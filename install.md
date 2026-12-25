@@ -135,7 +135,7 @@ npm test
 
 Executa os testes automatizados da pasta `tests/`. Eles usam um banco temporário em memória e **não alteram o arquivo `finance.sqlite`**.
 
-O resultado esperado é **845 testes aprovados**.
+O resultado esperado é **858 testes aprovados**.
 
 Para repetir os testes automaticamente a cada alteração no código:
 

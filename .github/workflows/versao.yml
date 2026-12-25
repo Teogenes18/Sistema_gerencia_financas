@@ -1,0 +1,150 @@
+# Publica uma versão do app: o instalador do Windows e o APK do Android, gerados aqui no
+# GitHub, num Release com o SHA-256 de cada arquivo. Depois, atualiza o site oficial, que
+# passa a mostrar os downloads da versão nova.
+#
+# Começa quando alguém envia uma tag de versão: git tag v1.2.3 && git push origin v1.2.3
+# (o passo a passo está em docs/operacao.md). A tag precisa ser a versão do package.json.
+# - v1.2.3: versão para todo mundo. O site e a atualização automática do Windows passam a usá-la.
+# - v1.2.3-teste.1: versão de teste (pré-lançamento). Nem o site nem a atualização automática a usam.
+#
+# Nada é publicado se um teste falhar: o workflow do Android roda todos os testes e abre o
+# app num emulador, e o instalador do Windows é gerado numa máquina Windows.
+name: Publicar uma versão
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versao-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  conferir:
+    # Cópias do repositório (forks) não rodam.
+    if: github.repository == 'Teogenes18/Sistema_gerencia_financas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.versao.outputs.version }}
+      prerelease: ${{ steps.versao.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Conferir que a tag é a versão do package.json
+        id: versao
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(node -p "require('./package.json').version")"
+          base="${tag%%-*}"
+          if [ "$base" != "$version" ]; then
+            echo "::error::A tag v$tag não corresponde à versão do package.json ($version). Rode npm version antes de criar a tag."
+            exit 1
+          fi
+          if [ "$tag" != "$base" ]; then prerelease=true; else prerelease=false; fi
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Versão $tag (pré-lançamento: $prerelease)."
+
+  android:
+    needs: conferir
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
+  windows:
+    needs: conferir
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Instalar as dependências (exatamente as do package-lock.json)
+        run: npm ci
+
+      - name: Gerar o instalador do Windows
+        shell: bash
+        run: |
+          npm run build
+          npx --yes electron-builder@26.18.1 --win --publish never
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-windows
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+          retention-days: 30
+          if-no-files-found: error
+
+  publicar:
+    needs: [conferir, android, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Só este passo escreve no repositório (o Release) e pede a atualização do site.
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.conferir.outputs.version }}
+      PRERELEASE: ${{ needs.conferir.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-windows
+          path: baixados/windows
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-android
+          path: baixados/android
+
+      - name: Montar os arquivos do Release
+        run: |
+          set -euo pipefail
+          mkdir -p publicar
+          base="${VERSION%%-*}"
+          exe="baixados/windows/Gerenciador-de-Financas-Setup-$base.exe"
+          apk="baixados/android/Gerenciador-de-Financas-$base.apk"
+          # O APK precisa ser o assinado com a chave da equipe (o de teste tem "-teste" no nome).
+          [ -f "$apk" ] || { echo "::error::APK assinado não encontrado. A chave da equipe está nos segredos?"; ls baixados/android; exit 1; }
+          [ -f "$exe" ] || { echo "::error::Instalador não encontrado."; ls baixados/windows; exit 1; }
+          # Os nomes com a versão são os que a atualização automática do Windows usa (latest.yml).
+          cp "$exe" baixados/windows/*.blockmap baixados/windows/latest.yml "$apk" baixados/android/ASSINATURA.txt publicar/
+          # Nomes fixos: os links do site (releases/latest/download/...) não mudam de uma versão para outra.
+          cp "$exe" publicar/Gerenciador-de-Financas-Windows.exe
+          cp "$apk" publicar/Gerenciador-de-Financas-Android.apk
+          cd publicar && sha256sum *.exe *.apk | tee SHA256SUMS.txt
+
+      - name: Criar o Release
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/notas.md"
+          {
+            echo "## Gerenciador de Finanças $VERSION"
+            echo
+            echo "- **Windows (10 e 11, 64 bits):** \`Gerenciador-de-Financas-Windows.exe\`. O Windows pode mostrar o aviso do SmartScreen: clique em **Mais informações** e em **Executar assim mesmo**."
+            echo "- **Android:** \`Gerenciador-de-Financas-Android.apk\`. Permita **instalar apps desconhecidos** para o app que abriu o arquivo."
+            echo "- **No navegador:** https://teogenes18.github.io/Sistema_gerencia_financas/app/"
+            echo
+            echo "Para conferir que um arquivo é original, compare o SHA-256 dele com o de \`SHA256SUMS.txt\`. O certificado do APK está em \`ASSINATURA.txt\`."
+          } > "$notes"
+          flags=()
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
+          gh release create "$GITHUB_REF_NAME" publicar/* --title "Gerenciador de Finanças $VERSION" --notes-file "$notes" --generate-notes "${flags[@]}"
+
+      - name: Atualizar o site oficial (só nas versões para todo mundo)
+        if: needs.conferir.outputs.prerelease == 'false'
+        # O GitHub Pages só publica a partir da main: o site é gerado de novo lá, e mostra a versão nova.
+        run: gh workflow run web.yml --ref main

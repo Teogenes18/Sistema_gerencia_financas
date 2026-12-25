@@ -21,7 +21,13 @@ request, o workflow [`.github/workflows/android.yml`](../.github/workflows/andro
 
 Sem a chave da equipe, ou num pull request, o APK é o **de teste**
 (`...-teste.apk`): serve para testar no celular, mas não para distribuir. Com a chave,
-na `main`, é o **APK assinado**, o que vai para as pessoas.
+na `main`, é o **APK assinado**.
+
+**O APK que vai para as pessoas** é o do **Release** de cada versão. Ele é gerado pelo
+workflow "Publicar uma versão" quando alguém envia uma tag `vX.Y.Z`, e fica no site para
+baixar ([manual da equipe](../docs/operacao.md#3-publicar-uma-versão)). O número da
+versão dele (o `versionCode`) sai da versão, 1.2.3 vira 1002003, e fica sempre acima dos
+APKs de teste.
 
 ## Instalar no celular
 
