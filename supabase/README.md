@@ -137,7 +137,7 @@ todos mostram exatamente a mesma coisa que a nuvem.
 |---|---|
 | Projeto | `gerenciador-financas` (plano Free), região South America (São Paulo) |
 | URL | `https://yzlnjqjeljrfzxfmvzno.supabase.co` (pública, está no app) |
-| Chave publishable | em [`src/desktop/cloudConfig.js`](../src/desktop/cloudConfig.js) (pública) |
+| Chave publishable | em [`src/core/cloudProject.js`](../src/core/cloudProject.js) (pública; usada pelo desktop, pela web e pelo Android) |
 
 As migrações são aplicadas **à mão**, no **SQL Editor** do painel: abra o arquivo, copie
 tudo, cole numa query nova e clique em **Run**. Por isso o painel mostra "No migrations";
@@ -221,7 +221,7 @@ em **Actions**.
 3. **Restaure os dados**, primeiro as contas e depois os dados do app:
    `pg_restore --data-only --no-owner --dbname "<Session pooler>" contas.dump` e
    `pg_restore --data-only --no-owner --dbname "<Session pooler>" app.dump`.
-4. **Atualize o app:** troque a URL e a chave publishable em `src/desktop/cloudConfig.js`, se o projeto mudou.
+4. **Atualize o app:** troque a URL e a chave publishable em `src/core/cloudProject.js`, se o projeto mudou, e publique uma versão nova (desktop, web e Android).
 5. **Em cada computador:** use **Reenviar tudo para a nuvem**. Isso recomeça o recebimento do zero e envia o que for mais novo que a cópia.
 
 ## Como testar

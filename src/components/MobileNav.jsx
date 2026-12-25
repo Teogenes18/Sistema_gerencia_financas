@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { BottomNavigation, BottomNavigationAction, Divider, ListItemIcon, Menu, MenuItem, Paper } from '@mui/material';
-import {
-  AccountBalance,
-  BarChart as BarChartIcon,
-  Backup as BackupIcon,
-  Category as CategoryIcon,
-  CloudSync,
-  DarkMode,
-  LightMode,
-  Home as HomeIcon,
-  Logout,
-  MoreHoriz
-} from '@mui/icons-material';
+import BottomNavigation from '@mui/material/BottomNavigation';
+import BottomNavigationAction from '@mui/material/BottomNavigationAction';
+import Divider from '@mui/material/Divider';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import AccountBalance from '@mui/icons-material/AccountBalance';
+import BarChartIcon from '@mui/icons-material/BarChart';
+import BackupIcon from '@mui/icons-material/Backup';
+import CategoryIcon from '@mui/icons-material/Category';
+import CloudSync from '@mui/icons-material/CloudSync';
+import DarkMode from '@mui/icons-material/DarkMode';
+import LightMode from '@mui/icons-material/LightMode';
+import HomeIcon from '@mui/icons-material/Home';
+import Logout from '@mui/icons-material/Logout';
+import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 

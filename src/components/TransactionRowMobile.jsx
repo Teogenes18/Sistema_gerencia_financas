@@ -1,6 +1,16 @@
 import { useRef, useState } from 'react';
-import { Box, IconButton, ListItem, Menu, MenuItem, ListItemIcon, Typography } from '@mui/material';
-import { AccessTime, CheckCircle, DeleteOutline, Edit as EditIcon, MoreVert } from '@mui/icons-material';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import ListItem from '@mui/material/ListItem';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import Typography from '@mui/material/Typography';
+import AccessTime from '@mui/icons-material/AccessTime';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import EditIcon from '@mui/icons-material/Edit';
+import MoreVert from '@mui/icons-material/MoreVert';
 import { swipeDirection, swipeOffset, swipeOutcome } from './swipe';
 import CategoryAvatar from './CategoryAvatar';
 
