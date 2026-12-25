@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gerenciador de Finanças: suas finanças organizadas, em qualquer aparelho</title>
+    <meta name="description" content="Controle receitas e despesas no computador, no navegador e no celular. Grátis, funciona sem internet e seus dados ficam com você.">
+    <meta name="theme-color" content="#0E4A5A">
+    <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+    <link rel="stylesheet" href="./site.css">
+  </head>
+  <body>
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="topo">
+      <div class="largura topo__linha">
+        <a class="marca" href="#conteudo" aria-label="Gerenciador de Finanças, início da página">
+          <img src="../assets/logo.svg" alt="" width="40" height="40">
+          <span>Gerenciador de Finanças</span>
+        </a>
+        <nav aria-label="Seções do site">
+          <ul class="menu">
+            <li><a href="#recursos">Recursos</a></li>
+            <li><a href="#aparelhos">Aparelhos</a></li>
+            <li><a href="#seguranca">Segurança</a></li>
+            <li><a href="#baixar">Baixar</a></li>
+            <li><a href="#perguntas">Perguntas</a></li>
+          </ul>
+        </nav>
+        <a class="botao botao--pequeno" href="./app/">Usar no navegador</a>
+      </div>
+    </header>
+
+    <main id="conteudo">
+      <section class="destaque" aria-labelledby="titulo">
+        <div class="largura destaque__grade">
+          <div class="destaque__texto">
+            <h1 id="titulo">Suas finanças organizadas, em qualquer aparelho.</h1>
+            <p class="destaque__sub">Controle receitas e despesas no computador, no navegador e no celular. Grátis, funciona sem internet e os seus dados ficam com você.</p>
+            <div class="acoes">
+              <a class="botao" href="./app/">Usar no navegador</a>
+              <a class="botao botao--contorno" href="#baixar">Ver todas as formas de usar</a>
+            </div>
+            <ul class="selos">
+              <li>Grátis</li>
+              <li>Funciona sem internet</li>
+              <li>Código aberto</li>
+            </ul>
+          </div>
+          <img class="captura captura--grande" src="./img/app-computador-claro.png" width="1200" height="785"
+               alt="Tela inicial do app no computador: o saldo total, as receitas, as despesas e o resultado do mês, e o extrato com as últimas transações.">
+        </div>
+      </section>
+
+      <section id="recursos" class="secao" aria-labelledby="recursos-titulo">
+        <div class="largura">
+          <h2 id="recursos-titulo">Tudo o que você precisa para cuidar do dinheiro</h2>
+          <ul class="cartoes">
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+              <h3>Extrato completo</h3>
+              <p>Receitas e despesas por banco e categoria, com busca, filtros e período. As pendentes ficam marcadas e não entram no saldo.</p>
+            </li>
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+              <h3>Gráficos</h3>
+              <p>Veja para onde vai o dinheiro: gastos por categoria, receitas e despesas de cada dia e a evolução do mês.</p>
+            </li>
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v4h16v-4"/></svg>
+              <h3>Importe o extrato do banco</h3>
+              <p>Traga o arquivo CSV do seu banco, no formato brasileiro. O app aponta as transações repetidas para não lançar duas vezes.</p>
+            </li>
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></svg>
+              <h3>Sincronização grátis</h3>
+              <p>Conecte uma conta e veja os mesmos dados no computador, no navegador e no celular. O que você lança sem internet sobe depois.</p>
+            </li>
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <h3>Esconder valores e modo escuro</h3>
+              <p>Um toque troca os valores por R$ ••••• para usar em público. O modo escuro deixa o uso à noite mais confortável.</p>
+            </li>
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8"/></svg>
+              <h3>Backup e relatórios</h3>
+              <p>Faça backup dos seus dados com um clique e exporte o extrato em PDF ou numa planilha (CSV) que abre no Excel.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="aparelhos" class="secao secao--clara" aria-labelledby="aparelhos-titulo">
+        <div class="largura aparelhos">
+          <div>
+            <h2 id="aparelhos-titulo">No computador, no navegador e no celular</h2>
+            <p>O mesmo app nos três aparelhos, com as mesmas telas e as mesmas regras.</p>
+            <ul class="lista-aparelhos">
+              <li><strong>Windows:</strong> o app instalado, com os dados criptografados no computador.</li>
+              <li><strong>Navegador:</strong> sem instalar nada, em qualquer computador ou celular.</li>
+              <li><strong>Android:</strong> o app no celular, com botões grandes e gestos: deslize para excluir e toque para editar.</li>
+            </ul>
+            <p>No celular, a tela se ajusta: a navegação fica embaixo, ao alcance do polegar, e o botão "+" lança uma transação.</p>
+          </div>
+          <img class="captura captura--celular" src="./img/app-celular.png" width="420" height="821"
+               alt="O app no celular: o resumo do mês, os botões de importar e exportar, o extrato e a barra de navegação embaixo.">
+        </div>
+      </section>
+
+      <section class="secao secao--escura" aria-labelledby="escuro-titulo">
+        <div class="largura escuro">
+          <div>
+            <h2 id="escuro-titulo">Confortável de dia e à noite</h2>
+            <p>O modo escuro tem as mesmas cores com bom contraste, e o app lembra a sua escolha. As cores dos gráficos foram escolhidas também para quem tem daltonismo.</p>
+          </div>
+          <img class="captura" src="./img/app-computador-escuro.png" width="1200" height="785" loading="lazy"
+               alt="A tela inicial do app no modo escuro, com o resumo do mês e o extrato.">
+        </div>
+      </section>
+
+      <section id="seguranca" class="secao" aria-labelledby="seguranca-titulo">
+        <div class="largura">
+          <h2 id="seguranca-titulo">Seus dados ficam com você</h2>
+          <ul class="cartoes cartoes--tres">
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              <h3>No seu aparelho</h3>
+              <p>Os dados ficam no seu aparelho e o app funciona sem internet. No computador, o arquivo dos dados é criptografado.</p>
+            </li>
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+              <h3>Nuvem só se você quiser</h3>
+              <p>A sincronização é opcional. Na nuvem, cada conta só vê os próprios dados, e a conexão é sempre segura.</p>
+            </li>
+            <li class="cartao">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>
+              <h3>Código aberto</h3>
+              <p>Qualquer pessoa pode conferir como o app funciona: o código está no <a href="https://github.com/Teogenes18/Sistema_gerencia_financas">GitHub</a>.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="baixar" class="secao secao--clara" aria-labelledby="baixar-titulo">
+        <div class="largura">
+          <h2 id="baixar-titulo">Comece agora</h2>
+          <ul class="cartoes cartoes--tres">
+            <li class="cartao cartao--download">
+              <h3>Navegador</h3>
+              <p>Sem instalar nada. Entre com a sua conta e use em qualquer aparelho.</p>
+              <a class="botao" href="./app/">Usar no navegador</a>
+            </li>
+            <li class="cartao cartao--download">
+              <h3>Windows</h3>
+              <p>O instalador para Windows 10 e 11 chega com a primeira versão do app.</p>
+              <p class="em-breve">Em breve</p>
+            </li>
+            <li class="cartao cartao--download">
+              <h3>Android</h3>
+              <p>O app para Android, para instalar direto deste site, chega com a primeira versão.</p>
+              <p class="em-breve">Em breve</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="perguntas" class="secao" aria-labelledby="perguntas-titulo">
+        <div class="largura largura--texto">
+          <h2 id="perguntas-titulo">Perguntas frequentes</h2>
+          <details>
+            <summary>É grátis?</summary>
+            <p>Sim. O app e a sincronização são grátis.</p>
+          </details>
+          <details>
+            <summary>Preciso de internet?</summary>
+            <p>Não. O app funciona sem internet e guarda tudo no aparelho. A internet só é usada para sincronizar com os outros aparelhos e para entrar na versão do navegador.</p>
+          </details>
+          <details>
+            <summary>Onde ficam os meus dados?</summary>
+            <p>No seu aparelho. Se você ligar a sincronização, uma cópia vai para a nuvem, acessível só pela sua conta.</p>
+          </details>
+          <details>
+            <summary>Posso usar em mais de um aparelho?</summary>
+            <p>Sim. Entre com a mesma conta da nuvem no computador, no navegador e no celular, e os dados se juntam.</p>
+          </details>
+          <details>
+            <summary>Funciona no iPhone?</summary>
+            <p>Pelo navegador, sim: abra o app no Safari. Ainda não há um app para instalar no iPhone.</p>
+          </details>
+          <details>
+            <summary>Consigo trazer os dados de outro app ou do meu banco?</summary>
+            <p>Sim, por um arquivo CSV. O app entende os valores e as datas no formato brasileiro e avisa sobre as transações que já existem.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <div class="largura rodape__linha">
+        <div class="marca marca--rodape">
+          <img src="../assets/logo.svg" alt="" width="32" height="32">
+          <span>Gerenciador de Finanças</span>
+        </div>
+        <ul class="rodape__links">
+          <li><a href="./app/">Usar no navegador</a></li>
+          <li><a href="https://github.com/Teogenes18/Sistema_gerencia_financas">Código no GitHub</a></li>
+        </ul>
+        <p class="rodape__nota">Grátis e de código aberto.</p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -40,7 +40,7 @@ não fica no GitHub.
 
 | Workflow | Quando roda | O que faz |
 |---|---|---|
-| **Publicar a versão web** ([`web.yml`](../.github/workflows/web.yml)) | a cada mudança na `main`, ou à mão | roda os testes, gera o site e publica no GitHub Pages. Se um teste falhar, nada é publicado |
+| **Publicar a versão web** ([`web.yml`](../.github/workflows/web.yml)) | a cada mudança na `main`, ou à mão | roda os testes, gera o site oficial e o app web (em `app/`) e publica os dois no GitHub Pages. Se um teste falhar, nada é publicado |
 | **App Android** ([`android.yml`](../.github/workflows/android.yml)) | em cada pull request, a cada mudança na `main`, ou à mão | roda os testes, gera o APK e testa no emulador. Na `main`, o APK sai assinado com a chave da equipe |
 | **Backup da nuvem** ([`backup-nuvem.yml`](../.github/workflows/backup-nuvem.yml)) | todo dia às 03:30 (Brasília), ou à mão | copia o banco da nuvem, criptografa e guarda por 30 dias |
 
@@ -55,8 +55,8 @@ do GitHub (por exemplo, "device offline" no emulador), use **Re-run failed jobs*
 ## 3. Publicar uma versão
 
 ### Versão web
-Automática: o merge na `main` publica em cerca de 3 minutos, em
-**https://teogenes18.github.io/Sistema_gerencia_financas/**. Confira em **Actions →
+Automática: o merge na `main` publica em cerca de 3 minutos o site oficial em
+**https://teogenes18.github.io/Sistema_gerencia_financas/** e o app em **https://teogenes18.github.io/Sistema_gerencia_financas/app/**. Confira em **Actions →
 Publicar a versão web**.
 
 ### App do computador (Windows)

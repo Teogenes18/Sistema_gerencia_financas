@@ -29,11 +29,11 @@ describe('publicação da versão web (GitHub Pages)', () => {
   });
 
   it('instala exatamente o package-lock e roda os testes antes de publicar', () => {
-    const steps = ['run: npm ci', 'run: npm test', 'run: npm run build:web', 'upload-pages-artifact'];
+    const steps = ['run: npm ci', 'run: npm test', 'run: npm run build:pages', 'upload-pages-artifact'];
     const positions = steps.map((step) => workflow.indexOf(step));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(workflow).toMatch(/path: dist-web/);
+    expect(workflow).toMatch(/path: dist-pages/);
   });
 
   it('não usa o cache de dependências num workflow que publica o site', () => {
@@ -47,5 +47,8 @@ describe('publicação da versão web (GitHub Pages)', () => {
   it('o build da web grava a CSP da web e o config.json do site', () => {
     expect(pkg.scripts['build:web']).toMatch(/csp\.mjs dist-web\/index\.html --web/);
     expect(pkg.scripts['build:web']).toMatch(/web-config\.mjs/);
+    // O site oficial na raiz e o app em app/ (scripts/pages.mjs).
+    expect(pkg.scripts['build:pages']).toMatch(/build:site.*build:web.*pages\.mjs/);
+    expect(pkg.scripts['build:site']).toMatch(/csp\.mjs dist-pages\/index\.html --site/);
   });
 });

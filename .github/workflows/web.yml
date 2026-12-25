@@ -1,6 +1,7 @@
-# Publica a versão web no GitHub Pages (grátis), a cada mudança na main.
+# Publica no GitHub Pages (grátis), a cada mudança na main, o site oficial e a versão web.
 #
-# Endereço: https://teogenes18.github.io/Sistema_gerencia_financas/
+# Site:     https://teogenes18.github.io/Sistema_gerencia_financas/
+# App web:  https://teogenes18.github.io/Sistema_gerencia_financas/app/
 # Antes, roda todos os testes: se algum falhar, nada é publicado.
 # Precisa que o GitHub Pages esteja ligado com a fonte "GitHub Actions"
 # (Settings → Pages → Build and deployment → Source).
@@ -41,14 +42,14 @@ jobs:
       - name: Rodar os testes (nada é publicado se algum falhar)
         run: npm test
 
-      - name: Gerar a versão web
-        run: npm run build:web
+      - name: Gerar o site oficial e a versão web (o app vai para app/)
+        run: npm run build:pages
 
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist-web
+          path: dist-pages
 
   deploy:
     needs: build

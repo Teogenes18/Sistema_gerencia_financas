@@ -15,7 +15,7 @@ Bem-vindo ao manual de uso do **Gerenciador de Finanças**. Aqui está como usar
 **Desinstalar** o aplicativo não apaga os seus dados.
 
 **Outros aparelhos:**
-- **No navegador**, sem instalar nada: **https://teogenes18.github.io/Sistema_gerencia_financas/** (seção 13).
+- **No navegador**, sem instalar nada: **https://teogenes18.github.io/Sistema_gerencia_financas/app/** (seção 13).
 - **No celular Android:** instale o arquivo `.apk` do app. O Android avisa que é um app de fora da Play Store: permita **instalar apps desconhecidos** para o app que abriu o arquivo (Arquivos, Chrome, Drive...) e toque em **Instalar**. Para atualizar, instale o APK novo por cima: os dados continuam.
 
 ---
@@ -162,7 +162,7 @@ Se aparecer **"Este e-mail já tem conta na nuvem"** e não foi você quem a cri
 
 # 13. Versão web (no navegador)
 
-O app também abre num navegador, no computador ou no celular: **https://teogenes18.github.io/Sistema_gerencia_financas/**
+O app também abre num navegador, no computador ou no celular: **https://teogenes18.github.io/Sistema_gerencia_financas/app/**. O site do app, com as novidades e os downloads, fica em https://teogenes18.github.io/Sistema_gerencia_financas/
 
 - **Entrar:** use o e-mail e a senha da **conta da nuvem**, a mesma da seção 12. Na web, ela é a sua conta do app. Quem ainda não tem pode clicar em **Cadastre-se**.
 - **Os mesmos dados:** o que você lança na web aparece nos seus computadores, e o que lança neles aparece na web.
