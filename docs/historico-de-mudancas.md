@@ -321,3 +321,16 @@ O resumo do que fazer depois de baixar as alterações fica no
      - o procedimento para **apagar uma conta da nuvem e os dados dela**. Só apagar o usuário deixa os dados no workspace;
      - como pôr alguém na seção Equipe e tirar.
    - Um teste reprova "código aberto" no site e no app enquanto não houver um arquivo `LICENSE`.
+36. **Revisão do site** (etapa 3.4, última da Fase 3). Nada novo para instalar.
+   - **Mais leve:** as capturas do app passaram para JPEG, e as três somam 273 KB em vez de 690 KB. O site abre mais rápido no celular.
+   - **Prévia ao compartilhar:** ao mandar o link no WhatsApp ou nas redes, aparece a imagem do app ([`site/static/compartilhar.png`](../site/static/compartilhar.png), 1200 × 630), o título e o resumo (Open Graph).
+   - **Buscadores:** cada página diz o seu endereço oficial (`canonical`), e o [`sitemap.xml`](../site/static/sitemap.xml) lista as páginas.
+   - **Página 404 própria:** um endereço que não existe mostra a página do site, com os links para o início e para o app, em vez da página do GitHub.
+
+   **Para quem desenvolve:**
+   - **A 404:** o GitHub Pages a mostra em qualquer pasta, por isso ela é gerada à parte, com o endereço completo (alvo `pagina404` do Parcel, em `dist-404/`), e só usa links absolutos.
+   - **O que vai como está:** o [`scripts/pages.mjs`](../scripts/pages.mjs) `--site` junta a 404 e os arquivos de `site/static/` (a imagem de compartilhamento e o mapa do site), sem trocar os nomes. A prévia precisa de um endereço fixo.
+   - **Para trocar a imagem de compartilhamento:** substitua `site/static/compartilhar.png` por outra de 1200 × 630 px (um teste confere o tamanho).
+   - **Teste de interface:**
+     - o servidor do teste responde como o GitHub Pages: o `404.html` nos endereços que não existem;
+     - o cenário web confere a 404 (com os estilos) e a imagem de compartilhamento e o mapa do site publicados.

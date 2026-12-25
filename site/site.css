@@ -61,6 +61,8 @@ p { margin: 0 0 14px; }
 /* Botões */
 .botao { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 999px; background: var(--principal); color: #FFFFFF; font-weight: 600; text-decoration: none; border: 2px solid var(--principal); }
 .botao:hover { background: var(--principal-escuro); border-color: var(--principal-escuro); color: #FFFFFF; }
+.botao--claro { background: var(--suave); color: var(--tinta); border-color: var(--suave); }
+.botao--claro:hover { background: #CBE5EA; color: var(--texto); border-color: #CBE5EA; }
 .botao--pequeno { min-height: 44px; padding: 0 18px; font-size: 15px; }
 /* No destaque (fundo azul-petróleo), o botão principal é verde-água com texto escuro. */
 .destaque .botao:not(.botao--contorno) { background: #5EEAD4; border-color: #5EEAD4; color: #04201F; }
