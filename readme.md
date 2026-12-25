@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Versões publicadas pelo GitHub**: uma tag `vX.Y.Z` gera o instalador do Windows e o APK e publica o Release. O site mostra os downloads (item 34).
 - **Site oficial** na raiz do GitHub Pages. O app web mudou para `.../app/` (item 33).
 - **Logo nova**: o F de Finanças com a moeda de R$ 1. Os ícones saem de `assets/logo.svg` (item 31).
 - **Visual novo**: azul-petróleo, modo escuro, "esconder valores" e "mostrar senha". A fonte agora é a Inter, e por isso é preciso rodar `npm install` (item 30).
@@ -97,7 +98,7 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 | `npm run dev-web` | Versão web com recarga automática, em http://localhost:1235 |
 | `npm run test:pacote` | Gera o instalador e testa o app empacotado, sem instalar |
 
-O resultado esperado do `npm test` é **845 testes aprovados**.
+O resultado esperado do `npm test` é **858 testes aprovados**.
 
 **Sobre as "falhas esperadas":** um bug conhecido pode ser documentado como um teste marcado com `it.fails`. Ele falha de propósito e aparece como *expected fail* no resultado, o que é normal. Quando o bug for corrigido, o teste vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste. Hoje não há nenhum: todos os bugs registrados assim na auditoria já foram corrigidos.
 
@@ -128,15 +129,8 @@ Gera o pacote (`npm run dist`) e abre o executável de `release/win-unpacked`, *
 |---|---|
 | `npm run dist` | Gera o instalador em `release/` (`Gerenciador-de-Financas-Setup-<versão>.exe`, `latest.yml` e `.blockmap`). **Não publica nada.** |
 | `npm run test:pacote` | Gera o pacote e testa o app empacotado, sem instalar. |
-| `npm run release` | Gera e envia para um **Release em rascunho** no GitHub. Exige a variável `GH_TOKEN` com um token do GitHub com permissão de escrita no repositório. |
 
-**Para publicar uma versão nova:**
-
-1. Atualize a versão: `npm version patch` (ou `minor`/`major`). Isso muda o `package.json` e cria o commit e a tag.
-2. Rode `npm test`, `npm run test:e2e` e `npm run test:pacote`.
-3. Com o `GH_TOKEN` definido, rode `npm run release`. O Release é criado como **rascunho**: nada fica disponível ainda.
-4. No GitHub, confira o rascunho (o `.exe`, o `latest.yml` e o `.blockmap` precisam estar lá), escreva as novidades e clique em **Publish release**.
-5. A partir daí, o app de quem já instalou encontra a versão nova sozinho. Envie também a tag: `git push --follow-tags`.
+**Para publicar uma versão nova**, envie uma tag `vX.Y.Z`. O GitHub gera o instalador do Windows e o APK, publica o Release com o SHA-256 de cada arquivo e atualiza o site. O passo a passo está no [manual da equipe](./docs/operacao.md#3-publicar-uma-versão). O `npm run release`, que publica a partir do próprio computador, continua existindo, mas não gera o APK nem atualiza o site.
 
 **Como o pacote é montado** ([`electron-builder.yml`](./electron-builder.yml)): só entram o `main.js`, o `preload.js`, o `dist/`, o back-end (`src/server`, `src/core`, `src/desktop`) e as `dependencies`. O binário do banco vai fora do `app.asar`, e nada é recompilado (`npmRebuild: false`). Os **Electron Fuses** desligam no executável o modo Node (`ELECTRON_RUN_AS_NODE`), o `NODE_OPTIONS` e o `--inspect`, e ligam a verificação de integridade do `app.asar`: um app instalado com arquivos alterados não abre.
 

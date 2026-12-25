@@ -65,7 +65,8 @@ describe('projeto Android', () => {
   it('a versão vem do build (cada APK com um número maior)', () => {
     expect(gradle).toMatch(/versionCode appVersionCode/);
     expect(gradle).toMatch(/versionName appVersionName/);
-    expect(commands).toMatch(/-PversionCode="\$\{\{ github\.run_number \}\}"/);
+    expect(commands).toMatch(/code="\$\{\{ github\.run_number \}\}"/);
+    expect(commands).toMatch(/-PversionCode="\$code"/);
   });
 
   it('os ícones do app foram gerados em todos os tamanhos', () => {
@@ -95,9 +96,9 @@ describe('workflow do app Android', () => {
     expect(commands).toMatch(/export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS/);
   });
 
-  it('a chave da equipe só é usada na main, nunca num pull request', () => {
+  it('a chave da equipe só é usada na main e nas tags de versão, nunca num pull request', () => {
     const step = workflow.slice(workflow.indexOf('Preparar a chave da equipe'), workflow.indexOf('- name: Gerar o APK'));
-    expect(step).toMatch(/if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
+    expect(step).toMatch(/if: github\.event_name != 'pull_request' && \(github\.ref == 'refs\/heads\/main' \|\| startsWith\(github\.ref, 'refs\/tags\/v'\)\)/);
     expect(commands).not.toMatch(/echo[^\n]*\$(ANDROID_KEYSTORE_BASE64|ANDROID_KEYSTORE_PASSWORD|ANDROID_KEY_PASSWORD)/);
     expect(commands).toMatch(/rm -f "\$RUNNER_TEMP\/equipe\.jks"/);
   });

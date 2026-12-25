@@ -154,10 +154,10 @@ Nenhum teste fala com a nuvem de verdade nem toca nos dados de quem roda.
 | O quê | Comando ou workflow | Sai em |
 |---|---|---|
 | Telas do computador | `npm run build` | `dist/` |
-| Instalador do Windows | `npm run dist` / `npm run release` | `release/` e Releases do GitHub |
+| Instalador do Windows e APK de uma versão | uma tag `vX.Y.Z` → workflow **Publicar uma versão** (o `npm run dist` gera só o instalador, no computador) | Releases do GitHub, com o SHA-256 de cada arquivo; o site mostra os downloads |
 | Site oficial | `npm run build:site` (a pasta [`site/`](../site): só HTML e CSS) | `dist-pages/` → raiz do GitHub Pages |
 | Versão web | `npm run build:web`; o `npm run build:pages` junta o site e o app, e o workflow **Publicar a versão web** publica os dois a cada mudança na `main` | `dist-web/` → `app/` do GitHub Pages |
-| App Android | workflow **App Android** (a cada pull request e mudança na `main`) | artefato `app-android` da execução |
+| App Android (testes) | workflow **App Android** (a cada pull request e mudança na `main`) | artefato `app-android` da execução |
 | Backup da nuvem | workflow **Backup da nuvem**, todo dia | artefato da execução, criptografado |
 
 Como publicar cada um e o que fazer quando algo falha: [manual da equipe](./operacao.md).
