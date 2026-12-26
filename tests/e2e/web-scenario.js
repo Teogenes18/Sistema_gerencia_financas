@@ -347,6 +347,21 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     await shot('06b-celular-fim-do-extrato');
     await page.evaluate(() => window.scrollTo(0, 0));
 
+    // Gráfico de pizza no celular: com gráfico e lista um embaixo do outro, a área do gráfico
+    // ficava com 0 px de altura e só a lista aparecia.
+    await navTo('Gráficos');
+    await pick(page.getByRole('combobox', { name: 'Tipo de Gráfico' }), 'Gráfico de Pizza');
+    await page.getByRole('heading', { name: /Gastos por Categoria/ }).waitFor();
+    await page.waitForTimeout(800);
+    const pizza = await page.evaluate(() => {
+      const box = document.querySelector('[data-testid="grafico-pizza"]');
+      return { altura: box ? Math.round(box.getBoundingClientRect().height) : 0, fatias: box ? box.querySelectorAll('.recharts-pie-sector').length : 0 };
+    });
+    r.check(pizza.altura >= 250 && pizza.fatias > 0, 'Celular: o gráfico de pizza aparece (com altura e fatias desenhadas)', `${pizza.altura}px, ${pizza.fatias} fatia(s)`);
+    await shot('06c-celular-pizza');
+    await navTo('Início');
+    await row().waitFor();
+
     await row().getByRole('button', { name: `Ações de ${mobileDesc}` }).click();
     await page.getByRole('menuitem', { name: 'Marcar como pendente' }).click();
     await row().locator('[title="Pendente"]').waitFor();
