@@ -38,7 +38,7 @@ body:
     id: versao
     attributes:
       label: Versão do app (se souber)
-      placeholder: "1.0.0"
+      placeholder: "1.1.0"
   - type: textarea
     id: imagem
     attributes:

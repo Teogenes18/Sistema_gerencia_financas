@@ -437,3 +437,9 @@ O resumo do que fazer depois de baixar as alterações fica no
      - os espaços encolhem em telas baixas (a janela do computador tem uns 660 px de altura). Numa tela muito baixa, dá para rolar.
    - **Rotas:** `/` mostra a boas-vindas, e endereços desconhecidos voltam para ela. Sair continua levando para o login.
    - **Testes:** o teste de interface passa pela boas-vindas em todos os cenários (desktop, nuvem, web e o app empacotado), confere a ordem dos botões, que a animação termina, que um toque a pula e que, com "reduzir movimento", ela não roda. O do Android confere a boas-vindas e que o "voltar" leva de volta a ela. Interface: 228 verificações.
+42. **Preparação da versão 1.1.0**, que leva a tela de boas-vindas (item 41) ao Windows e ao Android. Nada novo para instalar.
+   - **Versão:** `package.json` e `package-lock.json` em 1.1.0 (`npm version 1.1.0 --no-git-tag-version`).
+   - **Notas da versão:** [`docs/versoes/1.1.0.md`](./versoes/1.1.0.md), com as novidades e como atualizar em cada aparelho.
+   - **Arquitetura:** a [seção 5](./arquitetura.md#5-segurança) dizia que o login na web vale só enquanto a aba está aberta. Desde o item 39, com "Continuar conectado", ele fica guardado no aparelho. A seção 6 ganhou a abertura e a tela de boas-vindas.
+   - **Formulário de problema:** o exemplo de versão passou a 1.1.0.
+   - **Publicação:** depois do merge, a tag `v1.1.0` gera o instalador e o APK e publica o Release ([manual da equipe, seção 3](./operacao.md#3-publicar-uma-versão)).

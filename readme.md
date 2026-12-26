@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Versão 1.1.0**: as notas em [`docs/versoes/1.1.0.md`](./docs/versoes/1.1.0.md), e a arquitetura corrigida sobre o login na web (item 42).
 - **Tela de boas-vindas** antes do login e do cadastro: a logo da tela de carregamento ganha vida (a moeda gira) e abre a tela com "Criar conta grátis" e "Já tenho conta" (item 41).
 - **Preparação da 1.0.0**: textos legais revisados (a nuvem no navegador e no Android) e as notas da versão em `docs/versoes/` (item 40).
 - **Correções do teste simulado com pessoas**: valores como `1.250,00` (antes viravam R$ 1,25), a despesa como tipo padrão, "Continuar conectado" na web e no Android (abre até sem internet), o cadastro já entra no app e o "Preencher as que faltam" da importação (item 39).
