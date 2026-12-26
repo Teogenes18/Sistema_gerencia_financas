@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Link "Colaboradores" do site**: abria só os últimos 3 meses do GitHub; agora mostra todo o período (item 44).
 - **Gráfico de pizza no celular**: aparecia só a lista das categorias, porque a área do gráfico ficava com 0 px de altura (item 43).
 - **Versão 1.1.0**: as notas em [`docs/versoes/1.1.0.md`](./docs/versoes/1.1.0.md), e a arquitetura corrigida sobre o login na web (item 42).
 - **Tela de boas-vindas** antes do login e do cadastro: a logo da tela de carregamento ganha vida (a moeda gira) e abre a tela com "Criar conta grátis" e "Já tenho conta" (item 41).
