@@ -108,7 +108,7 @@ Explicada em detalhe em [`supabase/README.md`](../supabase/README.md#como-o-apar
 | Onde | Proteção |
 |---|---|
 | Computador | banco criptografado; sessão no processo principal (as telas não informam quem é o usuário); *sandbox*, CSP e permissões negadas no Electron; canais de IPC só pelo `handle(...)`, que confere a origem; Electron Fuses no executável |
-| Web | CSP no HTML, que só deixa conectar ao projeto do Supabase; o login vale só enquanto a aba está aberta |
+| Web | CSP no HTML, que só deixa conectar ao projeto do Supabase; com "Continuar conectado" (marcada por padrão), o login fica guardado no `localStorage` do aparelho e o app abre até sem internet; desmarcada, o login vale só enquanto a página está aberta |
 | Android | sem backup do Android (os dados não vão para o Google); só a permissão de internet; depuração do WebView desligada |
 | Nuvem | Row Level Security em todas as tabelas (um teste reprova se faltar); ninguém apaga linhas de verdade; backup diário criptografado |
 | Repositório | nenhum segredo no código (um teste procura a chave `sb_secret_`, a senha e o endereço do banco); os segredos ficam no GitHub ([manual da equipe](./operacao.md#1-segredos)) |
@@ -117,6 +117,7 @@ Explicada em detalhe em [`supabase/README.md`](../supabase/README.md#como-o-apar
 
 ## 6. As telas e o visual
 
+- **Abertura:** enquanto o app confere o login guardado, aparece a [`SplashScreen`](../src/components/SplashScreen.jsx) (a marca parada, igual à abertura do Android). Quem não está conectado cai na [tela de boas-vindas](../src/pages/Welcome.jsx), na rota `/`, que anima a marca a partir desse quadro. Ela pula com um toque e não anima com "reduzir movimento".
 - **Responsivas:** com menos de 600 px (`useIsMobile()`), a tela vira a interface de celular:
   - barra inferior;
   - botão "+";
