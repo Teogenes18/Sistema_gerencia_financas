@@ -427,7 +427,7 @@ O resumo do que fazer depois de baixar as alterações fica no
    - **Notas da versão:** as novidades de cada versão ficam em `docs/versoes/X.Y.Z.md`, escritas para quem usa o app, e vão para a página do Release. O workflow recusa uma versão para todo mundo sem esse arquivo. A primeira é a [`1.0.0`](./versoes/1.0.0.md).
    - **Manual da equipe:** o passo de escrever as notas antes da tag ([seção 3](./operacao.md#3-publicar-uma-versão)).
 41. **Tela de boas-vindas** (etapa 4.5, depois do lançamento da 1.0.0). Nada novo para instalar.
-   - **Pesquisa:** como os apps de finanças abrem (Revolut, Nubank e Monzo) e os guias de animação de abertura: curta, uma transição para a tela seguinte e não uma espera, pulável com um toque e sem movimento para quem pede menos movimento no sistema. As cinco propostas ficaram no canvas de visual, página "Abertura"; a escolhida foi a A.
+   - **Pesquisa:** como os apps de finanças abrem (Revolut, Nubank e Monzo) e os guias de animação de abertura: curta, uma transição para a tela seguinte e não uma espera, pulável com um toque e sem movimento para quem pede menos movimento no sistema. As cinco propostas ficaram no canvas de visual, página "Abertura", e em imagens em [`docs/propostas/abertura/`](./propostas/abertura/). A escolhida foi a A.
    - **Carregamento:** o "Carregando..." virou a [`SplashScreen`](../src/components/SplashScreen.jsx), a marca parada no centro sobre o azul-petróleo, igual à tela de abertura do Android.
    - **Boas-vindas** ([`Welcome.jsx`](../src/pages/Welcome.jsx), na rota `/`, só para quem não está conectado):
      - a animação parte desse mesmo quadro: a moeda pula girando e brilha, a marca sobe para o topo e o resto aparece. Cerca de 1,7 s;
