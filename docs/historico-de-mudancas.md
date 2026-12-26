@@ -454,3 +454,9 @@ O resumo do que fazer depois de baixar as alterações fica no
    - **A correção:** o link ganhou `?all=1`, o endereço que o próprio GitHub usa quando se escolhe o período "All". Conferido abrindo o endereço direto: aparecem Teogenes18, Caique-Souza1, nicolas34218 e alexandrekawan7.
    - **Limite do GitHub:** a página só lista quem tem commits na `main` feitos com um e-mail ligado à conta do GitHub. Quem participou sem commit (ou com outro e-mail) não aparece ali; para isso existe a seção Equipe do site.
    - **Teste:** `tests/web/site.test.js` reprova um link de colaboradores sem `?all=1`.
+45. **Preparação da versão 1.1.1**, que leva a correção do gráfico de pizza (item 43) ao Windows e ao Android. Nada novo para instalar.
+   - **Versão:** `package.json` e `package-lock.json` em 1.1.1.
+   - **Notas da versão:** [`docs/versoes/1.1.1.md`](./versoes/1.1.1.md).
+   - **Formulário de problema:** o exemplo de versão passou a 1.1.1.
+   - O link "Colaboradores" (item 44) é do site e já está no ar: não depende da versão.
+   - **Publicação:** depois do merge, a tag `v1.1.1` gera o instalador e o APK e publica o Release.
