@@ -36,6 +36,7 @@ import { expensesByCategory, pieSlices, sumValues, dailyTotals, cumulativeTotals
 import { formatDateBR } from '../core/statement';
 import { useTheme } from '@mui/material/styles';
 import { usePreferences } from '../context/PreferencesContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { CHART_COLORS } from '../theme/tokens';
 
 // Cores dos gráficos (claro e escuro) em src/theme/tokens.js: paleta categórica de 8 cores
@@ -54,6 +55,7 @@ export default function Charts() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const theme = useTheme();
+  const isMobile = useIsMobile();
   const { mode, money, hideValues } = usePreferences();
   const colors = CHART_COLORS[mode] || CHART_COLORS.light;
   const paper = theme.palette.background.paper;
@@ -333,7 +335,10 @@ export default function Charts() {
             <Typography variant="h6" component="h2" mb={2}>Gastos por Categoria (Total: {money(totalExpenses)})</Typography>
             {pieChartData.length > 0 ? (
               <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: 'center' }}>
-                <Box sx={{ flex: 1, width: '100%', maxWidth: 600, height: 400 }}>
+                {/* No celular, gráfico e lista ficam um embaixo do outro. Ali o flex: 1 mandaria na
+                    altura (partindo de zero) e o gráfico sumia: por isso ele só vale lado a lado,
+                    e no celular a altura é fixa. */}
+                <Box data-testid="grafico-pizza" sx={{ flex: { md: 1 }, width: '100%', maxWidth: 600, height: { xs: 320, md: 400 } }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -341,7 +346,7 @@ export default function Charts() {
                         cx="50%"
                         cy="50%"
                         labelLine={false}
-                        outerRadius={130}
+                        outerRadius={isMobile ? 110 : 130}
                         dataKey="value"
                         nameKey="name"
                         stroke={paper}
@@ -356,7 +361,7 @@ export default function Charts() {
                   </ResponsiveContainer>
                 </Box>
 
-                <Box sx={{ flex: 1, px: 2, minWidth: 220 }}>
+                <Box sx={{ flex: { md: 1 }, width: { xs: '100%', md: 'auto' }, px: 2, minWidth: 220, boxSizing: 'border-box' }}>
                   <Stack spacing={1}>
                     {pieChartData.map((item, index) => (
                       <Box key={item.name} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

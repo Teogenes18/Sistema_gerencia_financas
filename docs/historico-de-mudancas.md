@@ -443,3 +443,9 @@ O resumo do que fazer depois de baixar as alterações fica no
    - **Arquitetura:** a [seção 5](./arquitetura.md#5-segurança) dizia que o login na web vale só enquanto a aba está aberta. Desde o item 39, com "Continuar conectado", ele fica guardado no aparelho. A seção 6 ganhou a abertura e a tela de boas-vindas.
    - **Formulário de problema:** o exemplo de versão passou a 1.1.0.
    - **Publicação:** depois do merge, a tag `v1.1.0` gera o instalador e o APK e publica o Release ([manual da equipe, seção 3](./operacao.md#3-publicar-uma-versão)).
+43. **Gráfico de pizza no celular** (problema relatado pelo usuário). Nada novo para instalar.
+   - **O problema:** abaixo de 900 px (`md`), o gráfico e a lista das categorias ficam um embaixo do outro, e a tela mostrava só a lista. Medido no app: a área do gráfico tinha 400 px de altura a 1280 px e **0 px** a 375 px, sem nenhuma fatia desenhada.
+   - **A causa:** a caixa do gráfico, em [`Charts.jsx`](../src/pages/Charts.jsx), tinha `flex: 1` e `height: 400`. Lado a lado, o `flex: 1` cuida da largura. Um embaixo do outro, ele passa a cuidar da altura, partindo de zero, e toma o lugar dos 400 px. Como dentro da caixa só há o gráfico, que ocupa 100% dela, nada a fazia crescer.
+   - **A correção:** o `flex: 1` só vale lado a lado (`flex: { md: 1 }`). No celular a altura é fixa, de 320 px, e o raio da pizza diminui de 130 para 110 px. A lista ocupa a largura toda.
+   - **Teste:** o teste de interface abre a pizza no celular (375 px) e confere a altura e as fatias. Com o código antigo, ele reprova ("0px, 0 fatia(s)"); com o novo, passa (320 px). Interface: 229 verificações.
+   - **Por que não foi pego antes:** no celular, o teste só conferia que a tela de Gráficos não rola para os lados, e com o gráfico que abre primeiro, o de barras.

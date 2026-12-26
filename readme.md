@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Gráfico de pizza no celular**: aparecia só a lista das categorias, porque a área do gráfico ficava com 0 px de altura (item 43).
 - **Versão 1.1.0**: as notas em [`docs/versoes/1.1.0.md`](./docs/versoes/1.1.0.md), e a arquitetura corrigida sobre o login na web (item 42).
 - **Tela de boas-vindas** antes do login e do cadastro: a logo da tela de carregamento ganha vida (a moeda gira) e abre a tela com "Criar conta grátis" e "Já tenho conta" (item 41).
 - **Preparação da 1.0.0**: textos legais revisados (a nuvem no navegador e no Android) e as notas da versão em `docs/versoes/` (item 40).
@@ -118,7 +119,7 @@ O roteiro [`tests/e2e/app.e2e.js`](./tests/e2e/app.e2e.js) usa o [Playwright](ht
 
 - Usa **bancos de dados temporários**: nunca toca nos seus dados em `%APPDATA%`.
 - A janela do aplicativo **aparece na tela** durante o teste (cerca de 1 minuto). Não use o mouse nem o teclado nesse tempo.
-- O resultado esperado termina com **`228 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
+- O resultado esperado termina com **`229 verificações ok, 0 falha(s)`**. Se aparecer também "N aviso(s)", é porque alguma captura de tela não pôde ser feita (por exemplo, a janela ficou coberta); os avisos não contam como falha.
 - Capturas de tela de cada passo ficam em `tests/e2e/output/` (ignorada pelo Git).
 
 ### Teste no Android (só no GitHub)
