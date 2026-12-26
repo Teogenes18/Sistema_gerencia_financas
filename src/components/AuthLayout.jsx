@@ -4,7 +4,8 @@ import Typography from '@mui/material/Typography';
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
 import BrandMark from './BrandMark';
 
-const HIGHLIGHTS = [
+/** O que o app oferece: aparece no login, no cadastro e na tela de boas-vindas. */
+export const HIGHLIGHTS = [
   'Funciona mesmo sem internet',
   'Sincroniza o computador, a web e o celular',
   'Só você vê os seus dados, com conexão segura'

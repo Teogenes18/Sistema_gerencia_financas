@@ -168,8 +168,38 @@ async function runWebScenario({ fake, ELECTRON, PROJECT_DIR, OUTPUT_DIR, createR
     await page.getByRole('heading', { level: 1, name: /Suas finanças organizadas/ }).waitFor();
     // Do site para o app: o botão "Usar no navegador" abre o app em app/.
     await page.getByRole('main').getByRole('link', { name: 'Usar no navegador' }).first().click();
-    await page.getByRole('heading', { name: 'Entrar' }).waitFor({ timeout: 30000 });
+    await page.getByTestId('boas-vindas').waitFor({ timeout: 30000 });
     r.check(new URL(page.url()).pathname === `${BASE}app/`, 'Site: "Usar no navegador" abre o app em app/', new URL(page.url()).pathname);
+    // Boas-vindas: na web o app não sabe se a pessoa tem conta, e o convite para criar vem primeiro.
+    const acoes = await page.getByTestId('boas-vindas').getByRole('link').allTextContents();
+    r.check(acoes[0] === 'Criar conta grátis' && acoes[1] === 'Já tenho conta', 'Boas-vindas na web: "Criar conta grátis" e "Já tenho conta"', acoes.join(' | '));
+    await page.waitForFunction(() => document.querySelector('[data-testid="boas-vindas"]').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), null, { timeout: 5000 });
+    await shot('00f-boas-vindas');
+    // Um toque pula a animação: tudo aparece na hora.
+    const prontoNaHora = async () =>
+      page.evaluate(() => {
+        const root = document.querySelector('[data-testid="boas-vindas"]');
+        const links = [...root.querySelectorAll('a')];
+        return { animando: root.dataset.animando, opacidade: links.map((a) => getComputedStyle(a.parentElement).opacity).join(',') };
+      });
+    await page.reload();
+    await page.getByTestId('boas-vindas').waitFor();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(100);
+    const pulou = await prontoNaHora();
+    r.check(pulou.animando === 'nao' && pulou.opacidade === '1,1', 'Boas-vindas: um toque pula a animação', JSON.stringify(pulou));
+    // Com "reduzir movimento" no sistema, a tela já abre pronta.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    await page.getByTestId('boas-vindas').waitFor();
+    const semMovimento = await page.evaluate(() => {
+      const root = document.querySelector('[data-testid="boas-vindas"]');
+      return { animacoes: root.getAnimations({ subtree: true }).length, opacidade: getComputedStyle(root.querySelector('a').parentElement).opacity };
+    });
+    r.check(semMovimento.animacoes === 0 && semMovimento.opacidade === '1', 'Boas-vindas: com "reduzir movimento", abre pronta e sem animação', JSON.stringify(semMovimento));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.getByRole('link', { name: 'Já tenho conta' }).click();
+    await page.getByRole('heading', { name: 'Entrar' }).waitFor({ timeout: 30000 });
     await page.getByRole('heading', { name: 'Entrar' }).waitFor({ timeout: 30000 });
     r.check(!(await page.getByText('Abra pelo aplicativo').count()), 'A versão web abre a tela de login (e não "Abra pelo aplicativo")');
     const noApi = await page.evaluate(() => typeof window.api === 'undefined' && typeof window.__ELECTRON__ === 'undefined');

@@ -1,6 +1,7 @@
 import { HashRouter, Routes, Route, Navigate } from 'react-router';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
+import Welcome from '../pages/Welcome';
 import Home from '../pages/Home';
 import Bank from '../pages/Bank';
 import Charts from '../pages/Charts';
@@ -46,7 +47,15 @@ export default function Router() {
     <HashRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          {/* Boas-vindas, antes do login e do cadastro (quem está conectado vai para o Início). */}
+          <Route
+            path="/"
+            element={
+              <PublicRoute>
+                <Welcome />
+              </PublicRoute>
+            }
+          />
           
           <Route 
             path="/login" 
@@ -120,7 +129,7 @@ export default function Router() {
             }
           />
 
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </HashRouter>

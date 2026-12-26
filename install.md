@@ -151,7 +151,7 @@ npm run test:watch
 npm run test:e2e
 ```
 
-Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`221 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
+Faz o build, abre o aplicativo e o usa sozinho (login, transações, categorias, filtros e busca, bancos, gráficos, backup, exportação e importação), com bancos de dados temporários. A janela aparece na tela por cerca de 1 minuto; não use o mouse nem o teclado nesse tempo. O resultado esperado termina com **`228 verificações ok, 0 falha(s)`**, e as capturas de tela ficam em `tests/e2e/output/`.
 
 ## 6.5 Gerar o Instalador
 
