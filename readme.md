@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Preparação da 1.0.0**: textos legais revisados (a nuvem no navegador e no Android) e as notas da versão em `docs/versoes/` (item 40).
 - **Correções do teste simulado com pessoas**: valores como `1.250,00` (antes viravam R$ 1,25), a despesa como tipo padrão, "Continuar conectado" na web e no Android (abre até sem internet), o cadastro já entra no app e o "Preencher as que faltam" da importação (item 39).
 - **Excluir a conta pelo app** (LGPD), com uma função nova na nuvem, já aplicada no projeto (item 38).
 - **Ajuda e sugestões** no app, o e-mail do projeto (contato.gerenciadorfinancas@gmail.com) e o guia para quem vai testar (item 37).
@@ -103,7 +104,7 @@ Os testes ficam na pasta [`tests/`](./tests) e verificam as regras do back-end (
 | `npm run dev-web` | Versão web com recarga automática, em http://localhost:1235 |
 | `npm run test:pacote` | Gera o instalador e testa o app empacotado, sem instalar |
 
-O resultado esperado do `npm test` é **910 testes aprovados**.
+O resultado esperado do `npm test` é **911 testes aprovados**.
 
 **Sobre as "falhas esperadas":** um bug conhecido pode ser documentado como um teste marcado com `it.fails`. Ele falha de propósito e aparece como *expected fail* no resultado, o que é normal. Quando o bug for corrigido, o teste vai acusar erro: basta trocar `it.fails(` por `it(` naquele teste. Hoje não há nenhum: todos os bugs registrados assim na auditoria já foram corrigidos.
 

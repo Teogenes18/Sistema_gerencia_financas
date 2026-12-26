@@ -42,35 +42,35 @@
 
         <h2>Resumo</h2>
         <ul>
-          <li>Os seus dados ficam <strong>no seu aparelho</strong>. O app funciona sem internet e sem conta na nuvem.</li>
-          <li>Só se você ligar a <strong>sincronização</strong>, uma cópia vai para a nuvem. Lá, só a sua conta tem acesso a ela.</li>
+          <li>Os seus dados ficam <strong>no seu aparelho</strong>, e o app funciona sem internet.</li>
+          <li><strong>No computador</strong>, a nuvem é opcional: uma cópia só vai para lá se você ligar a <strong>sincronização</strong>. <strong>No navegador e no Android</strong>, a conta do app é a conta da nuvem, e os dados ficam também nela. Na nuvem, só a sua conta tem acesso a eles.</li>
           <li>O app <strong>não vende</strong> nem compartilha dados para publicidade, não mostra anúncios e não usa ferramentas de rastreamento.</li>
           <li>Você pode pedir a qualquer momento que os seus dados sejam apagados.</li>
         </ul>
 
-        <h2>1. Dados que ficam só no seu aparelho</h2>
+        <h2>1. Dados guardados no seu aparelho</h2>
         <p>Tudo o que você lança no app: transações (valor, data, descrição, categoria e status), bancos e saldos, categorias e a conta do app (nome, e-mail e uma versão protegida da senha, que não permite descobrir a senha).</p>
         <ul>
           <li><strong>No computador (Windows):</strong> num arquivo criptografado, na pasta de dados do usuário do Windows. A chave fica protegida pela sua conta do Windows.</li>
           <li><strong>No navegador e no Android:</strong> no armazenamento do navegador (IndexedDB), só neste aparelho. Na versão do navegador, sair da conta apaga esses dados, a menos que ainda haja alterações para enviar. Com "Continuar conectado neste aparelho" (marcado por padrão), o login da nuvem também fica guardado no navegador (localStorage), para o app abrir sem pedir a senha; "Sair" o apaga.</li>
           <li><strong>Preferências</strong> (modo escuro e "esconder valores"): no armazenamento do aparelho. Elas não vão para a nuvem.</li>
         </ul>
-        <p>Esses dados não são enviados para a equipe nem para ninguém.</p>
+        <p>No computador, esses dados não saem do aparelho, a menos que você ligue a sincronização. No navegador e no Android, eles vão também para a nuvem (seção 2). Eles nunca são enviados para a equipe nem para mais ninguém.</p>
 
-        <h2>2. Dados que vão para a nuvem (só com a sincronização)</h2>
-        <p>Ao criar uma conta na nuvem (pela tela "Sincronização" no computador, ou ao se cadastrar na versão do navegador), vão para a nuvem:</p>
+        <h2>2. Dados que vão para a nuvem</h2>
+        <p>No computador, só se você criar uma conta na nuvem, pela tela "Sincronização". No navegador e no Android, ao se cadastrar: lá, a conta do app é a conta da nuvem. Vão para a nuvem:</p>
         <ul>
           <li>o <strong>e-mail</strong> e o <strong>nome</strong> que você informou, e uma versão protegida da senha da nuvem;</li>
           <li>os <strong>dados do app</strong>: transações, bancos, saldos iniciais e categorias próprias, com as datas de criação e de alteração.</li>
         </ul>
-        <p><strong>Para quê:</strong> só para manter os seus aparelhos com os mesmos dados. A base legal é a execução do serviço que você pediu ao ligar a sincronização (art. 7º, V, da LGPD).</p>
+        <p><strong>Para quê:</strong> só para guardar a sua conta e manter os seus aparelhos com os mesmos dados. A base legal é a execução do serviço que você pediu ao criar a conta na nuvem (art. 7º, V, da LGPD).</p>
         <p><strong>Quem acessa:</strong> só a sua conta. As regras de acesso do banco de dados impedem que uma conta veja os dados de outra. A equipe tem acesso técnico ao banco apenas para manter o serviço e atender pedidos como os da seção 5.</p>
 
         <h2>3. Com quem os dados são compartilhados</h2>
         <p>Com ninguém para fins comerciais. O serviço usa estes fornecedores, que guardam os dados em nome da equipe:</p>
         <ul>
           <li><strong>Supabase</strong>: o banco de dados e o login da nuvem, com servidores em São Paulo.</li>
-          <li><strong>GitHub</strong>: hospeda este site, a versão do navegador e os arquivos para baixar. Também guarda, por 30 dias, as <strong>cópias de segurança diárias</strong> da nuvem, sempre criptografadas. Os servidores do GitHub ficam fora do Brasil (principalmente nos Estados Unidos). Ao visitar o site, o GitHub registra dados técnicos da conexão, como o endereço IP, conforme a política de privacidade dele.</li>
+          <li><strong>GitHub</strong>: hospeda este site, a versão do navegador e os arquivos para baixar. Também guarda, por 30 dias, as <strong>cópias de segurança diárias</strong> da nuvem, sempre criptografadas. Os servidores do GitHub ficam fora do Brasil (principalmente nos Estados Unidos), o que a LGPD chama de transferência internacional de dados (art. 33); por isso as cópias vão criptografadas, e só a equipe tem a chave. Ao visitar o site, o GitHub registra dados técnicos da conexão, como o endereço IP, conforme a política de privacidade dele.</li>
         </ul>
         <p>Este site não usa cookies, não tem ferramentas de estatística e não carrega nada de outros sites: as fontes e as imagens são do próprio site.</p>
 
@@ -88,6 +88,7 @@
           <li>a correção de dados errados;</li>
           <li>a <strong>exclusão da conta da nuvem e de todos os dados dela</strong>;</li>
           <li>informações sobre com quem os dados são compartilhados;</li>
+          <li>a <strong>portabilidade</strong>: o backup do app gera um arquivo com todos os seus dados, que você leva para onde quiser;</li>
           <li>a revogação do consentimento: basta desligar a sincronização e pedir a exclusão.</li>
         </ul>
         <p>Você também pode fazer quase tudo sozinho, no próprio app:</p>
@@ -100,6 +101,7 @@
         <!-- contato:inicio -->
         <p>Para os pedidos acima e para dúvidas, entre em contato pelo e-mail do projeto.</p>
         <!-- contato:fim -->
+        <p>Respondemos aos pedidos em até 15 dias (art. 19 da LGPD). O app é um projeto pequeno, sem fins lucrativos: em vez de indicar um encarregado de dados, a equipe atende pelo e-mail do projeto, como permite a ANPD para os agentes de pequeno porte (Resolução CD/ANPD nº 2/2022).</p>
         <p>Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), em <a href="https://www.gov.br/anpd">gov.br/anpd</a>.</p>
 
         <h2>6. Segurança</h2>

@@ -46,6 +46,11 @@ jobs:
             exit 1
           fi
           if [ "$tag" != "$base" ]; then prerelease=true; else prerelease=false; fi
+          # Versão para todo mundo: as notas para quem usa o app são obrigatórias.
+          if [ "$prerelease" = false ] && [ ! -f "docs/versoes/$base.md" ]; then
+            echo "::error::Faltam as notas da versão em docs/versoes/$base.md (veja docs/operacao.md)."
+            exit 1
+          fi
           echo "version=$tag" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           echo "Versão $tag (pré-lançamento: $prerelease)."
@@ -139,6 +144,11 @@ jobs:
             echo "- **No navegador:** https://teogenes18.github.io/Sistema_gerencia_financas/app/"
             echo
             echo "Para conferir que um arquivo é original, compare o SHA-256 dele com o de \`SHA256SUMS.txt\`. O certificado do APK está em \`ASSINATURA.txt\`."
+            # As novidades, escritas para quem usa o app (docs/versoes/X.Y.Z.md).
+            if [ -f "docs/versoes/${VERSION%%-*}.md" ]; then
+              echo
+              cat "docs/versoes/${VERSION%%-*}.md"
+            fi
           } > "$notes"
           flags=()
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
