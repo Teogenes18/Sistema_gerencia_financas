@@ -1,9 +1,9 @@
 // Teste do app Android num emulador (roda no GitHub, em .github/workflows/android.yml).
 //
 // Instala o APK, abre o app e confere, pela tela (uiautomator):
-// - que a tela de login aparece, com o "Cadastre-se" (a versão web carregou dentro do app);
-// - que o "Cadastre-se" abre o cadastro;
-// - que o botão "voltar" do Android volta para o login, em vez de fechar o app;
+// - que a tela de boas-vindas aparece (a versão web carregou dentro do app);
+// - que "Já tenho conta" abre o login, e o "Cadastre-se" do login abre o cadastro;
+// - que o botão "voltar" do Android volta para a tela anterior, em vez de fechar o app;
 // - que não houve erro de JavaScript no app.
 //
 // Uso: node tests/android/smoke.mjs <pasta com o .apk>
@@ -75,21 +75,34 @@ adb('install', '-r', path.join(dir, apk));
 check(true, `APK instalado (${apk})`);
 adb('shell', 'am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
 
-let xml = await waitFor('Cadastre-se', 120000);
-shot('01-login');
-// Frases próprias de cada tela (os títulos mudaram na etapa 2.9b: "Entrar" e "Criar conta").
-check(Boolean(xml && xml.includes('Acesse sua conta')), 'O app abre a tela de login (a versão web carregou dentro do app)');
+// A primeira tela é a de boas-vindas (etapa 4.5), com os dois caminhos: criar a conta ou entrar.
+let xml = await waitFor('Já tenho conta', 120000);
+shot('01-boas-vindas');
+check(Boolean(xml && xml.includes('Criar conta grátis')), 'O app abre a tela de boas-vindas (a versão web carregou dentro do app)');
+
+if (xml) {
+  check(tap(xml, 'Já tenho conta'), 'Tocar em "Já tenho conta"');
+  xml = await waitFor('Cadastre-se', 30000);
+  shot('02-login');
+  // Frases próprias de cada tela (os títulos mudaram na etapa 2.9b: "Entrar" e "Criar conta").
+  check(Boolean(xml && xml.includes('Acesse sua conta')), 'Abre a tela de login');
+}
 
 if (xml) {
   check(tap(xml, 'Cadastre-se'), 'Tocar em "Cadastre-se"');
   xml = await waitFor('Crie sua conta', 30000);
-  shot('02-cadastro');
+  shot('03-cadastro');
   check(Boolean(xml), 'Abre a tela de cadastro');
 
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   xml = await waitFor('Cadastre-se', 30000);
-  shot('03-depois-do-voltar');
+  shot('04-depois-do-voltar');
   check(Boolean(xml) && inForeground(), 'O botão "voltar" do Android volta para o login (e não fecha o app)');
+
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+  xml = await waitFor('Criar conta grátis', 30000);
+  shot('05-de-volta-as-boas-vindas');
+  check(Boolean(xml) && inForeground(), 'Voltar de novo leva às boas-vindas (e o app continua aberto)');
 }
 
 const log = adb('logcat', '-d');

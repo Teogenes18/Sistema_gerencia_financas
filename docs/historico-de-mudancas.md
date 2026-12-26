@@ -426,3 +426,14 @@ O resumo do que fazer depois de baixar as alterações fica no
      - **Fica pendente:** a política identifica a controladora só como "uma equipe de estudantes". A LGPD (art. 9º) pede a identificação, e isso fica para a decisão sobre a seção Equipe.
    - **Notas da versão:** as novidades de cada versão ficam em `docs/versoes/X.Y.Z.md`, escritas para quem usa o app, e vão para a página do Release. O workflow recusa uma versão para todo mundo sem esse arquivo. A primeira é a [`1.0.0`](./versoes/1.0.0.md).
    - **Manual da equipe:** o passo de escrever as notas antes da tag ([seção 3](./operacao.md#3-publicar-uma-versão)).
+41. **Tela de boas-vindas** (etapa 4.5, depois do lançamento da 1.0.0). Nada novo para instalar.
+   - **Pesquisa:** como os apps de finanças abrem (Revolut, Nubank e Monzo) e os guias de animação de abertura: curta, uma transição para a tela seguinte e não uma espera, pulável com um toque e sem movimento para quem pede menos movimento no sistema. As cinco propostas ficaram no canvas de visual, página "Abertura"; a escolhida foi a A.
+   - **Carregamento:** o "Carregando..." virou a [`SplashScreen`](../src/components/SplashScreen.jsx), a marca parada no centro sobre o azul-petróleo, igual à tela de abertura do Android.
+   - **Boas-vindas** ([`Welcome.jsx`](../src/pages/Welcome.jsx), na rota `/`, só para quem não está conectado):
+     - a animação parte desse mesmo quadro: a moeda pula girando e brilha, a marca sobe para o topo e o resto aparece. Cerca de 1,7 s;
+     - a marca está em [`LogoMark`](../src/components/LogoMark.jsx), em SVG, para a moeda animar separada do F (é o desenho de `assets/logo-marca.svg`: se a logo mudar, mude os dois);
+     - um toque, clique ou tecla pula a animação; com "reduzir movimento" no sistema, a tela abre pronta; ela roda uma vez por abertura do app;
+     - os botões dependem do aparelho: no computador com contas, "Já tenho conta" e "Criar outra conta"; nos outros casos, "Criar conta grátis" e "Já tenho conta";
+     - os espaços encolhem em telas baixas (a janela do computador tem uns 660 px de altura). Numa tela muito baixa, dá para rolar.
+   - **Rotas:** `/` mostra a boas-vindas, e endereços desconhecidos voltam para ela. Sair continua levando para o login.
+   - **Testes:** o teste de interface passa pela boas-vindas em todos os cenários (desktop, nuvem, web e o app empacotado), confere a ordem dos botões, que a animação termina, que um toque a pula e que, com "reduzir movimento", ela não roda. O do Android confere a boas-vindas e que o "voltar" leva de volta a ela. Interface: 228 verificações.

@@ -49,10 +49,10 @@ const check = (cond, step, detail = '') => {
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(e.message));
 
-    await page.getByRole('link', { name: 'Cadastre-se' }).waitFor();
+    await page.getByRole('link', { name: 'Criar conta grátis' }).waitFor();
     check(page.url().includes('app.asar'), 'Abre as telas de dentro do app.asar');
     check(await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]') !== null), 'CSP presente');
-    await page.getByRole('link', { name: 'Cadastre-se' }).click();
+    await page.getByRole('link', { name: 'Criar conta grátis' }).click();
     await page.getByLabel('Nome').fill('Pessoa Teste');
     await page.getByLabel('E-mail').fill('teste@pacote.com');
     await page.getByLabel('Senha', { exact: true }).fill('senha1234');

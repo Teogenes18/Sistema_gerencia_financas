@@ -29,6 +29,7 @@ async function runCloudScenario({ tmp, fake, env: cloudEnv, ELECTRON, PROJECT_DI
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    await page.getByRole('link', { name: 'Já tenho conta' }).click({ timeout: 30000 });
     await page.getByRole('button', { name: 'Entrar' }).waitFor({ timeout: 30000 });
     return { app, page, errors };
   }

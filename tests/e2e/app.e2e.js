@@ -238,6 +238,22 @@ async function runScenario(scenario, dbPath) {
   };
 
   try {
+    // A primeira tela é a de boas-vindas (antes do login e do cadastro).
+    await page.getByTestId('boas-vindas').waitFor({ timeout: 30000 });
+    const acoes = await page.getByTestId('boas-vindas').getByRole('link').allTextContents();
+    const esperadas = scenario === 'novo' ? ['Criar conta grátis', 'Já tenho conta'] : ['Já tenho conta', 'Criar outra conta'];
+    r.check(
+      JSON.stringify(acoes) === JSON.stringify(esperadas),
+      scenario === 'novo'
+        ? 'Boas-vindas: sem contas no computador, "Criar conta grátis" vem primeiro'
+        : 'Boas-vindas: com contas no computador, "Já tenho conta" vem primeiro',
+      acoes.join(' | ')
+    );
+    // A animação termina sozinha (cerca de 1,7 s).
+    await page.waitForFunction(() => document.querySelector('[data-testid="boas-vindas"]').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), null, { timeout: 5000 });
+    r.ok('Boas-vindas: a animação termina sozinha');
+    await shot('00-boas-vindas');
+    await page.getByRole('link', { name: 'Já tenho conta' }).click();
     await page.getByRole('button', { name: 'Entrar' }).waitFor({ timeout: 30000 });
     r.ok('Tela de login abriu');
 
