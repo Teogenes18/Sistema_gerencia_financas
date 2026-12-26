@@ -20,6 +20,7 @@ O **Gerenciador de Finanças** é um app para controlar receitas e despesas no *
 > 4. Antes de enviar alterações, rode **`npm test`** (e `npm run test:e2e` se mexeu nas telas).
 
 **As últimas mudanças** (todas as anteriores, com detalhes, estão no [histórico de mudanças](./docs/historico-de-mudancas.md)):
+- **Versão 1.1.1**: leva a correção do gráfico de pizza ao Windows e ao Android; notas em [`docs/versoes/1.1.1.md`](./docs/versoes/1.1.1.md) (item 45).
 - **Link "Colaboradores" do site**: abria só os últimos 3 meses do GitHub; agora mostra todo o período (item 44).
 - **Gráfico de pizza no celular**: aparecia só a lista das categorias, porque a área do gráfico ficava com 0 px de altura (item 43).
 - **Versão 1.1.0**: as notas em [`docs/versoes/1.1.0.md`](./docs/versoes/1.1.0.md), e a arquitetura corrigida sobre o login na web (item 42).
