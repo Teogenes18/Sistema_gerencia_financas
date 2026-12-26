@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { userService } from '../services/UserService';
+import SplashScreen from '../components/SplashScreen';
 
 const AuthContext = createContext();
 
@@ -107,12 +108,9 @@ export function AuthProvider({ children }) {
     checkUserExists
   };
 
+  // Enquanto confere o login guardado: a marca no centro, como na abertura do Android.
   if (loading) {
-    return (
-      <div className="container" style={{ textAlign: 'center', marginTop: '2rem' }}>
-        <p>Carregando...</p>
-      </div>
-    );
+    return <SplashScreen />;
   }
 
   return (

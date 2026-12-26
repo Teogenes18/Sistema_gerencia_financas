@@ -22,7 +22,8 @@ Bem-vindo ao manual de uso do **Gerenciador de Finanças**. Aqui está como usar
 
 # 2. Cadastro e login
 
-- No primeiro acesso, clique em **Cadastre-se**, informe nome, e-mail e senha e clique em **Cadastrar**. O app já entra na sua conta.
+- **Boas-vindas:** ao abrir o app, a logo aparece no centro, a moeda dá um giro e surge a tela de boas-vindas, com **Criar conta grátis** e **Já tenho conta**. A animação dura menos de 2 segundos, e um toque ou clique a pula. Se o sistema estiver com **reduzir movimento** (acessibilidade), a tela já abre pronta. No computador com contas já criadas, **Já tenho conta** vem primeiro. Quem está conectado (**Continuar conectado**, no navegador e no Android) vai direto para a tela inicial.
+- No primeiro acesso, toque em **Criar conta grátis** (ou em **Cadastre-se**, na tela de entrar), informe nome, e-mail e senha e clique em **Cadastrar**. O app já entra na sua conta.
 - Nas próximas vezes, informe o e-mail e a senha e clique em **Entrar** (ou tecle Enter).
 - **Mostrar senha:** o botão de **olho** dentro do campo de senha mostra o que você digitou, para conferir se está certo. Clique de novo para esconder. Ele existe também no cadastro e nas senhas da sincronização.
 - Várias pessoas podem usar o aplicativo no mesmo computador, cada uma com a própria conta: ninguém vê os dados de outra pessoa.
