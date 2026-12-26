@@ -46,6 +46,14 @@ describe('site oficial', () => {
     for (const [, id] of html.matchAll(/<a href="#([a-z-]+)">/g)) expect(html).toContain(`id="${id}"`);
   });
 
+  it('"Colaboradores" abre o GitHub com o período inteiro, e não só os últimos 3 meses', () => {
+    // Sem o ?all=1, o GitHub mostra só quem fez commit nos últimos 3 meses, e quem ajudou
+    // antes some da lista.
+    const links = [...html.matchAll(/href="([^"]*graphs\/contributors[^"]*)"/g)].map((m) => m[1]);
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link).toBe('https://github.com/Teogenes18/Sistema_gerencia_financas/graphs/contributors?all=1');
+  });
+
   it('as imagens das capturas existem', () => {
     for (const [, src] of html.matchAll(/src="\.\/img\/([^"]+)"/g)) {
       expect(fs.existsSync(path.join(root, 'site', 'img', src)), src).toBe(true);

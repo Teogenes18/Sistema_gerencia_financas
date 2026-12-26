@@ -449,3 +449,8 @@ O resumo do que fazer depois de baixar as alterações fica no
    - **A correção:** o `flex: 1` só vale lado a lado (`flex: { md: 1 }`). No celular a altura é fixa, de 320 px, e o raio da pizza diminui de 130 para 110 px. A lista ocupa a largura toda.
    - **Teste:** o teste de interface abre a pizza no celular (375 px) e confere a altura e as fatias. Com o código antigo, ele reprova ("0px, 0 fatia(s)"); com o novo, passa (320 px). Interface: 229 verificações.
    - **Por que não foi pego antes:** no celular, o teste só conferia que a tela de Gráficos não rola para os lados, e com o gráfico que abre primeiro, o de barras.
+44. **"Colaboradores" mostra quem contribuiu em todo o período** (pedido do usuário). Nada novo para instalar.
+   - **O problema:** o link "Colaboradores", no rodapé do site, abria a página de colaboradores do GitHub, que mostra por padrão só os últimos 3 meses. Como só uma pessoa fez commits nesse período, as outras não apareciam.
+   - **A correção:** o link ganhou `?all=1`, o endereço que o próprio GitHub usa quando se escolhe o período "All". Conferido abrindo o endereço direto: aparecem Teogenes18, Caique-Souza1, nicolas34218 e alexandrekawan7.
+   - **Limite do GitHub:** a página só lista quem tem commits na `main` feitos com um e-mail ligado à conta do GitHub. Quem participou sem commit (ou com outro e-mail) não aparece ali; para isso existe a seção Equipe do site.
+   - **Teste:** `tests/web/site.test.js` reprova um link de colaboradores sem `?all=1`.
